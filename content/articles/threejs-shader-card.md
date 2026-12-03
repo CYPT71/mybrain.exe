@@ -1,11 +1,11 @@
 ---
-title: "threejs-shader-card"
+title: "Une carte 3D avec Three.js et un shader"
 date: 2026-12-03
 tags:
-  - WebGL
-  - Three.js
-  - shader
-  - C++
+  - "WebGL"
+  - "Three.js"
+  - "shader"
+  - "C++"
 google-drive-id: "18YJv4oKwNVQ51UfAs6NX7XyNqFIv5bXA6CuF6oFoom0"
 source-url: "https://docs.google.com/document/d/18YJv4oKwNVQ51UfAs6NX7XyNqFIv5bXA6CuF6oFoom0/edit?usp=drivesdk"
 ---
@@ -15,17 +15,15 @@ source-url: "https://docs.google.com/document/d/18YJv4oKwNVQ51UfAs6NX7XyNqFIv5bX
 
 **Expérimentation visuelle** · Une carte WebGL rendue par Three.js, avec un shader GLSL et une base de validation C++.
 
-```component
-name: three-shader-card
-title: "Un champ lumineux en mouvement"
-description: "Une source lumineuse diffuse, liée au défilement de la page, révèle doucement les reflets calculés par le shader."
+```
+name: three-shader-cardtitle: "Un champ lumineux en mouvement"description: "Une source lumineuse diffuse, liée au défilement de la page, révèle doucement les reflets calculés par le shader."
 ```
 
 Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec in sem vel arcu convallis dapibus. Morbi scelerisque, lectus sit amet commodo aliquet, ligula ipsum pulvinar erat, ut scelerisque risus neque non ligula.
 
 ## Une surface calculée par le GPU
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer vitae posuere urna. Sed euismod, est in tempor posuere, nulla mauris euismod nunc, vitae aliquam augue sapien non eros. Donec vulputate posuere nibh, sed sollicitudin mauris convallis in.
+On aime les petits triangles. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer vitae posuere urna. Sed euismod, est in tempor posuere, nulla mauris euismod nunc, vitae aliquam augue sapien non eros. Donec vulputate posuere nibh, sed sollicitudin mauris convallis in.
 
 Le composant transmet le temps, la taille du canvas et la position du pointeur au shader GLSL. Three.js délègue ensuite la compilation et l’exécution du programme à WebGL, donc au GPU disponible dans le navigateur.
 

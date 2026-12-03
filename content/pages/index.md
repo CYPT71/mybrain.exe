@@ -1,8 +1,9 @@
 ---
-title: "index"
+title: "Explorer, comprendre, transmettre"
 date: 2026-12-03
+eyebrow: "Carnet de recherche"
 tags:
-  - google-drive
+  - "google-drive"
 google-drive-id: "1WoGh3JnSFPO8_RcqsXIECTsjF4khmB_LIhD0hTFbh8s"
 source-url: "https://docs.google.com/document/d/1WoGh3JnSFPO8_RcqsXIECTsjF4khmB_LIhD0hTFbh8s/edit?usp=drivesdk"
 ---
