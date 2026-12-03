@@ -155,7 +155,7 @@ diagram: |
         POD[Pod avec runtimeClassName] --> KUBELET[kubelet]
         KUBELET --> RUNTIME[Runtime CRI]
         RUNTIME --> VMM[VMM]
-        VMM --> KVM[/dev/kvm]
+        VMM --> KVM["/dev/kvm"]
         KVM --> VM[MicroVM]
         VM --> KERNEL[Noyau invité]
         KERNEL --> APP[Application du conteneur]
