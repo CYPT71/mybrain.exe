@@ -13,7 +13,7 @@ tags:
 ```component
 name: three-shader-card
 title: "Un champ lumineux en mouvement"
-description: "Déplacez le pointeur sur la carte : la lumière se déplace légèrement sur la surface et révèle les reflets calculés par le shader."
+description: "Une source lumineuse diffuse, liée au défilement de la page, révèle doucement les reflets calculés par le shader."
 ```
 
 Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec in sem vel arcu

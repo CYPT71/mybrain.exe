@@ -43,6 +43,8 @@ const fragmentShader = /* glsl */ `
     vec3 viewDirection = normalize(vec3(uv * 0.22, 1.0));
     vec3 reflectedRay = reflect(-viewDirection, normal);
     vec3 reflection = traceMetalReflection(vec3(uv, 0.0), reflectedRay);
+    // The virtual light is anchored to the page viewport. Scrolling moves the
+    // reflected environment across the card without introducing a visible orb.
     vec3 movingLight = normalize(vec3(pointer * 0.7 + vec2(-0.1, 0.18), 1.0));
     float light = max(dot(normal, movingLight), 0.0);
     float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 3.0);
@@ -83,15 +85,25 @@ function createCard(root) {
     if (!reducedMotion) requestAnimationFrame(render);
   }
 
-  root.addEventListener("pointermove", (event) => {
+  function updatePageLight() {
     const bounds = root.getBoundingClientRect();
-    const pointerX = (event.clientX - bounds.left) / bounds.width;
-    const pointerY = 1.0 - (event.clientY - bounds.top) / bounds.height;
-    uniforms.uPointer.value.set(pointerX, pointerY);
-  });
+    const viewportWidth = Math.max(window.innerWidth, 1);
+    const viewportHeight = Math.max(window.innerHeight, 1);
+    const centerX = bounds.left + bounds.width * 0.5;
+    const centerY = bounds.top + bounds.height * 0.5;
+    const offsetX = (centerX - viewportWidth * 0.5) / viewportWidth;
+    const offsetY = (centerY - viewportHeight * 0.5) / viewportHeight;
+    uniforms.uPointer.value.set(
+      THREE.MathUtils.clamp(0.62 - offsetX * 0.18, 0.42, 0.82),
+      THREE.MathUtils.clamp(0.42 + offsetY * 0.14, 0.28, 0.62),
+    );
+  }
 
   new ResizeObserver(resize).observe(root);
+  window.addEventListener("scroll", updatePageLight, { passive: true });
+  window.addEventListener("resize", updatePageLight, { passive: true });
   resize();
+  updatePageLight();
   render();
 }
 
