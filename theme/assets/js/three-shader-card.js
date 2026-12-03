@@ -12,6 +12,7 @@ const fragmentShader = /* glsl */ `
   uniform float uTime;
   uniform vec2 uResolution;
   uniform vec2 uPointer;
+  uniform float uRotation;
   varying vec2 vUv;
 
   // Analytic ray / sphere intersections give the card's surface a reflected
@@ -61,11 +62,18 @@ const fragmentShader = /* glsl */ `
 const neuralNetworkFragmentShader = /* glsl */ `
   uniform float uTime;
   uniform vec2 uResolution;
+  uniform vec2 uPointer;
   varying vec2 vUv;
   float countFor(int layer) { if (layer == 0) return 3.0; if (layer == 1) return 5.0; if (layer == 2) return 4.0; return 2.0; }
   vec2 node(int layer, int index) {
     float count = countFor(layer);
-    return vec2(-0.74 + float(layer) * 0.49, (float(index) - (count - 1.0) * 0.5) * (1.08 / max(count - 1.0, 1.0)));
+    float depth = float(layer) / 3.0 - 0.5;
+    float perspective = mix(1.12, 0.68, depth);
+    vec2 parallax = (uPointer - 0.5) * vec2(0.16, 0.1) * (0.25 + depth);
+    float x = -0.74 + float(layer) * 0.49;
+    float rotatedX = x * cos(uRotation) + depth * sin(uRotation) * 0.75;
+    float rotatedDepth = depth * cos(uRotation) - x * sin(uRotation) * 0.32;
+    return vec2(rotatedX, (float(index) - (count - 1.0) * 0.5) * (1.08 / max(count - 1.0, 1.0)) * perspective) * (1.0 - rotatedDepth * 0.12) + parallax;
   }
   vec2 segment(vec2 point, vec2 start, vec2 end) {
     vec2 direction = end - start;
@@ -77,14 +85,16 @@ const neuralNetworkFragmentShader = /* glsl */ `
     float links = 0.0; float pulses = 0.0; float nodes = 0.0;
     for (int layer = 0; layer < 3; layer++) for (int input = 0; input < 5; input++) for (int output = 0; output < 5; output++) {
       if (float(input) < countFor(layer) && float(output) < countFor(layer + 1)) {
+        float reveal = smoothstep(float(layer) * 0.72, float(layer) * 0.72 + 0.42, mod(uTime, 4.0));
         vec2 hit = segment(point, node(layer, input), node(layer + 1, output));
         float line = exp(-hit.x * 115.0); float travel = fract(uTime * 0.18 + float(layer * 17 + input * 5 + output) * 0.071);
-        links += line; pulses += line * exp(-pow((hit.y - travel) * 15.0, 2.0));
+        links += line * reveal; pulses += line * reveal * exp(-pow((hit.y - travel) * 15.0, 2.0));
       }
     }
     for (int layer = 0; layer < 4; layer++) for (int index = 0; index < 5; index++) if (float(index) < countFor(layer)) {
+      float reveal = smoothstep(float(layer) * 0.72, float(layer) * 0.72 + 0.42, mod(uTime, 4.0));
       float activation = 0.42 + 0.58 * (sin(uTime * 1.5 + float(layer * 5 + index) * 1.73) * 0.5 + 0.5);
-      nodes += exp(-length(point - node(layer, index)) * 105.0) * activation;
+      nodes += exp(-length(point - node(layer, index)) * 105.0) * activation * reveal;
     }
     vec3 colour = vec3(0.006, 0.014, 0.042) + vec3(0.015, 0.13, 0.42) * links + vec3(0.04, 0.72, 1.0) * pulses + vec3(0.45, 0.92, 1.0) * nodes;
     gl_FragColor = vec4(colour, 1.0);
@@ -101,6 +111,7 @@ function createCard(root) {
     uTime: { value: 0 },
     uResolution: { value: new THREE.Vector2(1, 1) },
     uPointer: { value: new THREE.Vector2(0.56, 0.42) },
+    uRotation: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
     vertexShader,
@@ -137,6 +148,10 @@ function createCard(root) {
   }
 
   new ResizeObserver(resize).observe(root);
+  const rotationControl = root.querySelector("[data-neural-rotation]");
+  rotationControl?.addEventListener("input", () => {
+    uniforms.uRotation.value = Number(rotationControl.value) * 1.15;
+  });
   window.addEventListener("scroll", updatePageLight, { passive: true });
   window.addEventListener("resize", updatePageLight, { passive: true });
   resize();

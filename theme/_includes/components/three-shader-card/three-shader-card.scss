@@ -82,3 +82,18 @@
   background: #77e7c0;
   box-shadow: 0 0 0.8rem rgba(119, 231, 192, 0.8);
 }
+
+.three-shader-card-control {
+  display: grid;
+  gap: 0.35rem;
+  width: min(17rem, 100%);
+  margin-top: 1rem;
+  color: #dff5ff;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.three-shader-card-control input {
+  width: 100%;
+  accent-color: #77e7c0;
+}
