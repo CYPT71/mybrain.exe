@@ -26,8 +26,19 @@ Un conteneur est un processus Linux isolé par des mécanismes du noyau hôte, t
 
 Une microVM est une VM avec un périmètre matériel plus étroit. Elle peut, par exemple, se limiter à un ou quelques vCPU, de la mémoire, une console série, un réseau virtio et éventuellement un disque virtio. Elle n’a pas besoin d’émuler tout le matériel historique d’un ordinateur de bureau.
 
-```
-name: mermaiddiagram: |    flowchart TB        APP[Application] --> CHOICE{Mode d'exécution}        CHOICE --> CONTAINER[Conteneur Linux]        CHOICE --> MICROVM[MicroVM]        CONTAINER --> HOSTKERNEL[Noyau Linux hôte]        MICROVM --> GUESTKERNEL[Noyau Linux invité]        GUESTKERNEL --> VMM[VMM en espace utilisateur]        VMM --> KVM[KVM dans le noyau hôte]        KVM --> HOSTKERNEL        HOSTKERNEL --> HARDWARE[CPU, mémoire et périphériques]
+```component
+name: mermaid
+diagram: |
+    flowchart TB
+        APP[Application] --> CHOICE{Mode d'exécution}
+        CHOICE --> CONTAINER[Conteneur Linux]
+        CHOICE --> MICROVM[MicroVM]
+        CONTAINER --> HOSTKERNEL[Noyau Linux hôte]
+        MICROVM --> GUESTKERNEL[Noyau Linux invité]
+        GUESTKERNEL --> VMM[VMM en espace utilisateur]
+        VMM --> KVM[KVM dans le noyau hôte]
+        KVM --> HOSTKERNEL
+        HOSTKERNEL --> HARDWARE[CPU, mémoire et périphériques]
 ```
 
 Les deux approches peuvent servir à lancer la même application. Elles ne donnent pas la même frontière : le conteneur isole des processus, tandis que la microVM ajoute un noyau invité et une frontière de virtualisation. Ce n’est pas une promesse d’invulnérabilité : le VMM, KVM, les périphériques virtuels, les règles réseau et les permissions de l’hôte font toujours partie du modèle de sécurité.
@@ -53,8 +64,20 @@ KVM est une API de descripteurs de fichiers et d’ioctl. Le VMM ouvre /dev/kvm,
 
 Un lancement minimal ressemble à ceci :
 
-```
-name: mermaiddiagram: |    flowchart LR        A[Ouvrir /dev/kvm] --> B[Créer la VM]        B --> C[Allouer la mémoire hôte]        C --> D[Enregistrer les slots mémoire]        D --> E[Créer et configurer les vCPU]        E --> F[Charger noyau et initramfs]        F --> G[Configurer les périphériques]        G --> H[Entrer dans KVM_RUN]        H --> I[Noyau Linux invité]        I --> J[PID 1 invité]        J --> K[Application]
+```component
+name: mermaid
+diagram: |
+    flowchart LR
+        A[Ouvrir /dev/kvm] --> B[Créer la VM]
+        B --> C[Allouer la mémoire hôte]
+        C --> D[Enregistrer les slots mémoire]
+        D --> E[Créer et configurer les vCPU]
+        E --> F[Charger noyau et initramfs]
+        F --> G[Configurer les périphériques]
+        G --> H[Entrer dans KVM_RUN]
+        H --> I[Noyau Linux invité]
+        I --> J[PID 1 invité]
+        J --> K[Application]
 ```
 
 Dans la pratique, l’ordre exact dépend de l’architecture et du VMM. Sur x86, il faut aussi préparer certains états de processeur et d’interruptions ; sur arm64, la configuration de démarrage est différente. Le principe reste identique : le VMM prépare l’état attendu par le noyau invité avant de demander à KVM d’exécuter un vCPU.
@@ -65,8 +88,19 @@ La documentation KVM décrit les familles d’opérations : opérations système
 
 La mémoire d’une microVM n’apparaît pas spontanément. Le VMM réserve ou mappe de la mémoire dans son propre espace d’adressage, puis l’associe à une plage d’adresses physiques de l’invité. L’API KVM\_SET\_USER\_MEMORY\_REGION reçoit notamment l’adresse physique invitée, la taille et l’adresse mémoire côté espace utilisateur.
 
-```
-name: mermaiddiagram: |    flowchart LR        subgraph GUEST[Vue de l'invité]            GVA[Adresse virtuelle invitée] --> GPA[Adresse physique invitée]        end        subgraph VMM[Processus VMM]            SLOT[Slot mémoire KVM] --> HVA[Adresse virtuelle hôte]            HVA --> PAGES[Pages mémoire hôte]        end        GPA --> SLOT        PAGES --> RAM[RAM physique]
+```component
+name: mermaid
+diagram: |
+    flowchart LR
+        subgraph GUEST[Vue de l'invité]
+            GVA[Adresse virtuelle invitée] --> GPA[Adresse physique invitée]
+        end
+        subgraph VMM[Processus VMM]
+            SLOT[Slot mémoire KVM] --> HVA[Adresse virtuelle hôte]
+            HVA --> PAGES[Pages mémoire hôte]
+        end
+        GPA --> SLOT
+        PAGES --> RAM[RAM physique]
 ```
 
 Il faut donc distinguer au moins trois notions : l’adresse virtuelle utilisée par un processus invité, l’adresse physique vue par l’invité et l’adresse virtuelle du VMM dans l’hôte. Les tables de pages de l’invité ne sont pas les mêmes que celles du processus VMM.
@@ -77,8 +111,26 @@ Les slots mémoire ne peuvent pas se chevaucher dans l’espace d’adresses phy
 
 Un vCPU est la représentation, dans la VM, d’un processeur virtuel. Le VMM crée un vCPU avec KVM\_CREATE\_VCPU, configure son état puis appelle KVM\_RUN. KVM et le matériel exécutent l’invité jusqu’à ce qu’un événement nécessite un retour vers le VMM, par exemple une opération d’entrée/sortie ou un accès à un périphérique émulé.
 
-```
-name: mermaiddiagram: |    sequenceDiagram        participant VMM as VMM        participant KVM as KVM        participant CPU as vCPU        participant Guest as Noyau invité        VMM->>KVM: KVM_CREATE_VCPU        VMM->>CPU: Configurer l'état initial        loop Exécution            VMM->>CPU: KVM_RUN            CPU->>Guest: Exécuter les instructions invitées            alt Le vCPU doit sortir                CPU-->>VMM: Raison de sortie                VMM->>VMM: Gérer le périphérique ou l'événement            else L'invité continue                Guest-->>CPU: Continuer l'exécution            end        end
+```component
+name: mermaid
+diagram: |
+    sequenceDiagram
+        participant VMM as VMM
+        participant KVM as KVM
+        participant CPU as vCPU
+        participant Guest as Noyau invité
+        VMM->>KVM: KVM_CREATE_VCPU
+        VMM->>CPU: Configurer l'état initial
+        loop Exécution
+            VMM->>CPU: KVM_RUN
+            CPU->>Guest: Exécuter les instructions invitées
+            alt Le vCPU doit sortir
+                CPU-->>VMM: Raison de sortie
+                VMM->>VMM: Gérer le périphérique ou l'événement
+            else L'invité continue
+                Guest-->>CPU: Continuer l'exécution
+            end
+        end
 ```
 
 KVM\_RUN communique avec l’espace utilisateur grâce à une zone mémoire partagée obtenue par mmap() sur le descripteur du vCPU. Après le retour de KVM\_RUN, le VMM consulte notamment la raison de sortie dans struct kvm\_run. Les raisons de sortie et les actions possibles dépendent de l’architecture et de la configuration de la VM. [Exécution d’un vCPU avec KVM\_RUN](https://www.kernel.org/doc/html/latest/virt/kvm/api.html)
@@ -87,8 +139,15 @@ KVM\_RUN communique avec l’espace utilisateur grâce à une zone mémoire part
 
 Une VM doit pouvoir communiquer avec un réseau, un disque ou une console. Émuler des contrôleurs matériels anciens est possible, mais cela ajoute du code et des comportements historiques. Virtio propose à la place une interface paravirtualisée : l’invité charge un pilote virtio et le VMM expose un backend compatible.
 
-```
-name: mermaiddiagram: |    flowchart LR        APP[Application invitée] --> STACK[Pile réseau Linux invitée]        STACK --> DRIVER[Pilote virtio-net]        DRIVER --> QUEUE[Virtqueue]        QUEUE --> DEVICE[Périphérique virtio du VMM]        DEVICE --> HOSTNET[Réseau de l'hôte]
+```component
+name: mermaid
+diagram: |
+    flowchart LR
+        APP[Application invitée] --> STACK[Pile réseau Linux invitée]
+        STACK --> DRIVER[Pilote virtio-net]
+        DRIVER --> QUEUE[Virtqueue]
+        QUEUE --> DEVICE[Périphérique virtio du VMM]
+        DEVICE --> HOSTNET[Réseau de l'hôte]
 ```
 
 Les *virtqueues* servent à l’échange de tampons entre le pilote et le périphérique. Le transport peut être PCI, MMIO ou un autre mécanisme adapté à l’architecture. Virtio est une interface ; il ne décide pas à lui seul du pare-feu, du NAT, du routage, du chiffrement ou des droits d’accès aux ressources hôte. [Virtio dans le noyau Linux](https://www.kernel.org/doc/html/latest/driver-api/virtio/virtio.html)
@@ -106,7 +165,8 @@ Un initramfs est particulièrement utile lorsqu’il faut charger très tôt les
 Les commandes suivantes ne lancent aucune VM. Elles servent à vérifier que le périphérique KVM est présent et accessible au compte courant.
 
 ```sh
-test -e /dev/kvm && echo "/dev/kvm est présent"test -r /dev/kvm -a -w /dev/kvm && echo "accès en lecture/écriture disponible"
+test -e /dev/kvm && echo "/dev/kvm est présent"
+test -r /dev/kvm -a -w /dev/kvm && echo "accès en lecture/écriture disponible"
 ```
 
 L’existence de /dev/kvm n’est pas une garantie de succès. Le matériel, les options du noyau, les permissions du périphérique, la disponibilité de mémoire et les capacités interrogées par le VMM comptent aussi. Un logiciel sérieux vérifie les capacités KVM qu’il utilise au lieu de supposer qu’elles sont présentes.
@@ -115,8 +175,25 @@ L’existence de /dev/kvm n’est pas une garantie de succès. Le matériel, les
 
 La microVM peut réduire l’impact d’un compromis dans l’application en plaçant celle-ci derrière un noyau invité. Mais elle ajoute également une chaîne de confiance : noyau invité, VMM, KVM, pilotes et périphériques virtuels, configuration du stockage, réseau et identité du processus VMM.
 
-```
-name: mermaiddiagram: |    flowchart TB        subgraph GUEST[Zone invitée]            APP[Application] --> GUESTKERNEL[Noyau invité]        end        subgraph BOUNDARY[Frontière de virtualisation]            DEVICES[Périphériques virtuels]            EXITS[VM exits]        end        subgraph HOST[Zone hôte]            VMM[VMM]            KVM[KVM et noyau hôte]            RESOURCES[Fichiers, réseau, CPU et mémoire]        end        GUESTKERNEL --> DEVICES --> VMM        GUESTKERNEL --> EXITS --> KVM        VMM --> KVM --> RESOURCES
+```component
+name: mermaid
+diagram: |
+    flowchart TB
+        subgraph GUEST[Zone invitée]
+            APP[Application] --> GUESTKERNEL[Noyau invité]
+        end
+        subgraph BOUNDARY[Frontière de virtualisation]
+            DEVICES[Périphériques virtuels]
+            EXITS[VM exits]
+        end
+        subgraph HOST[Zone hôte]
+            VMM[VMM]
+            KVM[KVM et noyau hôte]
+            RESOURCES[Fichiers, réseau, CPU et mémoire]
+        end
+        GUESTKERNEL --> DEVICES --> VMM
+        GUESTKERNEL --> EXITS --> KVM
+        VMM --> KVM --> RESOURCES
 ```
 
 Une configuration défensive examine au minimum : les droits du processus VMM, l’accès à /dev/kvm, les périphériques effectivement exposés, les limites CPU et mémoire, les montages, les secrets, le réseau entrant et sortant, ainsi que la procédure de mise à jour des noyaux et du VMM. L’isolation est un ensemble de mécanismes à configurer et à vérifier, pas une étiquette.

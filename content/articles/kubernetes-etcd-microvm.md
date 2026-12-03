@@ -24,7 +24,7 @@ Le cluster n’est donc pas un programme qui « exécute du YAML ». C’est un 
 
 Après un kubectl apply, le Pod n’est pas encore en cours d’exécution : c’est d’abord un objet stocké et observé.
 
-```
+```component
 name: mermaid
 diagram: |
     flowchart LR
@@ -47,7 +47,7 @@ Un Pod est donc d’abord une **déclaration d’intention**. Sa création dans 
 
 etcd ne lance pas de Pods et ne planifie rien. Son rôle est de conserver un état partagé auquel les composants du plan de contrôle peuvent se référer. Un déploiement, un Secret, un nœud, un bail de leader ou un Pod sont représentés par des données que l’API server persiste dans etcd.
 
-```
+```component
 name: mermaid
 diagram: |
     sequenceDiagram
@@ -74,7 +74,7 @@ Un contrôleur observe les objets, compare l’état courant à l’état souhai
 
 Par exemple, un Deployment peut décrire trois réplicas. Si un Pod disparaît, le contrôleur concerné constate que le nombre de réplicas prêts est inférieur à la cible et crée un nouveau Pod. Il ne restaure pas le même processus ; il reconstruit l’état demandé à partir de la déclaration et de l’état enregistré.
 
-```
+```component
 name: mermaid
 diagram: |
     flowchart TB
@@ -93,7 +93,7 @@ Ce modèle donne une méthode de diagnostic : regarder quel objet exprime l’in
 
 Le scheduler observe les Pods non assignés et sélectionne un nœud. Il tient compte notamment des demandes de ressources, des contraintes matérielles ou logicielles, des affinités, des anti-affinités, de la localité des données et des règles de politique. Son résultat principal est un binding : le Pod est associé à un nœud. [Architecture du cluster Kubernetes](https://kubernetes.io/docs/concepts/architecture/)
 
-```
+```component
 name: mermaid
 diagram: |
     flowchart LR
@@ -111,7 +111,7 @@ Le kubelet prend ensuite le relais sur le nœud sélectionné. Il reçoit la sp�
 
 Sur le nœud, le kubelet demande au runtime compatible CRI de créer le sandbox du Pod et ses conteneurs. Le runtime configure les espaces de noms, les cgroups, le système de fichiers et le réseau selon son implémentation. C’est ici que le mode d’isolation concret est choisi.
 
-```
+```component
 name: mermaid
 diagram: |
     flowchart TB
@@ -154,7 +154,7 @@ Kubernetes ne transforme pas lui-même un Pod en microVM. Le scheduler affecte l
 
 Sous Linux, un VMM peut ouvrir le périphérique KVM, créer une VM, associer sa mémoire, créer ses vCPU et les exécuter. KVM est une API du noyau fondée sur des descripteurs de fichiers et des ioctl : la création de VM précède la création des processeurs virtuels. [API KVM](https://www.kernel.org/doc/html/latest/virt/kvm/api.html)
 
-```
+```component
 name: mermaid
 diagram: |
     flowchart LR
