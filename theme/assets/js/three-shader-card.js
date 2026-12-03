@@ -12,7 +12,6 @@ const fragmentShader = /* glsl */ `
   uniform float uTime;
   uniform vec2 uResolution;
   uniform vec2 uPointer;
-  uniform float uRotation;
   varying vec2 vUv;
 
   // Analytic ray / sphere intersections give the card's surface a reflected
@@ -63,6 +62,7 @@ const neuralNetworkFragmentShader = /* glsl */ `
   uniform float uTime;
   uniform vec2 uResolution;
   uniform vec2 uPointer;
+  uniform float uRotation;
   varying vec2 vUv;
   float countFor(int layer) { if (layer == 0) return 3.0; if (layer == 1) return 5.0; if (layer == 2) return 4.0; return 2.0; }
   vec2 node(int layer, int index) {

@@ -42,6 +42,3 @@ paramètre ← paramètre − taux_d_apprentissage × gradient(C)
 
 La rétropropagation applique la règle de dérivation en chaîne depuis la sortie vers les couches précédentes. L'animation va dans l'autre sens : elle rend visible la propagation avant, de l'entrée vers la sortie. [Gradient et taux d'apprentissage](https://physique.cmaisonneuve.qc.ca/svezina/mat/note_mat/MAT_Chap%206.2.pdf)
 
-## Ce que dessine le shader
-
-Le fragment shader calcule pour chaque pixel sa distance aux nœuds et aux segments entre les couches. Une distance faible produit une ligne lumineuse ; une impulsion évolue sur cette ligne avec le temps. Le GPU ne simule pas ici un entraînement : il visualise la topologie et le trajet des activations, sans ajouter des dizaines d'éléments HTML au document.
