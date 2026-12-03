@@ -1,6 +1,7 @@
 ---
 title: "Comprendre les microVM sous Linux"
 date: 2026-12-03
+cover-picture: /assets/images/articles/microvm-linux-cover.webp
 tags:
   - Linux
   - virtualisation
