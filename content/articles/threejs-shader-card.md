@@ -13,7 +13,7 @@ tags:
 ```component
 name: three-shader-card
 title: "Un champ lumineux en mouvement"
-description: "Déplacez le pointeur sur la carte : le shader réagit à sa position et compose des ondes, une orbite et une grille lumineuse."
+description: "Déplacez le pointeur sur la carte : le shader réagit à sa position et compose des ondes, une orbite et une grille lumineuse. lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec in sem vel arcu convallis dapibus. Morbi scelerisque, lectus sit amet commodo aliquet, ligula ipsum pulvinar erat, ut scelerisque risus neque non ligula."
 ```
 
 Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec in sem vel arcu

@@ -1,8 +1,9 @@
 .three-shader-card {
   position: relative;
   isolation: isolate;
-  min-height: min(30rem, 72vw);
-  margin: clamp(2rem, 6vw, 4.5rem) 0;
+  width: 100%;
+  min-height: 13rem;
+  margin: 1.5em 0;
   overflow: hidden;
   border: 1px solid rgba(112, 196, 255, 0.36);
   border-radius: 1.5rem;
@@ -18,63 +19,14 @@
   height: 100%;
 }
 
-.three-shader-card-content {
-  display: grid;
-  align-content: end;
-  min-height: inherit;
-  max-width: 38rem;
-  padding: clamp(1.5rem, 5vw, 4rem);
-  color: #f4f9ff;
-  text-shadow: 0 0.125rem 1.5rem rgba(0, 0, 0, 0.52);
-}
-
-.three-shader-card-kicker {
-  margin: 0 0 0.75rem;
-  color: #92d9ff;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.three-shader-card h2 {
+.three-shader-card-fallback {
+  display: none;
   margin: 0;
-  color: inherit;
-  font-size: clamp(2rem, 5vw, 4.5rem);
-  line-height: 0.95;
+  padding: 1.5rem;
+  color: #f4f9ff;
+  line-height: 1.45;
 }
 
-.three-shader-card-content > p:not(.three-shader-card-kicker) {
-  max-width: 32rem;
-  margin: 1.25rem 0 0;
-  color: rgba(244, 249, 255, 0.82);
-  font-size: clamp(1rem, 1.6vw, 1.2rem);
-}
-
-.three-shader-card-status {
-  display: inline-flex;
-  width: max-content;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 1.5rem;
-  border: 1px solid rgba(145, 218, 255, 0.35);
-  border-radius: 999px;
-  background: rgba(3, 15, 31, 0.56);
-  color: #dff4ff;
-  font-size: 0.82rem;
-  padding: 0.48rem 0.78rem;
-}
-
-.three-shader-card-status-dot {
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
-  background: #74ebbd;
-  box-shadow: 0 0 1rem #74ebbd;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .three-shader-card-status-dot {
-    box-shadow: none;
-  }
+.three-shader-card--fallback .three-shader-card-fallback {
+  display: block;
 }

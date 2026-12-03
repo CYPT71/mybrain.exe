@@ -1,13 +1,10 @@
 if typeof title !== "string" || title.trim().length === 0
   - throw new Error("The three-shader-card component requires a title.")
 
-section.three-shader-card(data-three-shader-card aria-labelledby="three-shader-card-title")
+- const metalText = typeof description === "string" && description.trim().length ? description.trim() : title.trim()
+section.three-shader-card(data-three-shader-card data-metal-text=metalText aria-label=title)
   canvas.three-shader-card-canvas(aria-hidden="true")
-  .three-shader-card-content
-    p.three-shader-card-kicker WebGL · Three.js · GLSL
-    h2#three-shader-card-title= title
+  p.three-shader-card-fallback
+    strong= title
     if typeof description === "string" && description.trim().length
-      p= description
-    .three-shader-card-status(role="status")
-      span.three-shader-card-status-dot(aria-hidden="true")
-      span Shader actif
+      |  — #{description}
