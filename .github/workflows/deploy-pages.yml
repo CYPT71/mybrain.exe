@@ -28,14 +28,14 @@ jobs:
       - name: Checkout shared build sources
         uses: actions/checkout@v6
         with:
-          repository: Association-Mallouestan/alpha.mallouestan.io
-          path: alpha-source
+          repository: Association-Mallouestan/benchpress.git
+          path: benchpress
 
       - name: Import shared src directory
         run: |
           rm -rf src
-          mv alpha-source/src src
-          rm -rf alpha-source
+          mv benchpress/src src
+          rm -rf benchpress
 
       - name: Configure GitHub Pages
         id: pages

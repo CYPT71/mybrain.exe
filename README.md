@@ -49,11 +49,6 @@ The workflow in `.github/workflows/deploy-pages.yml` publishes each push to
 `main`. It builds the Docker image from this repository, runs it to generate
 `_site`, then sends that directory to GitHub Pages.
 
-Before building, the workflow retrieves the `src` directory from
-[`Association-Mallouestan/alpha.mallouestan.io`](https://github.com/Association-Mallouestan/alpha.mallouestan.io)
-and places it at the root of the build workspace. This is the source directory
-included in the Docker image used for the deployment.
-
 In the repository settings, open **Pages** and set **Build and deployment** to
 **GitHub Actions**. Push to `main`, then follow the **Deploy to GitHub Pages**
 run in the Actions tab. The deployment URL is displayed when the job completes.
