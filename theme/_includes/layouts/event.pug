@@ -5,7 +5,7 @@ block content
   - const formatDate = (value) => new Date(value + "T00:00:00").toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
   article.article-page
     header.article-header.shell--narrow
-      a.back-link(href="/events/") ← Back to events
+      a.back-link(href=withBasePath("/events/")) ← Back to events
       p.eyebrow Gatherings
       h1= eventTitle
       p.event-dates

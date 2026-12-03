@@ -1,16 +1,19 @@
 doctype html
+- const basePath = (process.env.SITE_BASE_PATH || "").replace(/\/+$/, "")
+- const withBasePath = (url) => !url || !url.startsWith("/") ? url : `${basePath}${url}`
 html(lang="en")
   head
     meta(charset="utf-8")
     meta(name="viewport" content="width=device-width, initial-scale=1")
     meta(name="theme-color" content="#f5f4ef")
     title= title ? `${title} | Mybrain exe` : "My Brain on Paper"
-    link(href="/assets/theme/css/style.css" rel="stylesheet")
-    script(src="/assets/theme/js/footnotes.js" defer)
-    script(src="/assets/theme/js/service-worker-loader.js" defer)
-    script(src="/assets/front/register-service-worker.js" defer)
-    script(type="module" src="/assets/theme/js/mermaid.js")
-    script(src="/assets/theme/js/mermaid-viewer.js" defer)
+    link(href=withBasePath("/assets/theme/css/style.css") rel="stylesheet")
+    script(src=withBasePath("/assets/theme/js/footnotes.js") defer)
+    if !basePath
+      script(src=withBasePath("/assets/theme/js/service-worker-loader.js") defer)
+      script(src=withBasePath("/assets/front/register-service-worker.js") defer)
+    script(type="module" src=withBasePath("/assets/theme/js/mermaid.js"))
+    script(src=withBasePath("/assets/theme/js/mermaid-viewer.js") defer)
 
   body
     #precache-loader.site-loader(hidden aria-hidden="true")
@@ -40,15 +43,15 @@ html(lang="en")
 
     header.site-header
       .shell.header-inner
-        a.brand(href="/" aria-label="My Brain home")
+        a.brand(href=withBasePath("/") aria-label="My Brain home")
           span.brand-mark F
           span.brand-name MyBrain
         nav.site-nav(aria-label="Main navigation")
-          a(href="/") Home
-          a(href="/r/") Journal
-          a(href="/events/") Events
-          a(href="/contact/") Contact
-        a.header-link(href="/contact/") Get in touch
+          a(href=withBasePath("/")) Home
+          a(href=withBasePath("/r/")) Journal
+          a(href=withBasePath("/events/")) Events
+          a(href=withBasePath("/contact/")) Contact
+        a.header-link(href=withBasePath("/contact/")) Get in touch
 
     main#main-content
       block content
@@ -56,7 +59,7 @@ html(lang="en")
 
     footer.site-footer
       .shell.footer-inner
-        a.brand(href="/" aria-label="MyBrain home")
+        a.brand(href=withBasePath("/") aria-label="MyBrain home")
           span.brand-mark F
           span.brand-name MyBrain
         p A small journal for big ideas.

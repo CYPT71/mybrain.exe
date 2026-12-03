@@ -16,14 +16,14 @@ block content
           - const coverPicture = article.data["cover-picture"]
           article.post-card
             if coverPicture
-              a.post-card-image(href=article.url tabindex="-1" aria-hidden="true")
+              a.post-card-image(href=withBasePath(article.url) tabindex="-1" aria-hidden="true")
                 img(src=coverPicture alt="" loading="lazy")
             .post-card-body
               if published
                 time.post-date(datetime=published.toISOString().slice(0, 10))= published.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
               h2
-                a(href=article.url)= articleTitle
+                a(href=withBasePath(article.url))= articleTitle
               p.post-author= article.data.author || "MyBrain"
-              a.text-link(href=article.url aria-label=`Read ${articleTitle}`) Read story <span aria-hidden="true">↗</span>
+              a.text-link(href=withBasePath(article.url) aria-label=`Read ${articleTitle}`) Read story <span aria-hidden="true">↗</span>
     else
       p.empty-state No stories are filed under this tag yet.

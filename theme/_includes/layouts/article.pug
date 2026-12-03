@@ -5,14 +5,14 @@ block content
   - const published = date ? new Date(date) : null
   article.article-page
     header.article-header.shell--narrow
-      a.back-link(href="/r/") ← Back to the journal
+      a.back-link(href=withBasePath("/r/")) ← Back to the journal
       p.eyebrow Journal
       h1= articleTitle
       if tagLinks.length
         nav.article-tags(aria-label="Article topics")
           span.article-tags-label Topics
           each tag in tagLinks
-            a.tag-link(href=tag.url)= tag.name
+            a.tag-link(href=withBasePath(tag.url))= tag.name
       .article-byline
         if author
           span= author
@@ -25,4 +25,4 @@ block content
     .article-content.shell--narrow.prose
       != content
     footer.article-footer.shell--narrow
-      a.back-link(href="/r/") ← More stories
+      a.back-link(href=withBasePath("/r/")) ← More stories

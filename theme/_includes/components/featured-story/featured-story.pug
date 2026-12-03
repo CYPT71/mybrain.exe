@@ -13,9 +13,9 @@ if featured
     .featured-copy
       p.eyebrow= eyebrow
       h2#featured-title
-        a(href=featured.url)= featuredTitle
+        a(href=withBasePath(featured.url))= featuredTitle
       if featuredDate
         time(datetime=featuredDate.toISOString().slice(0, 10))= featuredDate.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
-      a.text-link(href=featured.url)
+      a.text-link(href=withBasePath(featured.url))
         = linkText
         span(aria-hidden="true") ↗
