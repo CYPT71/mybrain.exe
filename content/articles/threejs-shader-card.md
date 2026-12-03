@@ -15,9 +15,11 @@ source-url: "https://docs.google.com/document/d/18YJv4oKwNVQ51UfAs6NX7XyNqFIv5bX
 
 **Expérimentation visuelle** · Une carte WebGL rendue par Three.js, avec un shader GLSL et une base de validation C++.
 
-name: three-shader-card  
-title: "Un champ lumineux en mouvement"  
+```component
+name: three-shader-card
+title: "Un champ lumineux en mouvement"
 description: "Une source lumineuse diffuse, liée au défilement de la page, révèle doucement les reflets calculés par le shader."
+```
 
 Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec in sem vel arcu convallis dapibus. Morbi scelerisque, lectus sit amet commodo aliquet, ligula ipsum pulvinar erat, ut scelerisque risus neque non ligula.
 
