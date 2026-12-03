@@ -1,7 +1,12 @@
 ---
-title: "Explorer, comprendre, transmettre"
-eyebrow: "Carnet de recherche"
+title: "index"
+date: 2026-12-03
+tags:
+  - google-drive
+google-drive-id: "1WoGh3JnSFPO8_RcqsXIECTsjF4khmB_LIhD0hTFbh8s"
+source-url: "https://docs.google.com/document/d/1WoGh3JnSFPO8_RcqsXIECTsjF4khmB_LIhD0hTFbh8s/edit?usp=drivesdk"
 ---
+# Explorer, comprendre, transmettre
 
 Ce site est un espace pour explorer les sujets qui m’intéressent : systèmes Linux, virtualisation, architecture logicielle et tout ce qui mérite d’être compris plutôt que simplement utilisé.
 
