@@ -9,7 +9,7 @@ if featured
   section.featured-story.shell(aria-labelledby="featured-title")
     .featured-image
       if featuredImage
-        img(src=featuredImage alt=featuredTitle)
+        img(src=withBasePath(featuredImage) alt=featuredTitle)
       else
         .image-placeholder
     .featured-copy

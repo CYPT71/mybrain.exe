@@ -15,6 +15,6 @@ block content
     - const coverPicture = locals["cover-picture"]
     if coverPicture
       figure.article-cover.shell
-        img(src=coverPicture alt=eventTitle)
+        img(src=withBasePath(coverPicture) alt=eventTitle)
     .article-content.shell--narrow.prose
       != content

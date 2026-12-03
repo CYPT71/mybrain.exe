@@ -4,9 +4,6 @@ if typeof title !== "string" || title.trim().length === 0
 - const metalText = typeof description === "string" && description.trim().length ? description.trim() : title.trim()
 section.three-shader-card(data-three-shader-card data-metal-text=metalText aria-label=title)
   canvas.three-shader-card-canvas(aria-hidden="true")
-  p.three-shader-card-caption
-    span GLSL · métal ray-tracé
-    span Déplacez le pointeur
   p.three-shader-card-fallback
     strong= title
     if typeof description === "string" && description.trim().length
