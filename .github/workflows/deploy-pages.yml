@@ -15,11 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Checkout
@@ -49,17 +46,38 @@ jobs:
         run: |
           mkdir -p _site
           docker run --rm \
+            --user "$(id -u):$(id -g)" \
             --volume "$GITHUB_WORKSPACE/_site:/app/_site" \
             --env SITE_BASE_PATH="/${{ github.event.repository.name }}" \
             mybrain-pages-builder
         # A project Pages site is served below /<repository-name>/.
         # The container receives that path so generated asset URLs stay valid.
 
+      - name: Verify static site
+        run: |
+          test -f _site/index.html
+          test -f _site/assets/theme/css/style.css
+          find _site -type f -print | sed -n '1,80p'
+
       - name: Upload Pages artifact
+        id: pages-artifact
         uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages
           path: _site
+          retention-days: 1
 
+      - name: Confirm Pages artifact
+        run: test -n "${{ steps.pages-artifact.outputs.artifact_id }}"
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
