@@ -26,7 +26,7 @@ block content
                 time.post-date(datetime=event.data.startDate)= start.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
               h2
                 a(href=eventUrl target=externalTarget rel=externalTarget ? "noopener noreferrer" : null)= eventTitle
-              p.post-author A Fieldnotes gathering
+              p.post-author A MyBrain gathering
               a.text-link(href=eventUrl target=externalTarget rel=externalTarget ? "noopener noreferrer" : null aria-label=`View ${eventTitle}`) View event <span aria-hidden="true">↗</span>
     else
       p.empty-state No events are scheduled yet.

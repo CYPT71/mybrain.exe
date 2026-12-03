@@ -4,11 +4,13 @@ html(lang="en")
     meta(charset="utf-8")
     meta(name="viewport" content="width=device-width, initial-scale=1")
     meta(name="theme-color" content="#f5f4ef")
-    title= title ? `${title} | Fieldnotes` : "Fieldnotes — A journal for curious minds"
+    title= title ? `${title} | Mybrain exe` : "My Brain on Paper"
     link(href="/assets/theme/css/style.css" rel="stylesheet")
     script(src="/assets/theme/js/footnotes.js" defer)
     script(src="/assets/theme/js/service-worker-loader.js" defer)
     script(src="/assets/front/register-service-worker.js" defer)
+    script(type="module" src="/assets/theme/js/mermaid.js")
+    script(src="/assets/theme/js/mermaid-viewer.js" defer)
 
   body
     #precache-loader.site-loader(hidden aria-hidden="true")
@@ -38,9 +40,9 @@ html(lang="en")
 
     header.site-header
       .shell.header-inner
-        a.brand(href="/" aria-label="Fieldnotes home")
+        a.brand(href="/" aria-label="My Brain home")
           span.brand-mark F
-          span.brand-name Fieldnotes
+          span.brand-name MyBrain
         nav.site-nav(aria-label="Main navigation")
           a(href="/") Home
           a(href="/r/") Journal
@@ -54,8 +56,8 @@ html(lang="en")
 
     footer.site-footer
       .shell.footer-inner
-        a.brand(href="/" aria-label="Fieldnotes home")
+        a.brand(href="/" aria-label="MyBrain home")
           span.brand-mark F
-          span.brand-name Fieldnotes
+          span.brand-name MyBrain
         p A small journal for big ideas.
-        span.footer-note © #{new Date().getFullYear()} Fieldnotes Journal
+        span.footer-note © #{new Date().getFullYear()} MyBrain Journal

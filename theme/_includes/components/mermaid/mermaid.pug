@@ -1,0 +1,10 @@
+if typeof diagram !== "string" || diagram.trim().length === 0
+  - throw new Error("The mermaid component requires a non-empty diagram.")
+
+figure.mermaid-diagram(
+  tabindex="0"
+  role="button"
+  aria-haspopup="dialog"
+  aria-label="Agrandir et explorer ce schéma"
+)
+  pre.mermaid= diagram
