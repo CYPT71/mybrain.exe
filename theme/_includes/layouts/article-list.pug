@@ -11,7 +11,7 @@ block content
         nav.article-list-filters(aria-label="Filter stories by topic")
           span.article-list-filter-label Topics
           a.article-filter-chip(aria-current="page" href=withBasePath("/r/")) All stories
-          each tag in collections.articleTags
+          each tag in collections.articlesTags
             a.article-filter-chip(href=withBasePath(tag.url))= tag.name
 
     if articles.length
