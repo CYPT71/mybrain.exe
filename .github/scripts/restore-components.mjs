@@ -13,7 +13,9 @@ function normalizeComponentLine(line) {
  * reconstruct the original fence before Eleventy reads the article.
  */
 export function restoreComponentBlocks(markdown) {
-  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  // Google Docs may export line breaks from a code block as U+000B
+  // (vertical tabulation), rather than a conventional newline.
+  const lines = markdown.replace(/\r\n|\u000B/g, "\n").split("\n");
   const restored = [];
 
   for (let index = 0; index < lines.length; index += 1) {
