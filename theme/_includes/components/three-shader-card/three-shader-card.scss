@@ -2,7 +2,7 @@
   position: relative;
   isolation: isolate;
   width: 100%;
-  min-height: 13rem;
+  min-height: 15rem;
   margin: 1.5em 0;
   overflow: hidden;
   border: 1px solid rgba(112, 196, 255, 0.36);
@@ -13,20 +13,72 @@
 
 .three-shader-card-canvas {
   position: absolute;
-  z-index: -1;
+  z-index: 0;
   inset: 0;
   width: 100%;
   height: 100%;
 }
 
-.three-shader-card-fallback {
-  display: none;
-  margin: 0;
-  padding: 1.5rem;
-  color: #f4f9ff;
-  line-height: 1.45;
+.three-shader-card::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: "";
+  background: linear-gradient(105deg, rgba(2, 10, 23, 0.8) 0%, rgba(2, 10, 23, 0.52) 48%, rgba(2, 10, 23, 0.16) 100%);
+  pointer-events: none;
 }
 
-.three-shader-card--fallback .three-shader-card-fallback {
-  display: block;
+.three-shader-card-content {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  align-content: end;
+  min-height: inherit;
+  max-width: 36rem;
+  padding: clamp(1.4rem, 3vw, 2.25rem);
+  color: #f4f9ff;
+  text-shadow: 0 0.15rem 1.25rem rgba(0, 0, 0, 0.72);
+}
+
+.three-shader-card-kicker {
+  margin: 0 0 0.55rem;
+  color: #9bdcff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.three-shader-card h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: clamp(1.55rem, 3.3vw, 2.25rem);
+  line-height: 1.08;
+}
+
+.three-shader-card-description {
+  max-width: 33rem;
+  margin: 0.75rem 0 0;
+  color: rgba(238, 248, 255, 0.94);
+  font-size: 0.92rem;
+  line-height: 1.48;
+}
+
+.three-shader-card-status {
+  display: inline-flex;
+  width: max-content;
+  align-items: center;
+  gap: 0.48rem;
+  margin-top: 1rem;
+  color: #dff5ff;
+  font-size: 0.73rem;
+  font-weight: 600;
+}
+
+.three-shader-card-status-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #77e7c0;
+  box-shadow: 0 0 0.8rem rgba(119, 231, 192, 0.8);
 }
