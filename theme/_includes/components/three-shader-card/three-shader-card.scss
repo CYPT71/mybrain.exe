@@ -9,6 +9,14 @@
   border-radius: 1.5rem;
   background: #06101f;
   box-shadow: 0 1.5rem 4rem rgba(11, 27, 52, 0.24);
+  transform: perspective(56rem) rotateX(var(--three-tilt-x, 0deg)) rotateY(var(--three-tilt-y, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 180ms ease-out, box-shadow 180ms ease-out;
+  will-change: transform;
+}
+
+.three-shader-card:hover {
+  box-shadow: 0 2rem 4.5rem rgba(11, 27, 52, 0.32);
 }
 
 .three-shader-card-canvas {
@@ -17,6 +25,26 @@
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+.three-shader-card-caption {
+  position: absolute;
+  right: 1rem;
+  bottom: 0.85rem;
+  display: flex;
+  gap: 0.55rem;
+  margin: 0;
+  color: rgba(224, 243, 255, 0.68);
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.three-shader-card-caption span + span {
+  padding-left: 0.55rem;
+  border-left: 1px solid rgba(170, 218, 255, 0.34);
 }
 
 .three-shader-card-fallback {
@@ -29,4 +57,11 @@
 
 .three-shader-card--fallback .three-shader-card-fallback {
   display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .three-shader-card {
+    transform: none;
+    transition: none;
+  }
 }

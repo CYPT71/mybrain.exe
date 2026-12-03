@@ -58,7 +58,7 @@ const fragmentShader = /* glsl */ `
     float gradientX = texture2D(uTextMap, vUv + vec2(sampleStep.x, 0.0)).a - texture2D(uTextMap, vUv - vec2(sampleStep.x, 0.0)).a;
     float gradientY = texture2D(uTextMap, vUv + vec2(0.0, sampleStep.y)).a - texture2D(uTextMap, vUv - vec2(0.0, sampleStep.y)).a;
     vec3 normal = normalize(vec3(-gradientX * 10.0, -gradientY * 10.0, 0.62));
-    vec3 viewDirection = normalize(vec3(uv * 0.25, 1.0));
+    vec3 viewDirection = normalize(vec3(uv * 0.25 + pointer * 0.3, 1.0));
     vec3 reflectedRay = reflect(-viewDirection, normal);
     vec3 metal = traceMetalReflection(vec3(uv, 0.0), reflectedRay);
     metal += pow(max(dot(normal, normalize(vec3(-0.35, 0.65, 1.0))), 0.0), 72.0) * vec3(1.0, 0.86, 0.58);
@@ -139,10 +139,19 @@ function createCard(root) {
 
   root.addEventListener("pointermove", (event) => {
     const bounds = root.getBoundingClientRect();
-    uniforms.uPointer.value.set(
-      (event.clientX - bounds.left) / bounds.width,
-      1.0 - (event.clientY - bounds.top) / bounds.height,
-    );
+    const pointerX = (event.clientX - bounds.left) / bounds.width;
+    const pointerY = 1.0 - (event.clientY - bounds.top) / bounds.height;
+    uniforms.uPointer.value.set(pointerX, pointerY);
+
+    if (!reducedMotion) {
+      root.style.setProperty("--three-tilt-x", `${(pointerY - 0.5) * -3}deg`);
+      root.style.setProperty("--three-tilt-y", `${(pointerX - 0.5) * 5}deg`);
+    }
+  });
+
+  root.addEventListener("pointerleave", () => {
+    root.style.removeProperty("--three-tilt-x");
+    root.style.removeProperty("--three-tilt-y");
   });
 
   new ResizeObserver(resize).observe(root);

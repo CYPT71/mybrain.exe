@@ -1,0 +1,67 @@
+.prose pre.code-highlight {
+  margin: 1.75em 0;
+  padding: 1.25rem 1.4rem;
+  overflow-x: auto;
+  border: 1px solid #243b55;
+  border-radius: 0.8rem;
+  background: #0c1827;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.04);
+  color: #dbeafe;
+  font-size: 0.9em;
+  line-height: 1.65;
+}
+
+.prose pre.code-highlight code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  color: inherit;
+}
+
+.code-highlight .hljs-comment,
+.code-highlight .hljs-quote {
+  color: #7e99b4;
+  font-style: italic;
+}
+
+.code-highlight .hljs-keyword,
+.code-highlight .hljs-literal,
+.code-highlight .hljs-built_in {
+  color: #c4a7ff;
+}
+
+.code-highlight .hljs-title,
+.code-highlight .hljs-title.function_ {
+  color: #72ddc3;
+}
+
+.code-highlight .hljs-params,
+.code-highlight .hljs-variable,
+.code-highlight .hljs-attr {
+  color: #dbeafe;
+}
+
+.code-highlight .hljs-string,
+.code-highlight .hljs-meta .hljs-string {
+  color: #f4bd72;
+}
+
+.code-highlight .hljs-number,
+.code-highlight .hljs-symbol,
+.code-highlight .hljs-regexp {
+  color: #7bc7ff;
+}
+
+.code-highlight .hljs-function .hljs-keyword,
+.code-highlight .hljs-meta {
+  color: #ff9b8a;
+}
+
+@media (max-width: 620px) {
+  .prose pre.code-highlight {
+    margin-inline: 0;
+    padding: 1rem;
+    font-size: 0.82em;
+  }
+}
