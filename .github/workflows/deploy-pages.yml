@@ -41,7 +41,10 @@ jobs:
       - name: Build site
         run: npm run build
         env:
-          SITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          # A project Pages site is served below /<repository-name>/.
+          # Deriving it here avoids a missing base_path output producing
+          # root-relative asset URLs such as /assets/theme/css/style.css.
+          SITE_BASE_PATH: /${{ github.event.repository.name }}
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4

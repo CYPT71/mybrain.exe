@@ -19,14 +19,24 @@ block content
           - const externalTarget = article.data["external-url"] ? "_blank" : null
           article.post-card
             if coverPicture
+<<<<<<< HEAD
               a.post-card-image(href=externalTarget ? articleUrl : withBasePath(articleUrl) target=externalTarget rel=externalTarget ? "noopener noreferrer" : null tabindex="-1" aria-hidden="true")
+=======
+              a.post-card-image(href=withBasePath(article.url) tabindex="-1" aria-hidden="true")
+>>>>>>> refs/remotes/origin/main
                 img(src=coverPicture alt="" loading="lazy")
             .post-card-body
               if published
                 time.post-date(datetime=published.toISOString().slice(0, 10))= published.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
               h2
+<<<<<<< HEAD
                 a(href=externalTarget ? articleUrl : withBasePath(articleUrl) target=externalTarget rel=externalTarget ? "noopener noreferrer" : null)= articleTitle
               p.post-author= article.data.author || "MyBrain"
               a.text-link(href=externalTarget ? articleUrl : withBasePath(articleUrl) target=externalTarget rel=externalTarget ? "noopener noreferrer" : null aria-label=`Read ${articleTitle}`) Read story <span aria-hidden="true">↗</span>
+=======
+                a(href=withBasePath(article.url))= articleTitle
+              p.post-author= article.data.author || "MyBrain"
+              a.text-link(href=withBasePath(article.url) aria-label=`Read ${articleTitle}`) Read story <span aria-hidden="true">↗</span>
+>>>>>>> refs/remotes/origin/main
     else
       p.empty-state No stories are filed under this tag yet.
