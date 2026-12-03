@@ -1,8 +1,8 @@
 {
-   "name": "alpha-mallouestan-io",
+   "name": "my-brain-exe",
    "version": "0.1.0",
    "type": "module",
-   "description": "Fieldnotes journal and events site for Association Mallouestan",
+   "description": "My brain exe in a website to explain and explore my ideas, projects and hobbies.",
    "main": ".eleventy.js",
    "scripts": {
       "test": "echo \"Error: no test specified\" && exit 1",

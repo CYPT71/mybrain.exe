@@ -23,7 +23,7 @@ section.latest-section.shell(aria-labelledby="latest-title")
               time.post-date(datetime=published.toISOString().slice(0, 10))= published.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
             h3
               a(href=article.url)= articleTitle
-            p.post-author= article.data.author || "Fieldnotes"
+            p.post-author= article.data.author || "MyBrain"
             a.text-link(href=article.url aria-label=`Read ${articleTitle}`)
               | Read story
               span(aria-hidden="true") ↗

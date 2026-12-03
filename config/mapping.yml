@@ -20,17 +20,17 @@
     pagination:
       size: 12
 
-- source: events
-  output: true
-  permalink: /events/:slug
-  layout: event
-  collection: event
-  sortBy: startDate
-  listing:
-    path: events
-    layout: event-list
-    pagination:
-      size: 12
+# - source: events
+#   output: true
+#   permalink: /events/:slug
+#   layout: event
+#   collection: event
+#   sortBy: startDate
+#   listing:
+#     path: events
+#     layout: event-list
+#     pagination:
+#       size: 12
 
 - source: pages
   output: true

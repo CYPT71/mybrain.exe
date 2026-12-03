@@ -3,6 +3,8 @@ cache-prefix: mallouestan-site-
 precache:
   - /assets/theme/css/style.css
   - /assets/theme/js/footnotes.js
+  - /assets/theme/js/mermaid.js
+  - /assets/theme/js/mermaid-viewer.js
   - /assets/theme/js/service-worker-loader.js
   - /assets/front/register-service-worker.js
 
