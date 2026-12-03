@@ -6,14 +6,14 @@ block content
   - const tagHue = tagData.find((tag) => Number.isFinite(tag.metadata.hue))?.metadata.hue
   article.article-page(class=tagHue !== undefined ? "has-tag-hue" : null style=tagHue !== undefined ? `--tag-hue: ${tagHue}` : null)
     header.article-header.shell--narrow
-      a.back-link(href="/r/") ← Back to the journal
+      a.back-link(href=withBasePath("/r/")) ← Back to the journal
       p.eyebrow Journal
       h1= articleTitle
       if tagLinks.length
         nav.article-tags(aria-label="Article topics")
           span.article-tags-label Topics
           each tag in tagLinks
-            a.tag-link(href=tag.url)= tag.name
+            a.tag-link(href=withBasePath(tag.url))= tag.name
       .article-byline
         if author
           span= author
@@ -65,5 +65,5 @@ block content
               if folder.next
                 a(href=folder.next.data["external-url"] || folder.next.url target=folder.next.data["external-url"] ? "_blank" : null rel=folder.next.data["external-url"] ? "noopener noreferrer" : null) Next →
     footer.article-footer.shell--narrow
-      a.back-link(href="/r/") ← More stories
-    script(src="/assets/theme/js/folder-playlist.js" defer)
+      a.back-link(href=withBasePath("/r/")) ← More stories
+    script(src=withBasePath("/assets/theme/js/folder-playlist.js") defer)

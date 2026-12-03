@@ -5,7 +5,7 @@ section.home-hero.shell
       = title + " "
       em= emphasis
     p.hero-description= description
-    a.button.button-primary(href=buttonLink)
+    a.button.button-primary(href=withBasePath(buttonLink))
       = buttonText
       span(aria-hidden="true") ↗
   .hero-stamp(aria-hidden="true")

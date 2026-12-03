@@ -5,7 +5,7 @@ section.latest-section.shell(aria-labelledby="latest-title")
     div
       p.eyebrow= eyebrow
       h2#latest-title= title
-    a.text-link(href="/r/")
+    a.text-link(href=withBasePath("/r/"))
       = linkText
       span(aria-hidden="true") ↗
   if recentArticles.length
@@ -18,15 +18,15 @@ section.latest-section.shell(aria-labelledby="latest-title")
         - const externalTarget = article.data["external-url"] ? "_blank" : null
         article.post-card
           if coverPicture
-            a.post-card-image(href=articleUrl target=externalTarget rel=externalTarget ? "noopener noreferrer" : null tabindex="-1" aria-hidden="true")
+            a.post-card-image(href=externalTarget ? articleUrl : withBasePath(articleUrl) target=externalTarget rel=externalTarget ? "noopener noreferrer" : null tabindex="-1" aria-hidden="true")
               img(src=coverPicture alt="" loading="lazy")
           .post-card-body
             if published
               time.post-date(datetime=published.toISOString().slice(0, 10))= published.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
             h3
-              a(href=articleUrl target=externalTarget rel=externalTarget ? "noopener noreferrer" : null)= articleTitle
+              a(href=externalTarget ? articleUrl : withBasePath(articleUrl) target=externalTarget rel=externalTarget ? "noopener noreferrer" : null)= articleTitle
             p.post-author= article.data.author || "MyBrain"
-            a.text-link(href=articleUrl target=externalTarget rel=externalTarget ? "noopener noreferrer" : null aria-label=`Read ${articleTitle}`)
+            a.text-link(href=externalTarget ? articleUrl : withBasePath(articleUrl) target=externalTarget rel=externalTarget ? "noopener noreferrer" : null aria-label=`Read ${articleTitle}`)
               | Read story
               span(aria-hidden="true") ↗
   else
