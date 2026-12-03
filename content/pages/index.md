@@ -1,5 +1,3 @@
-
-
 ---
 title: "Explorer, comprendre, transmettre"
 eyebrow: "Carnet de recherche"
