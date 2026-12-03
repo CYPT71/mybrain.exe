@@ -55,13 +55,13 @@ diagram: |
         participant API as kube-apiserver
         participant Store as etcd
         participant Watcher as composant Kubernetes
-                Client->>API: Créer ou modifier un objet
-                API->>API: Authentifier et valider
-                API->>Store: Écrire l'état
-                        Store-->>API: Révision confirmée
-                        API-->>Client: Réponse API
-                        Store-->>Watcher: Événement via watch
-                                Watcher->>API: Lire ou mettre à jour l'état
+        Client->>API: Créer ou modifier un objet
+        API->>API: Authentifier et valider
+        API->>Store: Écrire l'état
+        Store-->>API: Révision confirmée
+        API-->>Client: Réponse API
+        Store-->>Watcher: Événement via watch
+        Watcher->>API: Lire ou mettre à jour l'état
 ```
 
 etcd réplique les données d’un groupe de consensus unique et attribue une révision croissante aux modifications. Ses opérations clé-valeur sont atomiques et durables ; les requêtes linéarisables impliquent toutefois le coût du consensus. C’est le bon compromis pour des métadonnées de cluster et de la coordination, pas pour stocker les données métier volumineuses d’une application. [Garanties de l’API etcd](https://etcd.io/docs/v3.5/learning/api_guarantees/), [etcd pour les métadonnées](https://etcd.io/docs/v3.7/learning/why/)
