@@ -83,11 +83,11 @@ const neuralNetworkFragmentShader = /* glsl */ `
   void main() {
     vec2 point = vUv - 0.5; point.x *= uResolution.x / uResolution.y;
     float links = 0.0; float pulses = 0.0; float nodes = 0.0;
-    for (int layer = 0; layer < 3; layer++) for (int input = 0; input < 5; input++) for (int output = 0; output < 5; output++) {
-      if (float(input) < countFor(layer) && float(output) < countFor(layer + 1)) {
+    for (int layer = 0; layer < 3; layer++) for (int sourceIndex = 0; sourceIndex < 5; sourceIndex++) for (int targetIndex = 0; targetIndex < 5; targetIndex++) {
+      if (float(sourceIndex) < countFor(layer) && float(targetIndex) < countFor(layer + 1)) {
         float reveal = smoothstep(float(layer) * 0.72, float(layer) * 0.72 + 0.42, mod(uTime, 4.0));
-        vec2 hit = segment(point, node(layer, input), node(layer + 1, output));
-        float line = exp(-hit.x * 115.0); float travel = fract(uTime * 0.18 + float(layer * 17 + input * 5 + output) * 0.071);
+        vec2 hit = segment(point, node(layer, sourceIndex), node(layer + 1, targetIndex));
+        float line = exp(-hit.x * 115.0); float travel = fract(uTime * 0.18 + float(layer * 17 + sourceIndex * 5 + targetIndex) * 0.071);
         links += line * reveal; pulses += line * reveal * exp(-pow((hit.y - travel) * 15.0, 2.0));
       }
     }
