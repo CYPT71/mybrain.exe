@@ -58,6 +58,39 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
+const neuralNetworkFragmentShader = /* glsl */ `
+  uniform float uTime;
+  uniform vec2 uResolution;
+  varying vec2 vUv;
+  float countFor(int layer) { if (layer == 0) return 3.0; if (layer == 1) return 5.0; if (layer == 2) return 4.0; return 2.0; }
+  vec2 node(int layer, int index) {
+    float count = countFor(layer);
+    return vec2(-0.74 + float(layer) * 0.49, (float(index) - (count - 1.0) * 0.5) * (1.08 / max(count - 1.0, 1.0)));
+  }
+  vec2 segment(vec2 point, vec2 start, vec2 end) {
+    vec2 direction = end - start;
+    float progress = clamp(dot(point - start, direction) / dot(direction, direction), 0.0, 1.0);
+    return vec2(length(point - start - direction * progress), progress);
+  }
+  void main() {
+    vec2 point = vUv - 0.5; point.x *= uResolution.x / uResolution.y;
+    float links = 0.0; float pulses = 0.0; float nodes = 0.0;
+    for (int layer = 0; layer < 3; layer++) for (int input = 0; input < 5; input++) for (int output = 0; output < 5; output++) {
+      if (float(input) < countFor(layer) && float(output) < countFor(layer + 1)) {
+        vec2 hit = segment(point, node(layer, input), node(layer + 1, output));
+        float line = exp(-hit.x * 115.0); float travel = fract(uTime * 0.18 + float(layer * 17 + input * 5 + output) * 0.071);
+        links += line; pulses += line * exp(-pow((hit.y - travel) * 15.0, 2.0));
+      }
+    }
+    for (int layer = 0; layer < 4; layer++) for (int index = 0; index < 5; index++) if (float(index) < countFor(layer)) {
+      float activation = 0.42 + 0.58 * (sin(uTime * 1.5 + float(layer * 5 + index) * 1.73) * 0.5 + 0.5);
+      nodes += exp(-length(point - node(layer, index)) * 105.0) * activation;
+    }
+    vec3 colour = vec3(0.006, 0.014, 0.042) + vec3(0.015, 0.13, 0.42) * links + vec3(0.04, 0.72, 1.0) * pulses + vec3(0.45, 0.92, 1.0) * nodes;
+    gl_FragColor = vec4(colour, 1.0);
+  }
+`;
+
 function createCard(root) {
   const canvas = root.querySelector("canvas");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -69,7 +102,11 @@ function createCard(root) {
     uResolution: { value: new THREE.Vector2(1, 1) },
     uPointer: { value: new THREE.Vector2(0.56, 0.42) },
   };
-  const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms });
+  const material = new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader: root.dataset.variant === "neural-network" ? neuralNetworkFragmentShader : fragmentShader,
+    uniforms,
+  });
   scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
 
   function resize() {

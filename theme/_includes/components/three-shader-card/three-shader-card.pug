@@ -1,7 +1,8 @@
 if typeof title !== "string" || title.trim().length === 0
   - throw new Error("The three-shader-card component requires a title.")
 
-section.three-shader-card(data-three-shader-card aria-labelledby="three-shader-card-title")
+- const cardVariant = typeof variant === "string" && variant.trim().length ? variant.trim() : "metal"
+section.three-shader-card(data-three-shader-card data-variant=cardVariant aria-labelledby="three-shader-card-title")
   canvas.three-shader-card-canvas(aria-hidden="true")
   .three-shader-card-content
     p.three-shader-card-kicker WebGL · Three.js · GLSL
@@ -10,4 +11,4 @@ section.three-shader-card(data-three-shader-card aria-labelledby="three-shader-c
       p.three-shader-card-description= description
     .three-shader-card-status
       span.three-shader-card-status-dot(aria-hidden="true")
-      span Reflets calculés en temps réel
+      span= cardVariant === "neural-network" ? "Propagation visuelle calculée en temps réel" : "Reflets calculés en temps réel"
