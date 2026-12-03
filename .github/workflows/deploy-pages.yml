@@ -25,26 +25,34 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
+      - name: Checkout shared build sources
+        uses: actions/checkout@v6
         with:
-          node-version: 22
-          cache: npm
+          repository: Association-Mallouestan/alpha.mallouestan.io
+          path: alpha-source
+
+      - name: Import shared src directory
+        run: |
+          rm -rf src
+          mv alpha-source/src src
+          rm -rf alpha-source
 
       - name: Configure GitHub Pages
         id: pages
         uses: actions/configure-pages@v5
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Build site image
+        run: docker build --tag mybrain-pages-builder .
 
-      - name: Build site
-        run: npm run build
-        env:
-          # A project Pages site is served below /<repository-name>/.
-          # Deriving it here avoids a missing base_path output producing
-          # root-relative asset URLs such as /assets/theme/css/style.css.
-          SITE_BASE_PATH: /${{ github.event.repository.name }}
+      - name: Generate static site
+        run: |
+          mkdir -p _site
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE/_site:/app/_site" \
+            --env SITE_BASE_PATH="/${{ github.event.repository.name }}" \
+            mybrain-pages-builder
+        # A project Pages site is served below /<repository-name>/.
+        # The container receives that path so generated asset URLs stay valid.
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4

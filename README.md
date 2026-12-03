@@ -42,3 +42,31 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
 The bind mounts replace their corresponding directories in the image. `SITE_URL`
 is optional and defaults to `http://localhost/`.
+
+## Publish on GitHub Pages
+
+The workflow in `.github/workflows/deploy-pages.yml` publishes each push to
+`main`. It builds the Docker image from this repository, runs it to generate
+`_site`, then sends that directory to GitHub Pages.
+
+Before building, the workflow retrieves the `src` directory from
+[`Association-Mallouestan/alpha.mallouestan.io`](https://github.com/Association-Mallouestan/alpha.mallouestan.io)
+and places it at the root of the build workspace. This is the source directory
+included in the Docker image used for the deployment.
+
+In the repository settings, open **Pages** and set **Build and deployment** to
+**GitHub Actions**. Push to `main`, then follow the **Deploy to GitHub Pages**
+run in the Actions tab. The deployment URL is displayed when the job completes.
+
+For a project site such as `https://<owner>.github.io/<repository>/`, the
+workflow passes `SITE_BASE_PATH=/<repository>` to the container. This keeps the
+CSS, JavaScript, images, and navigation links under the GitHub Pages project
+path. For a local Docker build that mimics this deployment, add the same
+variable:
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" \
+  -e SITE_BASE_PATH=/mybrain.exe \
+  -v "$PWD/_site:/app/_site" \
+  benchpress
+```
