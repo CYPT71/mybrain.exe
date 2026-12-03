@@ -19,7 +19,7 @@ source-url: "https://docs.google.com/document/d/18YJv4oKwNVQ51UfAs6NX7XyNqFIv5bX
 name: three-shader-card
 title: "Un champ lumineux en mouvement"
 description: "Une source lumineuse diffuse, liée au défilement de la page, révèle doucement les reflets calculés par le shader."
-```glsl
+```
 
 Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec in sem vel arcu convallis dapibus. Morbi scelerisque, lectus sit amet commodo aliquet, ligula ipsum pulvinar erat, ut scelerisque risus neque non ligula.
 
@@ -44,6 +44,7 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 ```
+
 Le vertex shader est volontairement simple : la carte est un rectangle. Son  
 travail est de conserver `uv`, une coordonnée comprise entre 0 et 1, pour que  
 le fragment shader sache quelle partie de la surface il est en train de  
