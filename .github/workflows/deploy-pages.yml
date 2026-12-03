@@ -28,7 +28,8 @@ jobs:
       - name: Checkout shared build sources
         uses: actions/checkout@v6
         with:
-          repository: Association-Mallouestan/benchpress.git
+          repository: Association-Mallouestan/benchpress
+          ref: main
           path: benchpress
 
       - name: Import shared src directory
