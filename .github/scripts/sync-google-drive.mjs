@@ -5,11 +5,19 @@ const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim();
 const accessToken = process.env.GOOGLE_ACCESS_TOKEN?.trim();
 const replaceContent = process.env.GOOGLE_DRIVE_REPLACE_CONTENT === "true";
 const contentDirectory = path.resolve("content");
+const metadataFile = path.resolve(".github/google-drive-content-metadata.json");
 const googleDocumentMimeType = "application/vnd.google-apps.document";
 const googleFolderMimeType = "application/vnd.google-apps.folder";
 
 if (!folderId || !accessToken) {
   throw new Error("GOOGLE_DRIVE_FOLDER_ID and GOOGLE_ACCESS_TOKEN are required.");
+}
+
+let contentMetadata = {};
+try {
+  contentMetadata = JSON.parse(await readFile(metadataFile, "utf8"));
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
 }
 
 function safeSegment(value, fallback) {
@@ -89,14 +97,18 @@ async function downloadFile(fileId) {
 function withFrontMatter(document, markdown) {
   if (markdown.startsWith("---\n")) return markdown.trimEnd();
 
+  const metadata = contentMetadata[document.id] || {};
   const date = document.modifiedTime?.slice(0, 10) || new Date().toISOString().slice(0, 10);
   const sourceUrl = document.webViewLink || `https://docs.google.com/document/d/${document.id}/edit`;
   const frontMatter = [
     "---",
-    `title: "${yamlString(document.name)}"`,
+    `title: "${yamlString(metadata.title || document.name)}"`,
     `date: ${date}`,
+    ...(metadata.eyebrow ? [`eyebrow: "${yamlString(metadata.eyebrow)}"`] : []),
+    ...(metadata["cover-picture"] ? [`cover-picture: "${yamlString(metadata["cover-picture"])}"`] : []),
     "tags:",
-    "  - google-drive",
+    ...((Array.isArray(metadata.tags) && metadata.tags.length ? metadata.tags : ["google-drive"])
+      .map((tag) => `  - "${yamlString(tag)}"`)),
     `google-drive-id: "${yamlString(document.id)}"`,
     `source-url: "${yamlString(sourceUrl)}"`,
     "---",
