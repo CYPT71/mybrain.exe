@@ -37,8 +37,8 @@ const fragmentShader = /* glsl */ `
     vec2 uv = vUv - 0.5;
     uv.x *= uResolution.x / uResolution.y;
     vec2 pointer = (uPointer - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
-    float rippleX = sin(uv.y * 15.0 + uTime * 0.45 + pointer.x * 3.0) * 0.055;
-    float rippleY = cos(uv.x * 13.0 - uTime * 0.35 + pointer.y * 3.0) * 0.055;
+    float rippleX = sin(uv.y * 15.0 + uTime * 0.45 + pointer.x * 3.0) * 0.12;
+    float rippleY = cos(uv.x * 13.0 - uTime * 0.35 + pointer.y * 3.0) * 0.1;
     vec3 normal = normalize(vec3(rippleX, rippleY, 1.0));
     vec3 viewDirection = normalize(vec3(uv * 0.22, 1.0));
     vec3 reflectedRay = reflect(-viewDirection, normal);
@@ -51,9 +51,9 @@ const fragmentShader = /* glsl */ `
     float grain = sin(uv.x * 110.0 + uv.y * 37.0) * 0.5 + 0.5;
     vec3 base = vec3(0.012, 0.042, 0.095) + vec3(0.015, 0.055, 0.11) * grain;
     vec3 color = base;
-    color += reflection * (0.07 + fresnel * 0.14);
-    color += vec3(0.08, 0.32, 0.62) * light * 0.2;
-    color += pow(light, 28.0) * vec3(0.65, 0.86, 1.0) * 0.22;
+    color += reflection * (0.14 + fresnel * 0.28);
+    color += vec3(0.08, 0.32, 0.62) * light * 0.34;
+    color += pow(light, 20.0) * vec3(0.65, 0.86, 1.0) * 0.42;
     gl_FragColor = vec4(color, 1.0);
   }
 `;
