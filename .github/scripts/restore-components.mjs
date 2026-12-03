@@ -39,7 +39,11 @@ function inferCodeLanguage(block) {
 export function restoreComponentBlocks(markdown) {
   // Google Docs may export line breaks from a code block as U+000B
   // (vertical tabulation), rather than a conventional newline.
-  const lines = markdown.replace(/\r\n|\u000B/g, "\n").split("\n");
+  const lines = markdown
+    .replace(/\r\n|\u000B/g, "\n")
+    // Markdown exported from Docs may escape the three fence delimiters.
+    .replace(/^\\`\\`\\`/gm, "```")
+    .split("\n");
   const restored = [];
 
   for (let index = 0; index < lines.length; index += 1) {
