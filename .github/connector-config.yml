@@ -13,3 +13,6 @@ code-mapping:
 # Both `exclude-flatten` and the legacy spelling `exclud-flatten` are accepted.
 exclude-flatten:
   - images/
+
+# Add every flattened subdirectory as a tag on imported Markdown documents.
+flatten-folder-tags: true
