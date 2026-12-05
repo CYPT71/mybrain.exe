@@ -5,3 +5,6 @@ code-mapping:
   # `sources` can be a single language or a list: [swift, objective-c].
   - sources: swift
     target: glsl
+  
+  - sources: xml
+    target: yaml
