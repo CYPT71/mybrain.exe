@@ -86,9 +86,8 @@ function isFlattenExcluded(relativePath) {
 
 function flattenFolderTags(relativePath) {
   const parts = relativePath.split(path.sep).join("/").split("/");
-  return addFlattenFolderTags && !isFlattenExcluded(relativePath) && parts.length > 2
-    ? parts.slice(1, -1)
-    : [];
+  if (!addFlattenFolderTags || isFlattenExcluded(relativePath) || parts.length <= 2) return [];
+  return parts.slice(1, -1).map((_, index, folders) => folders.slice(0, index + 1).join("/"));
 }
 
 function yamlString(value) {
