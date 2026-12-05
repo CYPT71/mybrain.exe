@@ -15,4 +15,4 @@ exclude-flatten:
   - images/
 
 # Add every flattened subdirectory as a tag on imported Markdown documents.
-flatten-folder-tags: true
+flatten-folder-tags: false
