@@ -204,9 +204,9 @@ function withFrontMatter(document, markdown, folderTags = []) {
     `date: "${yamlString(date)}"`,
     ...(metadata.eyebrow ? [`eyebrow: "${yamlString(metadata.eyebrow)}"`] : []),
     ...(metadata["cover-picture"] ? [`cover-picture: "${yamlString(metadata["cover-picture"])}"`] : []),
-    "tags:",
-    ...((tags.length ? tags : ["google-drive"])
-      .map((tag) => `  - "${yamlString(tag)}"`)),
+    ...(tags.length
+      ? ["tags:", ...tags.map((tag) => `  - "${yamlString(tag)}"`)]
+      : ["tags: []"]),
     ...additionalFields,
     `google-drive-id: "${yamlString(document.id)}"`,
     `source-url: "${yamlString(sourceUrl)}"`,
