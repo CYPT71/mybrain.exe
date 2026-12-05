@@ -12,4 +12,4 @@ code-mapping:
 # Paths are relative to the Drive content root and keep their full hierarchy.
 # Both `exclude-flatten` and the legacy spelling `exclud-flatten` are accepted.
 exclude-flatten:
-  # - images/icons/logo.svg
+  - images/
