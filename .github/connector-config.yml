@@ -9,10 +9,9 @@ code-mapping:
   - sources: xml
     target: yaml
 
-# Paths are relative to the Drive content root and keep their full hierarchy.
-# Both `exclude-flatten` and the legacy spelling `exclud-flatten` are accepted.
-exclude-flatten:
-  - images/
 
-# Add every flattened subdirectory as a tag on imported Markdown documents.
-flatten-folder-tags: false
+flatten:
+  exclude:
+    - images/
+  tag-accordingly: true
+

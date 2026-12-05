@@ -30,12 +30,10 @@ try {
   if (error.code !== "ENOENT") throw error;
 }
 const codeMappings = parseCodeMappings(connectorConfig);
-const excludedFlattenPaths = new Set([
-  ...configList(connectorConfig, "exclude-flatten"),
-  ...configList(connectorConfig, "exclud-flatten"),
-]);
+const flattenConfig = connectorConfig.match(/^flatten:\s*\r?\n((?:^[ \t].*(?:\r?\n|$))*)/m)?.[1] || "";
+const excludedFlattenPaths = new Set(configList(flattenConfig, "exclude"));
 const addFlattenFolderTags = /^true\s*(?:#.*)?$/mi.test(
-  connectorConfig.match(/^flatten-folder-tags:\s*(.*)$/mi)?.[1] || "",
+  flattenConfig.match(/^\s*tag-accordingly:\s*(.*)$/mi)?.[1] || "",
 );
 console.log(`Loaded ${codeMappings.size} code language mapping(s).`);
 console.log(`Keeping ${excludedFlattenPaths.size} path(s) unflattened.`);
