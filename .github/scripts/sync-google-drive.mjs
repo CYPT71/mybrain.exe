@@ -23,13 +23,19 @@ try {
   if (error.code !== "ENOENT") throw error;
 }
 
-let codeMappings = new Map();
+let connectorConfig = "";
 try {
-  codeMappings = parseCodeMappings(await readFile(connectorConfigFile, "utf8"));
+  connectorConfig = await readFile(connectorConfigFile, "utf8");
 } catch (error) {
   if (error.code !== "ENOENT") throw error;
 }
+const codeMappings = parseCodeMappings(connectorConfig);
+const excludedFlattenPaths = new Set([
+  ...configList(connectorConfig, "exclude-flatten"),
+  ...configList(connectorConfig, "exclud-flatten"),
+]);
 console.log(`Loaded ${codeMappings.size} code language mapping(s).`);
+console.log(`Keeping ${excludedFlattenPaths.size} path(s) unflattened.`);
 
 function safeSegment(value, fallback) {
   const segment = value
@@ -39,6 +45,33 @@ function safeSegment(value, fallback) {
     .replace(/^\.+$/, "")
     .trim();
   return segment || fallback;
+}
+
+function configList(config, key) {
+  const lines = config.split(/\r?\n/);
+  const values = [];
+  let inList = false;
+
+  for (const line of lines) {
+    if (line.trim() === `${key}:`) {
+      inList = true;
+      continue;
+    }
+    if (!inList) continue;
+    if (line.trim().startsWith("#") || line.trim() === "") continue;
+    if (/^\S/.test(line)) break;
+    const item = line.match(/^\s*-\s*(.*?)\s*$/);
+    if (item) values.push(item[1].trim().replace(/^["']|["']$/g, ""));
+  }
+  return values;
+}
+
+function flattenPath(relativePath) {
+  const original = relativePath.split(path.sep).join("/");
+  if (excludedFlattenPaths.has(original)) return original;
+
+  const [topLevel, ...rest] = original.split("/");
+  return rest.length > 1 ? `${topLevel}/${rest.join("-")}` : original;
 }
 
 function yamlString(value) {
@@ -184,7 +217,7 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths) {
     }
 
     if (file.mimeType === googleDocumentMimeType) {
-      let relativePath = path.join(relativeDirectory, `${safeName}.md`);
+      let relativePath = flattenPath(path.join(relativeDirectory, `${safeName}.md`));
       
       
       if (usedPaths.has(relativePath)) relativePath = path.join(relativeDirectory, `${safeName}-${file.id.slice(-8)}.md`);
@@ -207,7 +240,7 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths) {
       continue;
     }
 
-    let relativePath = path.join(relativeDirectory, safeName);
+    let relativePath = flattenPath(path.join(relativeDirectory, safeName));
     if (usedPaths.has(relativePath)) relativePath = path.join(relativeDirectory, `${file.id.slice(-8)}-${safeName}`);
     usedPaths.add(relativePath);
 
