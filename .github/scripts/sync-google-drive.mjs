@@ -98,10 +98,6 @@ async function downloadFile(fileId) {
 function withFrontMatter(document, markdown) {
   if (markdown.startsWith("---\n")) return markdown.trimEnd();
 
-  console.log(`Adding front matter to ${document.name} (${document.id})`);
-  console.log(document);
-  console.log(markdown);  
-
   const metadata = contentMetadata[document.id] || {};
   const date = document.modifiedTime?.slice(0, 10) || new Date().toISOString().slice(0, 10);
   const sourceUrl = document.webViewLink || `https://docs.google.com/document/d/${document.id}/edit`;
@@ -135,9 +131,7 @@ async function writeTheFile(destination, nextContent) {
   await mkdir(path.dirname(destination), { recursive: true });
   await writeFile(destination, nextBuffer);
   console.log(`Wrote ${destination}`);
-  //   return true;
-  // }
-  // return false;
+
 }
 
 async function syncFolder(currentFolderId, relativeDirectory, usedPaths) {
@@ -152,10 +146,16 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths) {
 
     if (file.mimeType === googleDocumentMimeType) {
       let relativePath = path.join(relativeDirectory, `${safeName}.md`);
+      
+      
       if (usedPaths.has(relativePath)) relativePath = path.join(relativeDirectory, `${safeName}-${file.id.slice(-8)}.md`);
       usedPaths.add(relativePath);
+      
 
-      const changed = await writeFile(insideContent(relativePath), withFrontMatter(file, await exportMarkdown(file.id)));
+      const changed = await writeTheFile(
+        insideContent(relativePath),
+        withFrontMatter(file, await exportMarkdown(file.id)),
+      );
       console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
       continue;
     }
