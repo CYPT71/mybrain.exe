@@ -2,11 +2,6 @@ name: Publish Google Drive content to GitHub Pages
 
 on:
   workflow_dispatch:
-    inputs:
-      folder_id:
-        description: ID of the Google Drive folder to publish (the part after /folders/ in its URL)
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -22,7 +17,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     env:
-      GOOGLE_DRIVE_FOLDER_ID: ${{ inputs.folder_id }}
+      GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_CONTENT_FOLDER_ID }}
       GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
 
     steps:
@@ -31,8 +26,8 @@ jobs:
 
       - name: Check Google Drive credentials
         run: |
-          if [ -z "$GOOGLE_SERVICE_ACCOUNT_JSON" ]; then
-            echo "Missing GOOGLE_SERVICE_ACCOUNT_JSON repository secret."
+          if [ -z "$GOOGLE_SERVICE_ACCOUNT_JSON" ] || [ -z "$GOOGLE_DRIVE_FOLDER_ID" ]; then
+            echo "Missing GOOGLE_SERVICE_ACCOUNT_JSON or GOOGLE_DRIVE_CONTENT_FOLDER_ID repository secret."
             echo "See .github/GOOGLE_DRIVE_SETUP.md before running this workflow."
             exit 1
           fi
@@ -68,9 +63,11 @@ jobs:
           docker run --rm \
             --user "$(id -u):$(id -g)" \
             --volume "$GITHUB_WORKSPACE/content:/app/content:ro" \
+            --volume "$GITHUB_WORKSPACE/config:/app/config:ro" \
+            --volume "$GITHUB_WORKSPACE/theme:/app/theme" \
             --volume "$GITHUB_WORKSPACE/_site:/app/_site" \
             --env SITE_BASE_PATH="/${{ github.event.repository.name }}" \
-            ghcr.io/association-mallouestan/benchpress:latest
+            ghcr.io/association-mallouestan/benchpress:latest npm run build
 
       - name: Verify static site
         run: |
