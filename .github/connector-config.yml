@@ -1,5 +1,7 @@
-code-mapping: 
-  - source: "textporotype"
-    target: "component"
-  - sources: "swift"
-    target: "gslsl"
+code-mapping:
+  # Every fenced block tagged `textporotype` becomes a component block.
+  - source: textporotype
+    target: component
+  # `sources` can be a single language or a list: [swift, objective-c].
+  - sources: swift
+    target: glsl

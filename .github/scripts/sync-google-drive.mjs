@@ -1,12 +1,14 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { extractLeadingTableFrontMatter } from "./google-drive-frontmatter.mjs";
+import { parseCodeMappings, replaceCodeFenceLanguages } from "./code-fence-mapping.mjs";
 
 const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim();
 const accessToken = process.env.GOOGLE_ACCESS_TOKEN?.trim();
 const replaceContent = process.env.GOOGLE_DRIVE_REPLACE_CONTENT === "true";
 const contentDirectory = path.resolve("content");
 const metadataFile = path.resolve(".github/google-drive-content-metadata.json");
+const connectorConfigFile = path.resolve(".github/connector-config.yml");
 const googleDocumentMimeType = "application/vnd.google-apps.document";
 const googleFolderMimeType = "application/vnd.google-apps.folder";
 
@@ -20,6 +22,14 @@ try {
 } catch (error) {
   if (error.code !== "ENOENT") throw error;
 }
+
+let codeMappings = new Map();
+try {
+  codeMappings = parseCodeMappings(await readFile(connectorConfigFile, "utf8"));
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
+console.log(`Loaded ${codeMappings.size} code language mapping(s).`);
 
 function safeSegment(value, fallback) {
   const segment = value
@@ -176,7 +186,7 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths) {
 
       const changed = await writeTheFile(
         insideContent(relativePath),
-        withFrontMatter(file, await exportMarkdown(file.id)),
+        withFrontMatter(file, replaceCodeFenceLanguages(await exportMarkdown(file.id), codeMappings)),
       );
       console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
       continue;
