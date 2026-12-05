@@ -1,6 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { restoreComponentBlocks } from "./restore-components.mjs";
+// import { restoreComponentBlocks } from "./restore-components.mjs";
 
 const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim();
 const accessToken = process.env.GOOGLE_ACCESS_TOKEN?.trim();
@@ -151,7 +151,7 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths) {
       usedPaths.add(relativePath);
       const changed = await writeIfChanged(
         insideContent(relativePath),
-        `${withFrontMatter(file, restoreComponentBlocks(await exportMarkdown(file.id)))}\n`,
+        // `${withFrontMatter(file, restoreComponentBlocks(await exportMarkdown(file.id)))}\n`,
       );
       console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
       continue;

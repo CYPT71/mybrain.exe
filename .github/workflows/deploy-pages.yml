@@ -74,8 +74,6 @@ jobs:
             --volume "$GITHUB_WORKSPACE/_site:/app/_site" \
             --env SITE_BASE_PATH="/${{ github.event.repository.name }}" \
             mybrain-pages-builder
-        # A project Pages site is served below /<repository-name>/.
-        # The container receives that path so generated asset URLs stay valid.
 
       - name: Verify static site
         run: |
