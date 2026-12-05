@@ -130,6 +130,7 @@ async function writeTheFile(destination, nextContent) {
   // if (!currentContent || !currentContent.equals(nextBuffer)) {
   await mkdir(path.dirname(destination), { recursive: true });
   await writeFile(destination, nextBuffer);
+  console.log(`Wrote ${destination}`);
   //   return true;
   // }
   // return false;
@@ -162,6 +163,7 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths) {
     let relativePath = path.join(relativeDirectory, safeName);
     if (usedPaths.has(relativePath)) relativePath = path.join(relativeDirectory, `${file.id.slice(-8)}-${safeName}`);
     usedPaths.add(relativePath);
+
     const changed = await writeTheFile(insideContent(relativePath), await downloadFile(file.id));
     console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
   }
