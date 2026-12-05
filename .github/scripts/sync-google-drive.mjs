@@ -34,6 +34,9 @@ const excludedFlattenPaths = new Set([
   ...configList(connectorConfig, "exclude-flatten"),
   ...configList(connectorConfig, "exclud-flatten"),
 ]);
+const addFlattenFolderTags = /^true\s*(?:#.*)?$/mi.test(
+  connectorConfig.match(/^flatten-folder-tags:\s*(.*)$/mi)?.[1] || "",
+);
 console.log(`Loaded ${codeMappings.size} code language mapping(s).`);
 console.log(`Keeping ${excludedFlattenPaths.size} path(s) unflattened.`);
 
@@ -68,13 +71,24 @@ function configList(config, key) {
 
 function flattenPath(relativePath) {
   const original = relativePath.split(path.sep).join("/");
-  if ([...excludedFlattenPaths].some((excluded) => {
-    const folder = excluded.replace(/^\/+|\/+$/g, "");
-    return original === folder || original.startsWith(`${folder}/`);
-  })) return original;
+  if (isFlattenExcluded(original)) return original;
 
   const [topLevel, ...rest] = original.split("/");
   return rest.length > 1 ? `${topLevel}/${rest.join("-")}` : original;
+}
+
+function isFlattenExcluded(relativePath) {
+  return [...excludedFlattenPaths].some((excluded) => {
+    const folder = excluded.replace(/^\/+|\/+$/g, "");
+    return relativePath === folder || relativePath.startsWith(`${folder}/`);
+  });
+}
+
+function flattenFolderTags(relativePath) {
+  const parts = relativePath.split(path.sep).join("/").split("/");
+  return addFlattenFolderTags && !isFlattenExcluded(relativePath) && parts.length > 2
+    ? parts.slice(1, -1)
+    : [];
 }
 
 function yamlString(value) {
@@ -161,13 +175,14 @@ function cleanGoogleMarkdown(markdown) {
     .replace(/[\u0000-\u0008\u000E-\u001F\u007F]/g, "");
 }
 
-function withFrontMatter(document, markdown) {
+function withFrontMatter(document, markdown, folderTags = []) {
   if (markdown.startsWith("---\n")) return markdown.trimEnd();
 
   const tableFrontMatter = extractLeadingTableFrontMatter(markdown);
   // A table deliberately authored in the document is authoritative. The
   // repository registry is only a fallback for documents without front matter.
   const metadata = tableFrontMatter?.metadata || contentMetadata[document.id] || {};
+  const tags = [...new Set([...(Array.isArray(metadata.tags) ? metadata.tags : []), ...folderTags])];
   const body = tableFrontMatter?.markdown || markdown;
   const date = metadata.date || document.modifiedTime?.slice(0, 10) || new Date().toISOString().slice(0, 10);
   const sourceUrl = document.webViewLink || `https://docs.google.com/document/d/${document.id}/edit`;
@@ -190,7 +205,7 @@ function withFrontMatter(document, markdown) {
     ...(metadata.eyebrow ? [`eyebrow: "${yamlString(metadata.eyebrow)}"`] : []),
     ...(metadata["cover-picture"] ? [`cover-picture: "${yamlString(metadata["cover-picture"])}"`] : []),
     "tags:",
-    ...((Array.isArray(metadata.tags) && metadata.tags.length ? metadata.tags : ["google-drive"])
+    ...((tags.length ? tags : ["google-drive"])
       .map((tag) => `  - "${yamlString(tag)}"`)),
     ...additionalFields,
     `google-drive-id: "${yamlString(document.id)}"`,
@@ -220,7 +235,8 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths) {
     }
 
     if (file.mimeType === googleDocumentMimeType) {
-      let relativePath = flattenPath(path.join(relativeDirectory, `${safeName}.md`));
+      const sourceRelativePath = path.join(relativeDirectory, `${safeName}.md`);
+      let relativePath = flattenPath(sourceRelativePath);
       
       
       if (usedPaths.has(relativePath)) relativePath = path.join(relativeDirectory, `${safeName}-${file.id.slice(-8)}.md`);
@@ -232,6 +248,7 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths) {
         withFrontMatter(
           file,
           replaceCodeFenceLanguages(cleanGoogleMarkdown(await exportMarkdown(file.id)), codeMappings),
+          flattenFolderTags(sourceRelativePath),
         ),
       );
       console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
