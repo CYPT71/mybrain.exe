@@ -5,7 +5,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
   pages: write
   id-token: write
 
@@ -51,17 +50,19 @@ jobs:
         id: pages
         uses: actions/configure-pages@v5
 
-      - name: Sign in to GitHub Container Registry
-        uses: docker/login-action@v3
+      - name: Checkout Benchpress build sources
+        uses: actions/checkout@v6
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
+          repository: Association-Mallouestan/benchpress
+          ref: main
+          path: benchpress-builder
 
-      - name: Generate static site with the shared Benchpress image
+      - name: Build the Benchpress image
+        run: docker build --tag benchpress-pages-builder "$GITHUB_WORKSPACE/benchpress-builder"
+
+      - name: Generate static site with the local Benchpress image
         run: |
           mkdir -p _site
-          docker pull ghcr.io/association-mallouestan/benchpress:latest
           docker run --rm \
             --user "$(id -u):$(id -g)" \
             --volume "$GITHUB_WORKSPACE/content:/app/content:ro" \
@@ -69,7 +70,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE/theme:/app/theme" \
             --volume "$GITHUB_WORKSPACE/_site:/app/_site" \
             --env SITE_BASE_PATH="/${{ github.event.repository.name }}" \
-            ghcr.io/association-mallouestan/benchpress:latest npm run build
+            benchpress-pages-builder npm run build
 
       - name: Verify static site
         run: |
