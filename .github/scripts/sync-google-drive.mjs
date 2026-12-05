@@ -149,10 +149,7 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths) {
       let relativePath = path.join(relativeDirectory, `${safeName}.md`);
       if (usedPaths.has(relativePath)) relativePath = path.join(relativeDirectory, `${safeName}-${file.id.slice(-8)}.md`);
       usedPaths.add(relativePath);
-      const changed = await writeIfChanged(
-        insideContent(relativePath),
-        // `${withFrontMatter(file, restoreComponentBlocks(await exportMarkdown(file.id)))}\n`,
-      );
+      const changed = insideContent(relativePath)
       console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
       continue;
     }
