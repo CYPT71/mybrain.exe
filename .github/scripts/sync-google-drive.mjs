@@ -118,6 +118,13 @@ async function downloadFile(fileId) {
   return Buffer.from(await response.arrayBuffer());
 }
 
+function cleanGoogleMarkdown(markdown) {
+  return markdown
+    // Google Docs may export line breaks in component YAML as vertical tabs.
+    .replace(/[\u000B\u000C\u0085\u2028\u2029]/g, "\n")
+    .replace(/[\u0000-\u0008\u000E-\u001F\u007F]/g, "");
+}
+
 function withFrontMatter(document, markdown) {
   if (markdown.startsWith("---\n")) return markdown.trimEnd();
 
@@ -186,7 +193,10 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths) {
 
       const changed = await writeTheFile(
         insideContent(relativePath),
-        withFrontMatter(file, replaceCodeFenceLanguages(await exportMarkdown(file.id), codeMappings)),
+        withFrontMatter(
+          file,
+          replaceCodeFenceLanguages(cleanGoogleMarkdown(await exportMarkdown(file.id)), codeMappings),
+        ),
       );
       console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
       continue;
