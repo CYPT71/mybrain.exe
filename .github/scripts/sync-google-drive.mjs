@@ -68,7 +68,10 @@ function configList(config, key) {
 
 function flattenPath(relativePath) {
   const original = relativePath.split(path.sep).join("/");
-  if (excludedFlattenPaths.has(original)) return original;
+  if ([...excludedFlattenPaths].some((excluded) => {
+    const folder = excluded.replace(/^\/+|\/+$/g, "");
+    return original === folder || original.startsWith(`${folder}/`);
+  })) return original;
 
   const [topLevel, ...rest] = original.split("/");
   return rest.length > 1 ? `${topLevel}/${rest.join("-")}` : original;
