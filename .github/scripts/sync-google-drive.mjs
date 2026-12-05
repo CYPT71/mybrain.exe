@@ -1,6 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-// import { restoreComponentBlocks } from "./restore-components.mjs";
+import { extractLeadingTableFrontMatter } from "./google-drive-frontmatter.mjs";
 
 const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim();
 const accessToken = process.env.GOOGLE_ACCESS_TOKEN?.trim();
@@ -32,7 +32,20 @@ function safeSegment(value, fallback) {
 }
 
 function yamlString(value) {
-  return String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  return String(value)
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\r?\n/g, "\\n");
+}
+
+function yamlField(key, value) {
+  if (Array.isArray(value)) {
+    return [
+      `${key}:`,
+      ...value.filter(Boolean).map((item) => `  - "${yamlString(item)}"`),
+    ];
+  }
+  return [`${key}: "${yamlString(value)}"`];
 }
 
 function insideContent(relativePath) {
@@ -98,36 +111,45 @@ async function downloadFile(fileId) {
 function withFrontMatter(document, markdown) {
   if (markdown.startsWith("---\n")) return markdown.trimEnd();
 
-  const metadata = contentMetadata[document.id] || {};
-  const date = document.modifiedTime?.slice(0, 10) || new Date().toISOString().slice(0, 10);
+  const tableFrontMatter = extractLeadingTableFrontMatter(markdown);
+  // A table deliberately authored in the document is authoritative. The
+  // repository registry is only a fallback for documents without front matter.
+  const metadata = tableFrontMatter?.metadata || contentMetadata[document.id] || {};
+  const body = tableFrontMatter?.markdown || markdown;
+  const date = metadata.date || document.modifiedTime?.slice(0, 10) || new Date().toISOString().slice(0, 10);
   const sourceUrl = document.webViewLink || `https://docs.google.com/document/d/${document.id}/edit`;
+  const reservedFields = new Set([
+    "title",
+    "date",
+    "eyebrow",
+    "cover-picture",
+    "tags",
+    "google-drive-id",
+    "source-url",
+  ]);
+  const additionalFields = Object.entries(metadata)
+    .filter(([key, value]) => !reservedFields.has(key) && value !== undefined && value !== null && value !== "")
+    .flatMap(([key, value]) => yamlField(key, value));
   const frontMatter = [
     "---",
     `title: "${yamlString(metadata.title || document.name)}"`,
-    `date: ${date}`,
+    `date: "${yamlString(date)}"`,
     ...(metadata.eyebrow ? [`eyebrow: "${yamlString(metadata.eyebrow)}"`] : []),
     ...(metadata["cover-picture"] ? [`cover-picture: "${yamlString(metadata["cover-picture"])}"`] : []),
     "tags:",
     ...((Array.isArray(metadata.tags) && metadata.tags.length ? metadata.tags : ["google-drive"])
       .map((tag) => `  - "${yamlString(tag)}"`)),
+    ...additionalFields,
     `google-drive-id: "${yamlString(document.id)}"`,
     `source-url: "${yamlString(sourceUrl)}"`,
     "---",
     "",
   ].join("\n");
-  return `${frontMatter}${markdown.trimEnd()}`;
+  return `${frontMatter}${body.trimEnd()}`;
 }
 
 async function writeTheFile(destination, nextContent) {
-  // let currentContent;
-  // try {
-  //   currentContent = await readFile(destination);
-  // } catch (error) {
-  //   if (error.code !== "ENOENT") throw error;
-  // }
-
   const nextBuffer = Buffer.isBuffer(nextContent) ? nextContent : Buffer.from(nextContent);
-  // if (!currentContent || !currentContent.equals(nextBuffer)) {
   await mkdir(path.dirname(destination), { recursive: true });
   await writeFile(destination, nextBuffer);
   console.log(`Wrote ${destination}`);

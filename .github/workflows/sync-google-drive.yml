@@ -1,23 +1,25 @@
-name: Sync content from Google Drive
+name: Publish Google Drive content to GitHub Pages
 
 on:
   workflow_dispatch:
     inputs:
       folder_id:
-        description: ID of the Google Drive folder that mirrors content/ (the part after /folders/ in its URL)
+        description: ID of the Google Drive folder to publish (the part after /folders/ in its URL)
         required: true
         type: string
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
+  packages: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: google-drive-sync-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  sync:
+  publish:
     runs-on: ubuntu-latest
     env:
       GOOGLE_DRIVE_FOLDER_ID: ${{ inputs.folder_id }}
@@ -43,30 +45,54 @@ jobs:
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/drive.readonly
 
-      - name: Synchronize the content directory
+      - name: Fetch content from Google Drive
         env:
           GOOGLE_ACCESS_TOKEN: ${{ steps.google-auth.outputs.access_token }}
+          GOOGLE_DRIVE_REPLACE_CONTENT: "true"
         run: |
           node .github/scripts/sync-google-drive.mjs
-          ls -l content
 
-      - name: Commit synchronized content
-        id: commit
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add content
-          if git diff --cached --quiet; then
-            echo "No Google Drive changes to commit."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git commit -m "Sync content from Google Drive"
-          git push
-          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
 
-      - name: Trigger GitHub Pages build
-        if: steps.commit.outputs.changed == 'true'
+      - name: Sign in to GitHub Container Registry
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy-pages.yml --ref "$GITHUB_REF_NAME"
+        run: echo "$GH_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+
+      - name: Generate static site with the shared Benchpress image
+        run: |
+          mkdir -p _site
+          docker pull ghcr.io/association-mallouestan/benchpress:latest
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --volume "$GITHUB_WORKSPACE/content:/app/content:ro" \
+            --volume "$GITHUB_WORKSPACE/_site:/app/_site" \
+            --env SITE_BASE_PATH="/${{ github.event.repository.name }}" \
+            ghcr.io/association-mallouestan/benchpress:latest
+
+      - name: Verify static site
+        run: |
+          test -f _site/index.html
+          test -f _site/assets/theme/css/style.css
+
+      - name: Upload Pages artifact
+        id: pages-artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          name: github-pages
+          path: _site
+          retention-days: 1
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

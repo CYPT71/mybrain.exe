@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
   pages: write
   id-token: write
 
@@ -42,38 +43,31 @@ jobs:
           GOOGLE_DRIVE_REPLACE_CONTENT: "true"
         run: node .github/scripts/sync-google-drive.mjs
 
-      - name: Use repository content when Google Drive is not configured
+      - name: Require Google Drive configuration
         if: env.GOOGLE_DRIVE_CONTENT_FOLDER_ID == '' || env.GOOGLE_SERVICE_ACCOUNT_JSON == ''
-        run: echo "Google Drive is not configured; building with the content committed in Git."
-
-      - name: Checkout shared build sources
-        uses: actions/checkout@v6
-        with:
-          repository: Association-Mallouestan/benchpress
-          ref: main
-          path: benchpress
-
-      - name: Import shared src directory
         run: |
-          rm -rf src
-          mv benchpress/src src
-          rm -rf benchpress
+          echo "GOOGLE_DRIVE_CONTENT_FOLDER_ID and GOOGLE_SERVICE_ACCOUNT_JSON are required."
+          exit 1
 
       - name: Configure GitHub Pages
         id: pages
         uses: actions/configure-pages@v5
 
-      - name: Build site image
-        run: docker build --tag mybrain-pages-builder .
+      - name: Sign in to GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
 
-      - name: Generate static site
+      - name: Generate static site with the shared Benchpress image
         run: |
           mkdir -p _site
+          docker pull ghcr.io/association-mallouestan/benchpress:latest
           docker run --rm \
             --user "$(id -u):$(id -g)" \
+            --volume "$GITHUB_WORKSPACE/content:/app/content:ro" \
             --volume "$GITHUB_WORKSPACE/_site:/app/_site" \
             --env SITE_BASE_PATH="/${{ github.event.repository.name }}" \
-            mybrain-pages-builder
+            ghcr.io/association-mallouestan/benchpress:latest
 
       - name: Verify static site
         run: |

@@ -1,8 +1,10 @@
 # Synchroniser un dossier Google Drive
 
-Ce dépôt peut récupérer manuellement son dossier `content/` depuis Google
-Drive avec le workflow **Sync content from Google Drive**. Le dossier Drive
-fourni doit reproduire l'arborescence locale, par exemple :
+Le workflow **Publish Google Drive content to GitHub Pages** récupère
+temporairement le contenu depuis Google Drive, construit le site avec l'image
+`ghcr.io/association-mallouestan/benchpress:latest`, puis le publie sur GitHub
+Pages. Le contenu Drive n'est jamais commit dans le dépôt. Le dossier Drive
+fourni doit reproduire l'arborescence attendue, par exemple :
 
 ```text
 content/
@@ -29,8 +31,8 @@ exécution. Le connecteur utilise donc un compte de service en lecture seule :
 5. Dans GitHub, créer la variable de dépôt `GOOGLE_DRIVE_CONTENT_FOLDER_ID`
    avec l'identifiant du dossier `content` dans Drive : c'est la partie de son
    URL située après `/folders/`.
-6. Ouvrir **Actions → Sync content from Google Drive → Run workflow** pour
-   lancer une synchronisation explicite et versionnée si nécessaire.
+6. Ouvrir **Actions → Publish Google Drive content to GitHub Pages → Run
+   workflow**, saisir l'identifiant du dossier, puis lancer la publication.
 
 La clé JSON est un secret : ne jamais la mettre dans un fichier du dépôt ou
 dans une page publiée. Une fédération d'identité GitHub/Google est préférable
@@ -39,27 +41,33 @@ Cloud supplémentaire.
 
 ## Build GitHub Pages
 
-Quand `GOOGLE_SERVICE_ACCOUNT_JSON` et `GOOGLE_DRIVE_CONTENT_FOLDER_ID` sont
-présents, le workflow de déploiement Pages remplace le dossier `content/` de
-son runner temporaire par le contenu Drive avant de construire le site. Cette
-opération n'écrit ni dans le dépôt ni sur votre machine : elle ne concerne que
-le site généré par cette exécution. Sans ces deux paramètres, le build utilise
-le contenu déjà versionné dans Git.
+Le workflow de déploiement télécharge le contenu Drive dans son runner, le
+monte en lecture seule dans l'image
+`ghcr.io/association-mallouestan/benchpress:latest`, puis publie le répertoire
+`_site` généré. Cette opération n'écrit ni dans le dépôt ni sur votre machine.
+Les variables `GOOGLE_SERVICE_ACCOUNT_JSON` et
+`GOOGLE_DRIVE_CONTENT_FOLDER_ID` sont obligatoires pour ce déploiement.
 
 ## Périmètre de l'import
 
 - Les Google Docs du dossier choisi et de ses sous-dossiers sont exportés en
   Markdown. Un front matter est créé si le document n'en contient pas déjà.
-- Les titres, images de couverture et tags propres aux documents exportés sont
-  définis dans `.github/google-drive-content-metadata.json`, par identifiant de
-  Google Doc. Ce registre les préserve lorsque le document Drive ne contient
-  pas de front matter Markdown.
+  Un tableau à deux colonnes placé tout au début d'un Google Doc est interprété
+  comme son front matter : la première colonne contient les clés (`title`,
+  `tags`, `cover-picture`…), la seconde leurs valeurs. Pour les tags, séparer
+  les valeurs par des virgules, des points-virgules ou des retours à la ligne.
+  Le tableau est retiré du contenu publié.
+- Sans front matter dans le document, les titres, images de couverture et tags
+  peuvent être définis dans `.github/google-drive-content-metadata.json`, par
+  identifiant de Google Doc. S'il n'y a ni titre dans le tableau ni métadonnée
+  associée, le nom du document Drive devient le titre. Ainsi, un tableau qui ne
+  contient que `tags` conserve bien le nom du document comme titre.
 - Les fichiers ordinaires sont téléchargés à l'emplacement correspondant dans
   `content/` : une image placée dans `content/images/articles/` sur Drive sera
   récupérée dans ce même dossier du dépôt.
-- Les éléments supprimés de Drive ne sont pas supprimés automatiquement du
-  dépôt : cela évite toute suppression involontaire. Ils peuvent être retirés
-  lors d'un commit séparé et contrôlé.
+- Chaque publication repart d'un dossier `content/` temporaire et vide : un
+  élément supprimé de Drive disparaît donc de la publication suivante, sans
+  modifier l'historique Git.
 - Les images intégrées dans le corps d'un Google Doc ne sont pas encore
   téléchargées automatiquement ; placer les images comme fichiers dans le
   sous-dossier `images/` de Drive les rend publiables.

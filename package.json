@@ -5,7 +5,7 @@
    "description": "My brain exe in a website to explain and explore my ideas, projects and hobbies.",
    "main": ".eleventy.js",
    "scripts": {
-      "test": "echo \"Error: no test specified\" && exit 1",
+      "test": "node --test .github/scripts/*.test.mjs",
       "styles": "node src/scripts/compileStyles.js",
       "dev": "npm run styles && npx eleventy --serve",
       "build": "npm run styles && eleventy"

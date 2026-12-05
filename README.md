@@ -46,8 +46,15 @@ is optional and defaults to `http://localhost/`.
 ## Publish on GitHub Pages
 
 The workflow in `.github/workflows/deploy-pages.yml` publishes each push to
-`main`. It builds the Docker image from this repository, runs it to generate
-`_site`, then sends that directory to GitHub Pages.
+`main`. It downloads the configured Google Drive content into the ephemeral
+GitHub Actions runner, mounts it read-only in
+`ghcr.io/association-mallouestan/benchpress:latest`, then sends the generated
+`_site` directory to GitHub Pages. Content is never committed back to Git.
+
+To publish a specific Drive folder manually, run **Publish Google Drive content
+to GitHub Pages** from the Actions tab and provide its folder ID. Both workflows
+require the `GOOGLE_SERVICE_ACCOUNT_JSON` secret; the push workflow also reads
+the `GOOGLE_DRIVE_CONTENT_FOLDER_ID` repository variable.
 
 In the repository settings, open **Pages** and set **Build and deployment** to
 **GitHub Actions**. Push to `main`, then follow the **Deploy to GitHub Pages**
@@ -62,6 +69,7 @@ variable:
 ```sh
 docker run --rm --user "$(id -u):$(id -g)" \
   -e SITE_BASE_PATH=/mybrain.exe \
+  -v "$PWD/content:/app/content:ro" \
   -v "$PWD/_site:/app/_site" \
-  benchpress
+  ghcr.io/association-mallouestan/benchpress:latest
 ```
