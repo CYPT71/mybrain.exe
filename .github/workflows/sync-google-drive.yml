@@ -48,7 +48,7 @@ jobs:
           GOOGLE_ACCESS_TOKEN: ${{ steps.google-auth.outputs.access_token }}
         run: |
           node .github/scripts/sync-google-drive.mjs
-          ls -l .
+          ls -l content
 
       - name: Commit synchronized content
         id: commit

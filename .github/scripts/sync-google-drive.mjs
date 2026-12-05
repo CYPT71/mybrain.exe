@@ -118,21 +118,21 @@ function withFrontMatter(document, markdown) {
   return `${frontMatter}${markdown.trimEnd()}`;
 }
 
-async function writeIfChanged(destination, nextContent) {
-  let currentContent;
-  try {
-    currentContent = await readFile(destination);
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
+async function writeTheFile(destination, nextContent) {
+  // let currentContent;
+  // try {
+  //   currentContent = await readFile(destination);
+  // } catch (error) {
+  //   if (error.code !== "ENOENT") throw error;
+  // }
 
   const nextBuffer = Buffer.isBuffer(nextContent) ? nextContent : Buffer.from(nextContent);
-  if (!currentContent || !currentContent.equals(nextBuffer)) {
-    await mkdir(path.dirname(destination), { recursive: true });
-    await writeFile(destination, nextBuffer);
-    return true;
-  }
-  return false;
+  // if (!currentContent || !currentContent.equals(nextBuffer)) {
+  await mkdir(path.dirname(destination), { recursive: true });
+  await writeFile(destination, nextBuffer);
+  //   return true;
+  // }
+  // return false;
 }
 
 async function syncFolder(currentFolderId, relativeDirectory, usedPaths) {
@@ -162,7 +162,7 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths) {
     let relativePath = path.join(relativeDirectory, safeName);
     if (usedPaths.has(relativePath)) relativePath = path.join(relativeDirectory, `${file.id.slice(-8)}-${safeName}`);
     usedPaths.add(relativePath);
-    const changed = await writeIfChanged(insideContent(relativePath), await downloadFile(file.id));
+    const changed = await writeTheFile(insideContent(relativePath), await downloadFile(file.id));
     console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
   }
 }
