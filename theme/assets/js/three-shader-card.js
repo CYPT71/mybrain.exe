@@ -132,6 +132,7 @@ function createCard(root, THREE) {
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
   const startedAt = performance.now();
+  let enabled = document.documentElement.dataset.shadersActive === "true";
   let visible = false;
   let animationFrame = 0;
   let disposed = false;
@@ -160,7 +161,7 @@ function createCard(root, THREE) {
   }
 
   function render(time = performance.now()) {
-    if (disposed) return;
+    if (!enabled || disposed) return;
     uniforms.uTime.value = reducedMotion ? 0 : (time - startedAt) * 0.001;
     renderer.render(scene, camera);
   }
@@ -168,13 +169,13 @@ function createCard(root, THREE) {
   function animate(time) {
     animationFrame = 0;
     render(time);
-    if (!reducedMotion && visible && !document.hidden && !disposed) {
+    if (enabled && !reducedMotion && visible && !document.hidden && !disposed) {
       animationFrame = requestAnimationFrame(animate);
     }
   }
 
   function startAnimation() {
-    if (reducedMotion || !visible || document.hidden || disposed || animationFrame) return;
+    if (!enabled || reducedMotion || !visible || document.hidden || disposed || animationFrame) return;
     animationFrame = requestAnimationFrame(animate);
   }
 
@@ -227,18 +228,29 @@ function createCard(root, THREE) {
   resize();
   render();
 
-  return () => {
-    disposed = true;
-    stopAnimation();
-    resizeObserver.disconnect();
-    intersectionObserver.disconnect();
-    window.removeEventListener("scroll", updatePageLight);
-    window.removeEventListener("resize", resize);
-    document.removeEventListener("visibilitychange", startAnimation);
-    rotationControl?.removeEventListener("input", updateRotation);
-    geometry.dispose();
-    material.dispose();
-    renderer.dispose();
+  return {
+    setEnabled(value) {
+      enabled = value;
+      if (enabled && visible) {
+        render();
+        startAnimation();
+      } else {
+        stopAnimation();
+      }
+    },
+    dispose() {
+      disposed = true;
+      stopAnimation();
+      resizeObserver.disconnect();
+      intersectionObserver.disconnect();
+      window.removeEventListener("scroll", updatePageLight);
+      window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", startAnimation);
+      rotationControl?.removeEventListener("input", updateRotation);
+      geometry.dispose();
+      material.dispose();
+      renderer.dispose();
+    },
   };
 }
 
@@ -286,6 +298,11 @@ function initializeCards() {
     roots.forEach((root) => {
       pendingCards.delete(root);
       if (!root.isConnected) return;
+      if (document.documentElement.dataset.shadersActive !== "true") {
+        root.dataset.shaderState = "disabled";
+        setCardStatus(root, "Shaders désactivés pour le débogage.");
+        return;
+      }
       try {
         activeCards.set(root, createCard(root, THREE));
         root.dataset.shaderState = "active";
@@ -307,6 +324,23 @@ function initializeCards() {
   });
 }
 
-window.addEventListener("mybrain:activate-shaders", initializeCards, { once: true });
+function synchronizeShaderState(event) {
+  const enabled = event.detail.active;
+  for (const [root, card] of activeCards) {
+    card.setEnabled(enabled);
+    root.dataset.shaderState = enabled ? "active" : "disabled";
+    setCardStatus(
+      root,
+      enabled
+        ? root.dataset.variant === "neural-network"
+          ? "Propagation visuelle calculée en temps réel"
+          : "Reflets calculés en temps réel"
+        : "Shaders désactivés pour le débogage.",
+    );
+  }
+  if (enabled) initializeCards();
+}
+
+window.addEventListener("mybrain:shaders-change", synchronizeShaderState);
 document.addEventListener("site:navigation", initializeCards);
 if (document.documentElement.dataset.shadersActive === "true") initializeCards();

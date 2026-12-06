@@ -1,8 +1,9 @@
 let roomShaderActivated = false;
+let roomShaderContext;
+let roomShaderRender;
 
 function activateLivingRoomShader() {
   if (roomShaderActivated) return;
-  roomShaderActivated = true;
   const canvas = document.querySelector("#ink-grain");
   if (!canvas) return;
   const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
@@ -10,6 +11,7 @@ function activateLivingRoomShader() {
     console.error("The room shader could not create a WebGL context.");
     return;
   }
+  roomShaderContext = gl;
 
   const vertex = `
     attribute vec2 position;
@@ -165,6 +167,7 @@ function activateLivingRoomShader() {
       ["resolution", "hour"].map((name) => [name, gl.getUniformLocation(program, name)]),
     );
     const render = () => {
+      if (document.documentElement.dataset.shadersActive !== "true") return;
       const scale = Math.min(devicePixelRatio || 1, 1.25);
       const width = Math.max(1, Math.round(innerWidth * scale));
       const height = Math.max(1, Math.round(innerHeight * scale));
@@ -179,6 +182,8 @@ function activateLivingRoomShader() {
       gl.uniform1f(uniforms.hour, hour);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     };
+    roomShaderRender = render;
+    roomShaderActivated = true;
     document.documentElement.classList.add("ink-experience-ready");
     render();
     addEventListener("resize", render, { passive: true });
@@ -188,5 +193,26 @@ function activateLivingRoomShader() {
   }
 }
 
-window.addEventListener("mybrain:activate-shaders", activateLivingRoomShader, { once: true });
-if (document.documentElement.dataset.shadersActive === "true") activateLivingRoomShader();
+function setLivingRoomShaderEnabled(enabled) {
+  if (!enabled) {
+    document.documentElement.classList.remove("ink-experience-ready");
+    if (roomShaderContext) {
+      roomShaderContext.clearColor(0, 0, 0, 0);
+      roomShaderContext.clear(roomShaderContext.COLOR_BUFFER_BIT);
+    }
+    return;
+  }
+
+  if (!roomShaderActivated) {
+    activateLivingRoomShader();
+    return;
+  }
+
+  document.documentElement.classList.add("ink-experience-ready");
+  roomShaderRender?.();
+}
+
+window.addEventListener("mybrain:shaders-change", (event) => {
+  setLivingRoomShaderEnabled(event.detail.active);
+});
+if (document.documentElement.dataset.shadersActive === "true") setLivingRoomShaderEnabled(true);

@@ -45,7 +45,7 @@ function decorate(anchor) {
   const pointer = [0.5, 0.5];
 
   function paint(now = 0) {
-    if (!gl) return;
+    if (!gl || document.documentElement.dataset.shadersActive !== "true") return;
     const bounds = anchor.getBoundingClientRect();
     const scale = Math.min(devicePixelRatio || 1, 1.5);
     const width = Math.max(1, Math.round(bounds.width * scale));
@@ -63,6 +63,7 @@ function decorate(anchor) {
   }
 
   function start() {
+    if (document.documentElement.dataset.shadersActive !== "true") return;
     if (!gl) {
       gl = canvas.getContext("webgl", { alpha: true, antialias: false });
       if (!gl) return;
@@ -91,6 +92,7 @@ function decorate(anchor) {
 
   anchor.addEventListener("pointerenter", start);
   anchor.addEventListener("focus", start);
+  anchor.addEventListener("mybrain:external-shader-enable", start);
   anchor.addEventListener("pointerleave", () => {
     cancelAnimationFrame(frame);
     paint(0);
@@ -100,6 +102,13 @@ function decorate(anchor) {
 function decorateExternalLinks() {
   document.querySelectorAll("a[href]").forEach(decorate);
 }
+
+window.addEventListener("mybrain:shaders-change", (event) => {
+  if (!event.detail.active) return;
+  document.querySelectorAll(".external-link:hover, .external-link:focus").forEach((anchor) => {
+    anchor.dispatchEvent(new Event("mybrain:external-shader-enable"));
+  });
+});
 
 decorateExternalLinks();
 document.addEventListener("site:navigation", decorateExternalLinks);

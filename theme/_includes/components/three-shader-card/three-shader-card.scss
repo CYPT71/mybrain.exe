@@ -88,6 +88,11 @@
   box-shadow: 0 0 0.7rem rgba(215, 184, 123, 0.55);
 }
 
+.three-shader-card[data-shader-state="disabled"] .three-shader-card-status-dot {
+  background: #aaa9a1;
+  box-shadow: none;
+}
+
 .three-shader-card[data-shader-state="loading"] .three-shader-card-status-dot {
   background: #9bdcff;
   box-shadow: 0 0 0.8rem rgba(155, 220, 255, 0.8);

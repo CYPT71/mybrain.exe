@@ -2,7 +2,7 @@ if typeof title !== "string" || title.trim().length === 0
   - throw new Error("The three-shader-card component requires a title.")
 
 - const cardVariant = typeof variant === "string" && variant.trim().length ? variant.trim() : "metal"
-section.three-shader-card(data-three-shader-card data-shader-state="idle" data-variant=cardVariant aria-labelledby="three-shader-card-title")
+section.three-shader-card(data-three-shader-card data-shader-state="loading" data-variant=cardVariant aria-labelledby="three-shader-card-title")
   canvas.three-shader-card-canvas(aria-hidden="true")
   .three-shader-card-content
     p.three-shader-card-kicker WebGL · Three.js · GLSL
@@ -11,7 +11,7 @@ section.three-shader-card(data-three-shader-card data-shader-state="idle" data-v
       p.three-shader-card-description= description
     .three-shader-card-status(role="status" aria-live="polite")
       span.three-shader-card-status-dot(aria-hidden="true")
-      span(data-shader-status) Activez l’espace par un geste pour lancer le shader
+      span(data-shader-status) Initialisation du shader 3D…
     if cardVariant === "neural-network"
       label.three-shader-card-control
         span Rotation de la forme cérébrale

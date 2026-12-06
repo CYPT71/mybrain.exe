@@ -71,6 +71,10 @@ body::after {
   pointer-events: none;
 }
 html.ink-experience-ready #ink-grain { opacity: .72; }
+html[data-shaders-active="false"] #ink-grain,
+html[data-shaders-active="false"] .three-shader-card-canvas,
+html[data-shaders-active="false"] .external-link-canvas,
+html[data-shaders-active="false"] .paper-crumple-canvas { opacity: 0 !important; }
 main, .site-footer { position: relative; z-index: 1; }
 
 .reading-progress {
