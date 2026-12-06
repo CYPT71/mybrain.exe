@@ -12,7 +12,12 @@ async function navigate(url, { replace = false, pop = false } = {}) {
     const nextMain = nextDocument.querySelector("main#main-content");
     if (!nextMain) throw new Error("No page content found");
     const swap = () => document.querySelector("main#main-content").replaceWith(nextMain);
-    if (document.startViewTransition) document.startViewTransition(swap); else swap();
+    if (document.startViewTransition) {
+      const transition = document.startViewTransition(swap);
+      await transition.updateCallbackDone;
+    } else {
+      swap();
+    }
     document.title = nextDocument.title;
     if (!pop) history[replace ? "replaceState" : "pushState"]({}, "", target);
     window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
