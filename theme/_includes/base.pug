@@ -19,10 +19,13 @@ html(lang="en")
     script(type="module" src=withBasePath("/assets/theme/js/external-link-shader.js"))
     script(src=withBasePath("/assets/theme/js/post-card-envelope.js") defer)
     script(src=withBasePath("/assets/theme/js/desk-drawer.js") defer)
-    script(type="module" src=withBasePath("/assets/theme/js/ink-grain-shader.js"))
+    script(type="module" src=withBasePath("/assets/theme/js/living-room-shader.js"))
+    script(src=withBasePath("/assets/theme/js/room-light.js") defer)
+    script(src=withBasePath("/assets/theme/js/reading-space.js") defer)
 
   body
     canvas#ink-grain(aria-hidden="true")
+    .reading-progress(aria-hidden="true")
     #precache-loader.site-loader(hidden aria-hidden="true")
       .site-loader-panel
         .loader-visual(aria-hidden="true")

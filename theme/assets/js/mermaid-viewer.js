@@ -29,7 +29,9 @@ function resetView() {
 }
 
 function closeDialog() {
-  if (dialog?.open) dialog.close();
+  if (!dialog?.open || dialog.classList.contains("is-crumpling")) return;
+  dialog.classList.add("is-crumpling");
+  window.setTimeout(() => dialog.close(), 420);
 }
 
 function createDialog() {
@@ -54,6 +56,11 @@ function createDialog() {
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) closeDialog();
   });
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeDialog();
+  });
+  dialog.addEventListener("close", () => dialog.classList.remove("is-crumpling"));
 
   canvas.addEventListener("wheel", (event) => {
     event.preventDefault();
@@ -99,6 +106,7 @@ function openDiagram(figure) {
 
   if (!dialog) createDialog();
   canvas.replaceChildren(original.cloneNode(true));
+  dialog.classList.remove("is-crumpling");
   dialog.showModal();
   requestAnimationFrame(resetView);
 }

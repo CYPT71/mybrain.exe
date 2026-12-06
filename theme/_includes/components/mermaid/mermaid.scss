@@ -69,6 +69,11 @@
   animation: unfold-paper 440ms cubic-bezier(.18,.82,.25,1) both;
 }
 
+.mermaid-lightbox.is-crumpling {
+  pointer-events: none;
+  animation: crumple-paper 420ms cubic-bezier(.45,-.15,.72,.12) both;
+}
+
 .mermaid-lightbox::backdrop {
   background: rgba(21, 8, 2, 0.72);
   backdrop-filter: blur(3px);
@@ -140,8 +145,15 @@
   to { opacity: 1; transform: perspective(1400px) rotateX(0) scale(1); }
 }
 
+@keyframes crumple-paper {
+  0% { opacity: 1; transform: perspective(1400px) rotateX(0) rotateZ(0) scale(1); }
+  28% { transform: perspective(800px) rotateX(8deg) rotateZ(-3deg) scale(.96,.92); }
+  58% { opacity: .84; transform: perspective(500px) rotateX(33deg) rotateZ(12deg) scale(.62,.54); }
+  100% { opacity: 0; transform: translate(32vw, 38vh) rotate(250deg) scale(.05); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mermaid-lightbox[open] { animation: none; }
+  .mermaid-lightbox[open], .mermaid-lightbox.is-crumpling { animation: none; }
   .post-card::before,
   .post-card::after { transition: none; }
 }

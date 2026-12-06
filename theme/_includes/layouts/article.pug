@@ -5,6 +5,9 @@ block content
   - const published = date ? new Date(date) : null
   - const tagHue = tagData.find((tag) => Number.isFinite(tag.metadata.hue))?.metadata.hue
   article.article-page(class=tagHue !== undefined ? "has-tag-hue" : null style=tagHue !== undefined ? `--tag-hue: ${tagHue}` : null)
+    .paper-actions(aria-label="Actions sur la feuille")
+      button.paper-corner(type="button" data-paper-back aria-label="Refermer la feuille et revenir à la page précédente")
+      button.paper-pin(type="button" data-paper-discard data-root-url=withBasePath("/r/") aria-label="Froisser cette feuille et revenir au journal")
     header.article-header.shell--narrow
       a.back-link(href=withBasePath("/r/")) ← Back to the journal
       p.eyebrow Journal
@@ -67,3 +70,4 @@ block content
     footer.article-footer.shell--narrow
       a.back-link(href=withBasePath("/r/")) ← More stories
     script(src=withBasePath("/assets/theme/js/folder-playlist.js") defer)
+    script(src=withBasePath("/assets/theme/js/paper-actions.js") defer)
