@@ -1,4 +1,5 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createSign } from "node:crypto";
 import path from "node:path";
 import {
   coerceFrontMatterArrays,
@@ -8,7 +9,7 @@ import { parseCodeMappings, replaceCodeFenceLanguages } from "./code-fence-mappi
 import { configList, configValue, connectorConfig, yamlBlock } from "./connector-config.mjs";
 
 const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim();
-const accessToken = process.env.GOOGLE_ACCESS_TOKEN?.trim();
+const serviceAccountJson = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
 const replaceContent = process.env.GOOGLE_DRIVE_REPLACE_CONTENT === "true";
 const contentDirectory = path.resolve("content");
 const googleDriveCacheDirectory = path.resolve(".cache/google-drive");
@@ -23,9 +24,38 @@ const arrayFieldsFile = path.join(googleDriveCacheDirectory, "array-fields.json"
 const googleDocumentMimeType = "application/vnd.google-apps.document";
 const googleFolderMimeType = "application/vnd.google-apps.folder";
 
-if (!folderId || !accessToken) {
-  throw new Error("GOOGLE_DRIVE_FOLDER_ID and GOOGLE_ACCESS_TOKEN are required.");
+if (!folderId || !serviceAccountJson) {
+  throw new Error("GOOGLE_DRIVE_FOLDER_ID and GOOGLE_SERVICE_ACCOUNT_JSON are required.");
 }
+
+function base64url(value) {
+  return Buffer.from(value).toString("base64url");
+}
+
+async function googleAccessToken() {
+  const credentials = JSON.parse(serviceAccountJson);
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claim = base64url(JSON.stringify({
+    iss: credentials.client_email,
+    scope: "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/documents.readonly",
+    aud: credentials.token_uri,
+    iat: now,
+    exp: now + 3600,
+  }));
+  const signer = createSign("RSA-SHA256");
+  signer.update(`${header}.${claim}`);
+  const assertion = `${header}.${claim}.${signer.sign(credentials.private_key, "base64url")}`;
+  const response = await fetch(credentials.token_uri, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+  });
+  if (!response.ok) throw new Error(`Google OAuth returned ${response.status}: ${await response.text()}`);
+  return (await response.json()).access_token;
+}
+
+const accessToken = await googleAccessToken();
 
 await mkdir(googleDriveCacheDirectory, { recursive: true });
 
