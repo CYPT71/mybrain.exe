@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createSign } from "node:crypto";
 import path from "node:path";
 import {
@@ -22,6 +22,7 @@ const cacheMetadataFile = path.join(googleDriveCacheDirectory, "metadata.json");
 const embeddedImagesMetadataFile = path.join(googleDriveCacheDirectory, "embedded-images.json");
 const arrayFieldsFile = path.join(googleDriveCacheDirectory, "array-fields.json");
 const googleDocumentMimeType = "application/vnd.google-apps.document";
+const googlePresentationMimeType = "application/vnd.google-apps.presentation";
 const googleFolderMimeType = "application/vnd.google-apps.folder";
 
 if (!folderId || !serviceAccountJson) {
@@ -38,7 +39,7 @@ async function googleAccessToken() {
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claim = base64url(JSON.stringify({
     iss: credentials.client_email,
-    scope: "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/documents.readonly",
+    scope: "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/documents.readonly https://www.googleapis.com/auth/presentations.readonly",
     aud: credentials.token_uri,
     iat: now,
     exp: now + 3600,
@@ -68,6 +69,7 @@ try {
 
 const googleConfig = await connectorConfig("google-drive");
 const codeMappings = parseCodeMappings(googleConfig);
+const slidesEnabled = configValue(googleConfig, "slides") === "true";
 const frontmatterBoardForced = configValue(googleConfig, "frontmatter-table-required") === "true";
 const flattenConfig = yamlBlock(googleConfig, "flatten");
 const cacheConfig = yamlBlock(googleConfig, "cache");
@@ -111,6 +113,7 @@ try {
 }
 const arrayFields = new Set(learnedArrayFields);
 console.log(`Loaded ${codeMappings.size} code language mapping(s).`);
+console.log(`Importing Google Slides: ${slidesEnabled}.`);
 console.log(`Requiring a leading metadata table: ${frontmatterBoardForced}.`);
 console.log(`Keeping ${excludedFlattenPaths.size} path(s) unflattened.`);
 console.log(`Caching all files: ${cacheAllFiles}; rclone folders: ${cachedFolders.size}.`);
@@ -354,10 +357,115 @@ async function documentInlineImages(file) {
   return images;
 }
 
+function styledText(run) {
+  const style = run.style || {};
+  let text = run.content || "";
+  if (style.link?.url) text = `[${text}](${style.link.url})`;
+  if (style.bold) text = `**${text}**`;
+  if (style.italic) text = `*${text}*`;
+  if (style.strikethrough) text = `~~${text}~~`;
+  return text;
+}
+
+function slidesText(text = {}) {
+  const paragraphs = [];
+  let paragraph = { text: "", bullet: null };
+  for (const element of text.textElements || []) {
+    if (element.paragraphMarker) {
+      if (paragraph.text.trim()) paragraphs.push(paragraph);
+      paragraph = { text: "", bullet: element.paragraphMarker.bullet };
+    }
+    if (element.textRun) paragraph.text += styledText(element.textRun);
+  }
+  if (paragraph.text.trim()) paragraphs.push(paragraph);
+  return paragraphs.map(({ text, bullet }) => {
+    const line = text.trim();
+    return bullet ? `${"  ".repeat(bullet.nestingLevel || 0)}- ${line}` : line;
+  }).join("\n");
+}
+
+function slideElements(elements = []) {
+  return elements.flatMap((element) => element.elementGroup?.children ? slideElements(element.elementGroup.children) : [element]);
+}
+
+function slideImageElements(presentation) {
+  return presentation.slides.flatMap((slide) => slideElements(slide.pageElements).filter((element) => element.image?.contentUrl));
+}
+
+function slideTable(table) {
+  const rows = (table.tableRows || []).map((row) => row.tableCells.map((cell) =>
+    slidesText(cell.text).replace(/\n/g, " ").replace(/\|/g, "\\|"),
+  ));
+  if (!rows.length) return "";
+  return [
+    `| ${rows[0].join(" | ")} |`,
+    `| ${rows[0].map(() => "---").join(" | ")} |`,
+    ...rows.slice(1).map((row) => `| ${row.join(" | ")} |`),
+  ].join("\n");
+}
+
+async function slidesPresentation(fileId) {
+  const response = await driveRequest(`https://slides.googleapis.com/v1/presentations/${encodeURIComponent(fileId)}`);
+  return response.json();
+}
+
+async function presentationMarkdown(fileId) {
+  const presentation = await slidesPresentation(fileId);
+  let imageIndex = 0;
+  const slides = presentation.slides.map((slide, index) => {
+    const elements = slideElements(slide.pageElements);
+    const title = elements
+      .filter((element) => ["TITLE", "CENTERED_TITLE"].includes(element.shape?.placeholder?.type))
+      .map((element) => slidesText(element.shape.text))
+      .find(Boolean);
+    const text = elements
+      .filter((element) => element.shape?.text && !["TITLE", "CENTERED_TITLE"].includes(element.shape?.placeholder?.type))
+      .map((element) => slidesText(element.shape.text))
+      .filter(Boolean);
+    const tables = elements.map((element) => element.table && slideTable(element.table)).filter(Boolean);
+    const frontMatterTable = index === 0 ? tables.shift() : "";
+    const images = elements.filter((element) => element.image?.contentUrl).map((element) => {
+      imageIndex += 1;
+      return `![${element.title || element.description || `Image ${imageIndex}`}](https://slides-image.invalid/${imageIndex})`;
+    });
+    return [frontMatterTable, `## ${title || `Diapositive ${index + 1}`}`, ...text, ...tables, ...images]
+      .filter(Boolean).join("\n\n");
+  });
+  return slides.filter(Boolean).join("\n\n---\n\n");
+}
+
+async function presentationInlineImages(file) {
+  const existing = previousEmbeddedImages[file.id];
+  if (existing?.modifiedTime === file.modifiedTime) {
+    const available = await Promise.all(existing.images.map(async ({ relativePath }) => {
+      try { await stat(insideEmbeddedImagesCache(relativePath)); return true; }
+      catch (error) { if (error.code !== "ENOENT") throw error; return false; }
+    }));
+    if (available.every(Boolean)) {
+      nextEmbeddedImages[file.id] = existing;
+      return existing.images;
+    }
+  }
+
+  const presentation = await slidesPresentation(file.id);
+  const images = [];
+  for (const [index, element] of slideImageElements(presentation).entries()) {
+    const response = await driveRequest(element.image.contentUrl);
+    const extension = embeddedImageExtension(response.headers.get("content-type"));
+    const relativePath = path.posix.join(
+      "images", path.posix.dirname(file.sourcePath), path.posix.basename(file.sourcePath, ".md"), `image-${index + 1}.${extension}`,
+    ).replace(/^images\/\.\//, "images/");
+    await writeTheFile(insideEmbeddedImagesCache(relativePath), Buffer.from(await response.arrayBuffer()));
+    images.push({ relativePath });
+  }
+  nextEmbeddedImages[file.id] = { modifiedTime: file.modifiedTime, images };
+  return images;
+}
+
 function rewriteEmbeddedImageLinks(markdown, images) {
   let imageIndex = 0;
   return markdown.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)(?:\s+"[^"]*")?\)/g, (image, alt, url) => {
-    if (!/googleusercontent\.com/i.test(url) || imageIndex >= images.length) return image;
+    if (!/(googleusercontent\.com|slides-image\.invalid)/i.test(url) || imageIndex >= images.length) return image;
     const { relativePath } = images[imageIndex++];
     return `![${alt}](/assets/${relativePath})`;
   });
@@ -465,8 +573,9 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceD
   const files = await listFolder(currentFolderId);
 
   for (const file of files) {
-    const isRegularFile =
-      file.mimeType !== googleFolderMimeType && file.mimeType !== googleDocumentMimeType;
+    const isDocument = file.mimeType === googleDocumentMimeType;
+    const isPresentation = slidesEnabled && file.mimeType === googlePresentationMimeType;
+    const isRegularFile = ![googleFolderMimeType, googleDocumentMimeType, googlePresentationMimeType].includes(file.mimeType);
     const safeName = safeSegment(file.name, file.id, isRegularFile);
     if (file.mimeType === googleFolderMimeType) {
       const folderPath = path.join(relativeDirectory, safeName).split(path.sep).join("/");
@@ -479,7 +588,7 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceD
       continue;
     }
 
-    if (file.mimeType === googleDocumentMimeType) {
+    if (isDocument || isPresentation) {
       const sourceRelativePath = path.join(relativeDirectory, `${safeName}.md`);
       let relativePath = flattenPath(sourceRelativePath);
       if (usedPaths.has(relativePath)) relativePath = path.join(relativeDirectory, `${safeName}-${file.id.slice(-8)}.md`);
@@ -488,10 +597,12 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceD
       const sourceMarkdown = await getCachedDriveContent(
         file,
         relativePath,
-        "Google Doc",
-        () => exportMarkdown(file.id),
+        isDocument ? "Google Doc" : "Google Slides",
+        () => isDocument ? exportMarkdown(file.id) : presentationMarkdown(file.id),
       );
-      const embeddedImages = await documentInlineImages({ ...file, sourcePath: sourceRelativePath });
+      const embeddedImages = isDocument
+        ? await documentInlineImages({ ...file, sourcePath: sourceRelativePath })
+        : presentationInlineImages({ ...file, sourcePath: sourceRelativePath });
       const content = withFrontMatter(
         file,
         replaceCodeFenceLanguages(cleanGoogleMarkdown(sourceMarkdown), codeMappings),

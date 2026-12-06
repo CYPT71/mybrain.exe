@@ -4,6 +4,7 @@ connectors:
   google-drive:
     enabled: true
     priority: 10
+    slides: true
     frontmatter-table-required: false
     code-mapping:
       - source: textproto
