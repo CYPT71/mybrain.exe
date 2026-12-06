@@ -18,8 +18,44 @@
   transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
 }
 
+.mermaid-diagram[data-render-state="pending"] {
+  min-height: 176px;
+  cursor: progress;
+}
+
+.mermaid-diagram[data-render-state="pending"] .mermaid,
+.mermaid-diagram[data-render-state="rendering"] .mermaid {
+  position: absolute;
+  inset: 52px 16px 16px;
+  width: auto;
+  min-width: 0;
+  visibility: hidden;
+}
+
+.mermaid-diagram-loading {
+  display: flex;
+  min-height: 106px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  color: #78845c;
+  font-family: var(--sans);
+  font-size: 13px;
+}
+
+.mermaid-diagram-loading::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8ca34e;
+  box-shadow: 0 0 0 4px rgba(140, 163, 78, .13);
+  content: "";
+}
+
+.mermaid-diagram-loading[hidden] { display: none; }
+
 .mermaid-diagram:hover {
-  transform: translateY(-2px);
   border-color: rgba(98, 115, 64, .48);
   box-shadow:
     inset 0 1px rgba(255,255,255,.95),
@@ -75,7 +111,6 @@
 
 .mermaid-diagram:hover .mermaid-diagram-hint,
 .mermaid-diagram:focus-visible .mermaid-diagram-hint {
-  transform: translateX(2px);
   color: #526638;
 }
 
@@ -118,6 +153,39 @@
 
 .mermaid-diagram[data-render-state="error"] {
   cursor: auto;
+}
+
+.mermaid-diagram-source {
+  margin-top: 12px;
+  color: #713626;
+  font-family: var(--sans);
+  font-size: 12px;
+}
+
+.mermaid-diagram-source summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.mermaid-diagram-retry {
+  min-height: 34px;
+  margin-top: 12px;
+  padding: 6px 12px;
+  border: 1px solid rgba(98, 115, 64, .3);
+  border-radius: 999px;
+  background: rgba(255,255,255,.72);
+  color: #526638;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.mermaid-diagram-retry:hover,
+.mermaid-diagram-retry:focus-visible {
+  border-color: #879660;
+  background: #f5f7e9;
 }
 
 .mermaid-diagram[data-render-state="error"] .mermaid {

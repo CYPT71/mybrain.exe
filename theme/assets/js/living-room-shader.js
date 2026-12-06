@@ -50,17 +50,15 @@ if (gl) {
     const position=gl.getAttribLocation(program,"position"); gl.enableVertexAttribArray(position);
     gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
     const uniforms=Object.fromEntries(["resolution","hour","intro","time"].map(name=>[name,gl.getUniformLocation(program,name)]));
-    const start=performance.now(); const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const render=(now=performance.now())=>{
+    const render=()=>{
       const scale=Math.min(devicePixelRatio||1,1.25), width=Math.max(1,Math.round(innerWidth*scale)), height=Math.max(1,Math.round(innerHeight*scale));
       if(canvas.width!==width||canvas.height!==height){ canvas.width=width; canvas.height=height; gl.viewport(0,0,width,height); }
-      const elapsed=(now-start)*.001, date=new Date(), hour=date.getHours()+date.getMinutes()/60;
-      gl.uniform2f(uniforms.resolution,width,height); gl.uniform1f(uniforms.hour,hour); gl.uniform1f(uniforms.intro,reduced?1:Math.min(1,elapsed/1.25)); gl.uniform1f(uniforms.time,elapsed);
+      const date=new Date(), hour=date.getHours()+date.getMinutes()/60;
+      gl.uniform2f(uniforms.resolution,width,height); gl.uniform1f(uniforms.hour,hour); gl.uniform1f(uniforms.intro,1); gl.uniform1f(uniforms.time,0);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-      if(!reduced&&!document.hidden) requestAnimationFrame(render);
     };
-    requestAnimationFrame(now=>{ document.documentElement.classList.add("ink-experience-ready"); render(now); });
+    document.documentElement.classList.add("ink-experience-ready");
+    render();
     addEventListener("resize",()=>render(),{passive:true});
-    addEventListener("visibilitychange",()=>{ if(!document.hidden) render(); });
   }
 }

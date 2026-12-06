@@ -18,13 +18,5 @@ function updateRoomLight() {
   room.warmth = day > .15 ? "rgba(255, 238, 195, .48)" : "rgba(255, 176, 94, .30)";
 }
 
-function breathe() {
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    room.breath = (0.5 + Math.sin(performance.now() / 2600) * 0.5).toFixed(3);
-    requestAnimationFrame(breathe);
-  }
-}
-
 updateRoomLight();
-breathe();
 window.setInterval(updateRoomLight, 60_000);

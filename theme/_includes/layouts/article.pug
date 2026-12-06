@@ -23,6 +23,27 @@ block content
           span= author
         if published
           time(datetime=published.toISOString().slice(0, 10))= published.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+    .reader-toolbar(role="group" data-reader-toolbar aria-label="Reading tools")
+      .reader-reading-state
+        span.reader-status-light(aria-hidden="true")
+        span(aria-live="off" data-reader-status) Preparing your reading space…
+      .reader-progress(
+        role="progressbar"
+        aria-label="Article reading progress"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+        data-reader-progress
+      )
+        span(data-reader-progress-fill)
+      .reader-tool-controls
+        button.reader-tool-button(type="button" data-reader-font="decrease" aria-label="Decrease article text size" title="Smaller text") A−
+        button.reader-tool-button(type="button" data-reader-font="increase" aria-label="Increase article text size" title="Larger text") A+
+        button.reader-tool-button.reader-focus-button(type="button" data-reader-focus aria-pressed="false" aria-label="Toggle distraction-free reading") Focus
+        details.reader-outline(data-reader-outline hidden)
+          summary.reader-tool-button(aria-controls="reader-outline-list") Contents
+          nav(aria-label="In this article")
+            ol#reader-outline-list.reader-outline-list(data-reader-toc)
     - const coverPicture = locals["cover-picture"]
     if coverPicture
       figure.article-cover.shell

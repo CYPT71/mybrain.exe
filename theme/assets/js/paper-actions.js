@@ -3,13 +3,9 @@ import { createPaperRenderer } from "./paper-webgl.js";
 
 const discardDuration = 1100;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const pointerTiltEnabled = window.matchMedia("(hover: hover) and (pointer: fine)");
 const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
 let audioContext;
 let soundEnabled = false;
-let pendingPointer;
-let pointerFrame = 0;
-let tiltedPage;
 
 function poseAt(progress) {
   const scaledProgress = progress * (paperMotion.length - 1);
@@ -156,57 +152,6 @@ function pointerInPage(page, clientX, clientY) {
     y: 1 - Math.max(0, Math.min(1, (clientY - bounds.top) / Math.max(bounds.height, 1))),
   };
 }
-
-function resetPageTilt(page) {
-  if (!page) return;
-  page.style.setProperty("--paper-rest-tilt-x", "0deg");
-  page.style.setProperty("--paper-rest-tilt-y", "0deg");
-}
-
-document.addEventListener("pointermove", (event) => {
-  if (
-    reducedMotion.matches ||
-    !pointerTiltEnabled.matches ||
-    event.pointerType !== "mouse" ||
-    !(event.target instanceof Element)
-  ) {
-    resetPageTilt(tiltedPage);
-    tiltedPage = undefined;
-    return;
-  }
-
-  const page = event.target.closest(".article-page");
-  if (!page || page.classList.contains("is-discarded") || page.classList.contains("is-folding")) {
-    resetPageTilt(tiltedPage);
-    tiltedPage = undefined;
-    return;
-  }
-
-  const bounds = page.getBoundingClientRect();
-  const x = (event.clientX - bounds.left) / Math.max(bounds.width, 1) - 0.5;
-  const y = (event.clientY - bounds.top) / Math.max(bounds.height, 1) - 0.5;
-  pendingPointer = { page, x, y };
-  if (pointerFrame) return;
-  pointerFrame = requestAnimationFrame(() => {
-    pointerFrame = 0;
-    const pointer = pendingPointer;
-    if (!pointer?.page.isConnected) return;
-    if (tiltedPage !== pointer.page) resetPageTilt(tiltedPage);
-    tiltedPage = pointer.page;
-    pointer.page.style.setProperty("--paper-rest-tilt-x", `${-pointer.y * 2.2}deg`);
-    pointer.page.style.setProperty("--paper-rest-tilt-y", `${pointer.x * 2.8}deg`);
-  });
-}, { passive: true });
-
-document.addEventListener("pointerout", (event) => {
-  if (!(event.target instanceof Element) || !(tiltedPage instanceof Element)) return;
-  const page = event.target.closest(".article-page");
-  const pointerRemainsInPage = event.relatedTarget instanceof Node && page?.contains(event.relatedTarget);
-  if (page === tiltedPage && !pointerRemainsInPage) {
-    resetPageTilt(tiltedPage);
-    tiltedPage = undefined;
-  }
-});
 
 document.addEventListener("site:navigation", syncSoundControls);
 syncSoundControls();

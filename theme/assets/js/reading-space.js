@@ -12,7 +12,7 @@ if (!reducedMotion) {
     .forEach(item => item.dataset.roomReveal = "");
   const observer = new IntersectionObserver(entries => entries.forEach(({ target, isIntersecting }) => {
     if (isIntersecting) target.classList.add("is-in-view");
-  }), { rootMargin: "0px 0px -8%", threshold: .08 });
+  }), { rootMargin: "0px 0px -5%", threshold: .08 });
   document.querySelectorAll("[data-room-reveal]").forEach(item => observer.observe(item));
 }
 

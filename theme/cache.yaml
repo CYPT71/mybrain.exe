@@ -8,6 +8,7 @@ precache:
   - /assets/theme/js/paper-webgl.js
   - /assets/theme/js/paper-crumple.vert.glsl
   - /assets/theme/js/paper-crumple.frag.glsl
+  - /assets/theme/js/reader-experience.js
   - /assets/theme/js/mermaid.js
   - /assets/theme/js/mermaid-viewer.js
   - /assets/theme/js/service-worker-loader.js

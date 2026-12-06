@@ -2,12 +2,10 @@ if typeof diagram !== "string" || diagram.trim().length === 0
   - throw new Error("The mermaid component requires a non-empty diagram.")
 
 figure.mermaid-diagram(
-  tabindex="0"
-  role="button"
-  aria-haspopup="dialog"
-  aria-label="Agrandir et explorer ce schéma"
+  data-render-state="pending"
 )
   figcaption.mermaid-diagram-caption(aria-hidden="true")
     span.mermaid-diagram-label Carte interactive
     span.mermaid-diagram-hint Explorer le schéma ↗
-  pre.mermaid= diagram
+  p.mermaid-diagram-loading(role="status" data-mermaid-loading) Préparation du schéma…
+  pre.mermaid(aria-hidden="true")= diagram
