@@ -169,3 +169,9 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   openDiagram(figure);
 });
+
+document.addEventListener("site:navigation", () => {
+  window.clearTimeout(closeTimer);
+  if (dialog?.open) dialog.close();
+  dialog?.classList.remove("is-closing");
+});

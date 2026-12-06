@@ -14,3 +14,5 @@ if (document.readyState === "loading") {
 } else {
   highlightCodeBlocks();
 }
+
+document.addEventListener("site:navigation", highlightCodeBlocks);

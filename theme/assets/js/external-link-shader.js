@@ -97,4 +97,9 @@ function decorate(anchor) {
   });
 }
 
-document.querySelectorAll("a[href]").forEach(decorate);
+function decorateExternalLinks() {
+  document.querySelectorAll("a[href]").forEach(decorate);
+}
+
+decorateExternalLinks();
+document.addEventListener("site:navigation", decorateExternalLinks);

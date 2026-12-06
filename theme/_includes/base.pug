@@ -1,15 +1,22 @@
 doctype html
 - const basePath = (process.env.SITE_BASE_PATH || "").replace(/\/+$/, "")
 - const withBasePath = (url) => !url || !url.startsWith("/") ? url : `${basePath}${url}`
-html(lang="en")
+- const pageSlug = page && page.fileSlug
+- const isHomePage = pageSlug === "index"
+- const isContactPage = pageSlug === "contact"
+- const isJournalPage = page && page.url && page.url.startsWith("/r/")
+- const documentTitle = isHomePage ? "MyBrain — Explorer, comprendre, transmettre" : isContactPage ? "Contact | MyBrain" : title ? `${title} | Mybrain.exe` : "MyBrain"
+html(lang="fr")
   head
     meta(charset="utf-8")
     meta(name="viewport" content="width=device-width, initial-scale=1")
     meta(name="theme-color" content="#f5f4ef")
-    title= title ? `${title} | Mybrain exe` : "My Brain on Paper"
+    title= documentTitle
     link(href=withBasePath("/assets/theme/css/style.css") rel="stylesheet")
     script(src=withBasePath("/assets/theme/js/footnotes.js") defer)
     script(src=withBasePath("/assets/theme/js/soft-navigation.js") defer)
+    script(src=withBasePath("/assets/theme/js/folder-playlist.js") defer)
+    script(src=withBasePath("/assets/theme/js/desk-drawer.js") defer)
     script(type="module" src=withBasePath("/assets/theme/js/paper-actions.js"))
     script(type="module" src=withBasePath("/assets/theme/js/reader-experience.js"))
     if !basePath
@@ -34,13 +41,13 @@ html(lang="en")
         .loader-visual(aria-hidden="true")
           .loader-orbit
           .loader-core F
-        p.loader-eyebrow First visit setup
-        h2 Making room for reading.
-        p#precache-message.loader-message(aria-live="polite" aria-atomic="true") Preparing your pages and essentials for a faster, offline-friendly visit.
+        p.loader-eyebrow Première visite
+        h2 Préparons votre espace de lecture.
+        p#precache-message.loader-message(aria-live="polite" aria-atomic="true") Préparation des pages et des essentiels pour une lecture plus rapide, même hors ligne.
         .loader-progress(
           id="precache-progress"
           role="progressbar"
-          aria-label="Preparing pages for offline reading"
+          aria-label="Préparation des pages pour la lecture hors ligne"
           aria-valuemin="0"
           aria-valuemax="100"
           aria-valuenow="0"
@@ -48,23 +55,30 @@ html(lang="en")
           .loader-progress-track
             span#precache-progress-fill
         .loader-progress-meta
-          span#precache-count Starting cache…
+          span#precache-count Démarrage du cache…
           span#precache-percent 0%
-        p.loader-footnote Stay here for a moment. We’ll take you straight in.
+        p.loader-footnote Encore un instant, votre lecture commence.
 
-    a.skip-link(href="#main-content") Skip to content
+    a.skip-link(href="#main-content") Aller au contenu
 
     header.site-header
       .shell.header-inner
-        a.brand(href=withBasePath("/") aria-label="My Brain home")
+        a.brand(href=withBasePath("/") aria-label="Accueil MyBrain")
           span.brand-mark F
           span.brand-name MyBrain
-        nav#main-navigation.site-nav(aria-label="Main navigation")
-          a(href=withBasePath("/")) Home
-          a(href=withBasePath("/r/")) Journal
-          a(href=withBasePath("/events/")) Events
-          a(href=withBasePath("/contact/")) Contact
-        a.header-link(href=withBasePath("/contact/")) Get in touch
+        nav#main-navigation.site-nav(aria-label="Navigation principale")
+          a(href=withBasePath("/") aria-current=isHomePage ? "page" : null) Accueil
+          a(href=withBasePath("/r/") aria-current=isJournalPage ? "page" : null) Journal
+          a(href=withBasePath("/contact/") aria-current=isContactPage ? "page" : null) Contact
+        button.desk-drawer-handle(
+          type="button"
+          aria-controls="main-navigation"
+          aria-expanded="false"
+          aria-label="Ouvrir la navigation principale"
+        )
+          span.desk-drawer-handle-grip(aria-hidden="true")
+          span Menu
+        a.header-link(href=withBasePath("/contact/")) Me contacter
 
     main#main-content
       block content
@@ -72,8 +86,8 @@ html(lang="en")
 
     footer.site-footer
       .shell.footer-inner
-        a.brand(href=withBasePath("/") aria-label="MyBrain home")
+        a.brand(href=withBasePath("/") aria-label="Accueil MyBrain")
           span.brand-mark F
           span.brand-name MyBrain
-        p A small journal for big ideas.
-        span.footer-note © #{new Date().getFullYear()} MyBrain Journal
+        p Un petit carnet pour les grandes idées.
+        span.footer-note © #{new Date().getFullYear()} MyBrain · Le carnet

@@ -10,26 +10,26 @@ block content
       button.paper-sound(type="button" data-paper-sound aria-label="Activer le son du froissement" aria-pressed="false" title="Son du papier") ♫
       button.paper-pin(type="button" data-paper-discard data-root-url=withBasePath("/r/") aria-label="Froisser cette feuille et revenir au journal")
     header.article-header.shell--narrow
-      a.back-link(href=withBasePath("/r/")) ← Back to the journal
-      p.eyebrow Journal
+      a.back-link(href=withBasePath("/r/")) ← Retour au journal
+      p.eyebrow Le carnet
       h1= articleTitle
       if tagLinks.length
-        nav.article-tags(aria-label="Article topics")
-          span.article-tags-label Topics
+        nav.article-tags(aria-label="Thèmes de l’article")
+          span.article-tags-label Thèmes
           each tag in tagLinks
             a.tag-link(href=withBasePath(tag.url))= tag.name
       .article-byline
         if author
           span= author
         if published
-          time(datetime=published.toISOString().slice(0, 10))= published.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
-    .reader-toolbar(role="group" data-reader-toolbar aria-label="Reading tools")
+          time(datetime=published.toISOString().slice(0, 10))= published.toLocaleDateString("fr-FR", { year: "numeric", month: "long", day: "numeric" })
+    .reader-toolbar(role="group" data-reader-toolbar aria-label="Outils de lecture")
       .reader-reading-state
         span.reader-status-light(aria-hidden="true")
-        span(aria-live="off" data-reader-status) Preparing your reading space…
+        span(aria-live="off" data-reader-status) Préparation de votre espace de lecture…
       .reader-progress(
         role="progressbar"
-        aria-label="Article reading progress"
+        aria-label="Progression de lecture"
         aria-valuemin="0"
         aria-valuemax="100"
         aria-valuenow="0"
@@ -37,12 +37,12 @@ block content
       )
         span(data-reader-progress-fill)
       .reader-tool-controls
-        button.reader-tool-button(type="button" data-reader-font="decrease" aria-label="Decrease article text size" title="Smaller text") A−
-        button.reader-tool-button(type="button" data-reader-font="increase" aria-label="Increase article text size" title="Larger text") A+
-        button.reader-tool-button.reader-focus-button(type="button" data-reader-focus aria-pressed="false" aria-label="Toggle distraction-free reading") Focus
+        button.reader-tool-button(type="button" data-reader-font="decrease" aria-label="Réduire la taille du texte" title="Texte plus petit") A−
+        button.reader-tool-button(type="button" data-reader-font="increase" aria-label="Augmenter la taille du texte" title="Texte plus grand") A+
+        button.reader-tool-button.reader-focus-button(type="button" data-reader-focus aria-pressed="false" aria-label="Activer ou désactiver la lecture sans distraction") Focus
         details.reader-outline(data-reader-outline hidden)
-          summary.reader-tool-button(aria-controls="reader-outline-list") Contents
-          nav(aria-label="In this article")
+          summary.reader-tool-button(aria-controls="reader-outline-list") Sommaire
+          nav(aria-label="Dans cet article")
             ol#reader-outline-list.reader-outline-list(data-reader-toc)
     - const coverPicture = locals["cover-picture"]
     if coverPicture
@@ -52,9 +52,9 @@ block content
       != content
     if folderData.length
       section.course-playlist.shell--narrow(data-folder-playlist data-storage-key="fieldnotes:last-folder")
-        h2 Course materials
+        h2 Ressources du cours
         if folderData.length > 1
-          nav.course-playlist-folders(role="tablist" aria-label="Course folders")
+          nav.course-playlist-folders(role="tablist" aria-label="Dossiers du cours")
             each folder, index in folderData
               button.course-playlist-folder(
                 type="button"
@@ -74,21 +74,24 @@ block content
             data-folder-panel=folder.slug
           )
             h3= folder.name
-            p.course-playlist-count= `${folder.count} ${folder.count === 1 ? "resource" : "resources"}`
+            p.course-playlist-count= `${folder.count} ${folder.count === 1 ? "ressource" : "ressources"}`
             ol.course-playlist-items
               each resource, resourceIndex in folder.resources
-                - const resourceUrl = resource.data["external-url"] || resource.url
+                - const resourceUrl = resource.data["external-url"] || withBasePath(resource.url)
                 - const externalTarget = resource.data["external-url"] ? "_blank" : null
                 li(class=resourceIndex === folder.currentIndex ? "is-current" : null)
                   if resourceIndex === folder.currentIndex
                     span(aria-current="page")= resource.data.title || resource.fileSlug.replace(/-/g, " ")
                   else
                     a(href=resourceUrl target=externalTarget rel=externalTarget ? "noopener noreferrer" : null)= resource.data.title || resource.fileSlug.replace(/-/g, " ")
-            nav.course-playlist-navigation(aria-label=`Navigate ${folder.name} resources`)
+            nav.course-playlist-navigation(aria-label=`Parcourir les ressources : ${folder.name}`)
               if folder.previous
-                a(href=folder.previous.data["external-url"] || folder.previous.url target=folder.previous.data["external-url"] ? "_blank" : null rel=folder.previous.data["external-url"] ? "noopener noreferrer" : null) ← Previous
+                - const previousExternal = folder.previous.data["external-url"]
+                - const previousUrl = previousExternal || withBasePath(folder.previous.url)
+                a(href=previousUrl target=previousExternal ? "_blank" : null rel=previousExternal ? "noopener noreferrer" : null) ← Précédent
               if folder.next
-                a(href=folder.next.data["external-url"] || folder.next.url target=folder.next.data["external-url"] ? "_blank" : null rel=folder.next.data["external-url"] ? "noopener noreferrer" : null) Next →
+                - const nextExternal = folder.next.data["external-url"]
+                - const nextUrl = nextExternal || withBasePath(folder.next.url)
+                a(href=nextUrl target=nextExternal ? "_blank" : null rel=nextExternal ? "noopener noreferrer" : null) Suivant →
     footer.article-footer.shell--narrow
-      a.back-link(href=withBasePath("/r/")) ← More stories
-    script(src=withBasePath("/assets/theme/js/folder-playlist.js") defer)
+      a.back-link(href=withBasePath("/r/")) ← Voir les articles

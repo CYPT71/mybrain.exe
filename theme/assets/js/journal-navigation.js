@@ -1,5 +1,7 @@
 let selected = -1;
 const cards = () => [...document.querySelectorAll(".post-card")];
+document.addEventListener("site:navigation", () => { selected = -1; });
+
 function select(index) {
   const items = cards();
   if (!items.length) return;

@@ -123,8 +123,8 @@ function updateReadingPosition() {
   if (percent !== currentPercent || remaining !== currentRemaining) {
     if (status) {
       status.textContent = progress >= 0.995
-        ? "Finished · 100% read"
-        : `${Math.max(1, remaining)} min left · ${percent}% read`;
+        ? "Terminé · 100 % lu"
+        : `${Math.max(1, remaining)} min restantes · ${percent} % lu`;
     }
     currentPercent = percent;
     currentRemaining = remaining;

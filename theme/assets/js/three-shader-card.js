@@ -122,10 +122,15 @@ const neuralNetworkFragmentShader = /* glsl */ `
 
 function createCard(root) {
   const canvas = root.querySelector("canvas");
+  if (!canvas) throw new Error("Three.js card is missing its canvas.");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
+  const startedAt = performance.now();
+  let visible = false;
+  let animationFrame = 0;
+  let disposed = false;
   const uniforms = {
     uTime: { value: 0 },
     uResolution: { value: new THREE.Vector2(1, 1) },
@@ -137,22 +142,46 @@ function createCard(root) {
     fragmentShader: root.dataset.variant === "neural-network" ? neuralNetworkFragmentShader : fragmentShader,
     uniforms,
   });
-  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
+  const geometry = new THREE.PlaneGeometry(2, 2);
+  scene.add(new THREE.Mesh(geometry, material));
 
   function resize() {
+    if (disposed) return;
     const { width, height } = root.getBoundingClientRect();
+    if (!width || !height) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height, false);
     uniforms.uResolution.value.set(width, height);
+    if (reducedMotion) render();
   }
 
-  function render(time = 0) {
-    uniforms.uTime.value = time * 0.001;
+  function render(time = performance.now()) {
+    if (disposed) return;
+    uniforms.uTime.value = reducedMotion ? 0 : (time - startedAt) * 0.001;
     renderer.render(scene, camera);
-    if (!reducedMotion) requestAnimationFrame(render);
+  }
+
+  function animate(time) {
+    animationFrame = 0;
+    render(time);
+    if (!reducedMotion && visible && !document.hidden && !disposed) {
+      animationFrame = requestAnimationFrame(animate);
+    }
+  }
+
+  function startAnimation() {
+    if (reducedMotion || !visible || document.hidden || disposed || animationFrame) return;
+    animationFrame = requestAnimationFrame(animate);
+  }
+
+  function stopAnimation() {
+    if (!animationFrame) return;
+    cancelAnimationFrame(animationFrame);
+    animationFrame = 0;
   }
 
   function updatePageLight() {
+    if (!visible || disposed) return;
     const bounds = root.getBoundingClientRect();
     const viewportWidth = Math.max(window.innerWidth, 1);
     const viewportHeight = Math.max(window.innerHeight, 1);
@@ -164,24 +193,70 @@ function createCard(root) {
       THREE.MathUtils.clamp(0.62 - offsetX * 0.18, 0.42, 0.82),
       THREE.MathUtils.clamp(0.42 + offsetY * 0.14, 0.28, 0.62),
     );
+    if (reducedMotion) render();
   }
 
-  new ResizeObserver(resize).observe(root);
+  const resizeObserver = new ResizeObserver(resize);
+  const intersectionObserver = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) {
+      resize();
+      updatePageLight();
+      render();
+      startAnimation();
+    } else {
+      stopAnimation();
+    }
+  }, { rootMargin: "80px" });
   const rotationControl = root.querySelector("[data-neural-rotation]");
-  rotationControl?.addEventListener("input", () => {
+  const updateRotation = () => {
     uniforms.uRotation.value = Number(rotationControl.value) * 1.15;
-  });
+    if (reducedMotion) render();
+  };
+  rotationControl?.addEventListener("input", updateRotation);
   window.addEventListener("scroll", updatePageLight, { passive: true });
-  window.addEventListener("resize", updatePageLight, { passive: true });
+  window.addEventListener("resize", resize, { passive: true });
+  document.addEventListener("visibilitychange", startAnimation);
+  resizeObserver.observe(root);
+  intersectionObserver.observe(root);
   resize();
-  updatePageLight();
   render();
+
+  return () => {
+    disposed = true;
+    stopAnimation();
+    resizeObserver.disconnect();
+    intersectionObserver.disconnect();
+    window.removeEventListener("scroll", updatePageLight);
+    window.removeEventListener("resize", resize);
+    document.removeEventListener("visibilitychange", startAnimation);
+    rotationControl?.removeEventListener("input", updateRotation);
+    geometry.dispose();
+    material.dispose();
+    renderer.dispose();
+  };
 }
 
-document.querySelectorAll("[data-three-shader-card]").forEach((root) => {
-  try {
-    createCard(root);
-  } catch {
-    root.classList.add("three-shader-card--fallback");
+const activeCards = new Map();
+
+function initializeCards() {
+  for (const [root, dispose] of activeCards) {
+    if (!root.isConnected) {
+      dispose();
+      activeCards.delete(root);
+    }
   }
-});
+
+  document.querySelectorAll("[data-three-shader-card]").forEach((root) => {
+    if (activeCards.has(root)) return;
+    try {
+      activeCards.set(root, createCard(root));
+    } catch (error) {
+      console.error("Unable to initialize the Three.js card.", error);
+      root.classList.add("three-shader-card--fallback");
+    }
+  });
+}
+
+initializeCards();
+document.addEventListener("site:navigation", initializeCards);

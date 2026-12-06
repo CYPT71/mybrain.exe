@@ -3,6 +3,7 @@
   "use strict";
 
   var svgNamespace = 'http://www.w3.org/2000/svg';
+  var activeGroups = [];
 
   function initializeMarginFootnotes() {
     var containers = document.querySelectorAll('.article-content, .article-body, .page-content');
@@ -49,20 +50,8 @@
       }
     }
 
-    if (groups.length) {
-      positionMarginFootnotes(groups);
-      window.addEventListener('load', function() {
-        positionMarginFootnotes(groups);
-      });
-      window.addEventListener('resize', function() {
-        positionMarginFootnotes(groups);
-      });
-      if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(function() {
-          positionMarginFootnotes(groups);
-        });
-      }
-    }
+    activeGroups = groups;
+    positionMarginFootnotes(activeGroups);
   }
 
   function createConnectors(container, notePairs) {
@@ -248,9 +237,19 @@
     );
   }
 
+  function repositionMarginFootnotes() {
+    positionMarginFootnotes(activeGroups);
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initializeMarginFootnotes);
+    document.addEventListener('DOMContentLoaded', initializeMarginFootnotes, { once: true });
   } else {
     initializeMarginFootnotes();
+  }
+  document.addEventListener('site:navigation', initializeMarginFootnotes);
+  window.addEventListener('load', repositionMarginFootnotes);
+  window.addEventListener('resize', repositionMarginFootnotes);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(repositionMarginFootnotes);
   }
 }());

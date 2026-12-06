@@ -980,9 +980,13 @@ html[data-desk-ready] .site-nav a:last-child { border-right: 0; }
 }
 
 .article-page {
-  width: min(1120px, calc(100% - 128px));
+  width: min(1040px, calc(100% - clamp(20px, calc(60vw - 352px), 176px)));
   margin: 60px auto;
   padding-block: 58px 100px;
+  background:
+    radial-gradient(ellipse at 14% 0%, rgba(255, 255, 255, .4), transparent 58%),
+    repeating-linear-gradient(0deg, transparent 0 34px, rgba(122, 106, 72, .034) 34px 35px),
+    var(--paper);
 }
 
 .article-page.has-tag-hue .article-header {
@@ -999,6 +1003,15 @@ html[data-desk-ready] .site-nav a:last-child { border-right: 0; }
 
 .article-header {
   padding-bottom: 36px;
+}
+
+.article-header::after {
+  display: block;
+  width: 42px;
+  height: 1px;
+  margin-top: 26px;
+  background: linear-gradient(90deg, #a76b37, rgba(167, 107, 55, 0));
+  content: "";
 }
 
 .course-playlist {
@@ -1099,7 +1112,7 @@ html[data-desk-ready] .site-nav a:last-child { border-right: 0; }
 
 .article-header h1 {
   max-width: 760px;
-  font-size: clamp(46px, 7vw, 76px);
+  font-size: clamp(44px, 6vw, 68px);
   font-family: var(--serif);
   font-weight: 500;
   letter-spacing: -.045em;
@@ -1239,7 +1252,7 @@ html[data-desk-ready] .site-nav a:last-child { border-right: 0; }
 
 .prose blockquote {
   margin: 2em 0;
-  padding: 22px 28px 20px;
+  padding: 18px 22px 17px;
   border: 1px solid rgba(130, 101, 42, .26);
   border-left: 3px solid #b7732c;
   border-radius: 2px;
@@ -1247,7 +1260,7 @@ html[data-desk-ready] .site-nav a:last-child { border-right: 0; }
   box-shadow: 3px 5px 10px rgba(61, 29, 8, .12);
   color: #5b421c;
   font-family: var(--ink-script);
-  font-size: 24px;
+  font-size: clamp(19px, 2.2vw, 22px);
   line-height: 1.45;
   transform: rotate(-.18deg);
 }
@@ -1386,6 +1399,57 @@ html[data-desk-ready] .site-nav a:last-child { border-right: 0; }
 
 .page-content {
   padding-block: 22px 100px;
+}
+
+.page-content.contact-panel {
+  width: min(760px, calc(100% - 48px));
+  margin-top: 0;
+  padding: clamp(24px, 4vw, 42px);
+  border-color: rgba(116, 89, 51, .38);
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(255, 255, 255, .54), transparent 58%),
+    repeating-linear-gradient(0deg, transparent 0 31px, rgba(122, 106, 72, .045) 31px 32px),
+    var(--paper);
+}
+
+.contact-panel .contact-message {
+  max-width: 62ch;
+  margin-top: 0;
+  color: #424a3f;
+  font-size: 17px;
+}
+
+.contact-action {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 14px;
+  padding: 11px 16px;
+  border: 1px solid rgba(98, 56, 20, .52);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #865126, #603415);
+  box-shadow: inset 0 1px rgba(255, 231, 186, .24), 0 4px 10px rgba(50, 25, 9, .18);
+  color: #fff3df;
+  font-size: 13px;
+  font-weight: 650;
+  transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.contact-action:hover,
+.contact-action:focus-visible {
+  background: linear-gradient(180deg, #966033, #6c3d1c);
+  box-shadow: inset 0 1px rgba(255, 231, 186, .3), 0 7px 14px rgba(50, 25, 9, .22);
+  color: #fff8ed;
+  transform: translateY(-2px);
+}
+
+.contact-panel .contact-note {
+  max-width: 62ch;
+  margin: 20px 0 0;
+  color: #777065;
+  font-size: 12px;
 }
 
 .page-content > .page-intro {
@@ -1800,7 +1864,7 @@ html[data-desk-ready] .site-nav a:last-child { border-right: 0; }
   text-shadow: none;
 }
 
-.article-page .article-content h2 { font-size: calc(34px * var(--reader-scale, 1)); }
+.article-page .article-content h2 { font-size: calc(32px * var(--reader-scale, 1)); }
 .article-page .article-content h3 { font-size: calc(27px * var(--reader-scale, 1)); }
 
 .article-page:not(.is-discarded)::before {
@@ -1983,7 +2047,7 @@ body.is-focus-reading {
 }
 
 body.is-focus-reading .article-page {
-  width: min(1040px, calc(100% - 32px));
+  width: min(1040px, calc(100% - clamp(20px, calc(60vw - 352px), 176px)));
   margin-top: 18px;
 }
 
@@ -1997,7 +2061,7 @@ body.is-focus-reading .article-page:not(.is-discarded)::before { opacity: .68; }
 
 @media (max-width: 620px) {
   .article-page .article-content { font-size: calc(16px * var(--reader-scale, 1)); }
-  .article-page .article-content h2 { font-size: calc(30px * var(--reader-scale, 1)); }
+  .article-page .article-content h2 { font-size: calc(28px * var(--reader-scale, 1)); }
   .article-page .article-content h3 { font-size: calc(25px * var(--reader-scale, 1)); }
 
   .reader-toolbar {
