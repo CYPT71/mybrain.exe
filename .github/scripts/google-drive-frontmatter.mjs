@@ -37,6 +37,52 @@ function tagsFrom(value) {
     .filter(Boolean);
 }
 
+function yamlScalarValue(value) {
+  const trimmed = value.trim();
+  if (trimmed.startsWith('"') && trimmed.endsWith('"')) return JSON.parse(trimmed);
+  if (trimmed.startsWith("'") && trimmed.endsWith("'")) {
+    return trimmed.slice(1, -1).replace(/''/g, "'");
+  }
+  return trimmed;
+}
+
+export function coerceFrontMatterArrays(markdown, fields) {
+  const arrayFields = new Set([...fields].map(normalizeKey));
+  const lines = markdown.split(/\r?\n/);
+  const frontMatterEnd = lines.findIndex((line, index) => index > 0 && line.trim() === "---");
+  if (lines[0]?.trim() !== "---" || frontMatterEnd < 0) {
+    return { markdown, convertedFields: [] };
+  }
+
+  const convertedFields = new Set();
+  const frontMatter = [];
+  for (let index = 0; index < frontMatterEnd; index += 1) {
+    const line = lines[index];
+    const field = line.match(/^(\s*)([^:#][^:]*):\s*(.*?)\s*$/);
+    if (!field || !arrayFields.has(normalizeKey(field[2]))) {
+      frontMatter.push(line);
+      continue;
+    }
+
+    const value = field[3].trim();
+    const nextLineIsListItem = /^\s+-\s/.test(lines[index + 1] || "");
+    if ((!value && nextLineIsListItem) || value.startsWith("[")) {
+      frontMatter.push(line);
+      continue;
+    }
+
+    const items = value ? tagsFrom(yamlScalarValue(value)) : [];
+    frontMatter.push(`${field[1]}${field[2]}:`);
+    frontMatter.push(...items.map((item) => `${field[1]}  - ${JSON.stringify(item)}`));
+    convertedFields.add(normalizeKey(field[2]));
+  }
+
+  return {
+    markdown: [...frontMatter, ...lines.slice(frontMatterEnd)].join("\n"),
+    convertedFields: [...convertedFields],
+  };
+}
+
 /**
  * Reads a leading two-column Markdown table as document front matter.
  *
@@ -44,38 +90,58 @@ function tagsFrom(value) {
  * `| title | My article |` and `| tags | web, shaders |` is consequently a
  * convenient editable front-matter format for Drive authors.
  */
-export function extractLeadingTableFrontMatter(markdown) {
+export function extractLeadingTableFrontMatter(markdown, arrayFields = new Set()) {
+  const knownArrayFields = new Set([...arrayFields].map(normalizeKey));
   const lines = markdown.replace(/^\uFEFF/, "").split(/\r?\n/);
-  let start = 0;
-  while (start < lines.length && lines[start].trim() === "") start += 1;
+  const hasLetters = /\p{L}/u;
+  const wrapperPattern = /^(?:###|.*---.*)$/;
+  let stoppedAtText = false;
+  const start = lines.findIndex((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || !hasLetters.test(trimmed)) return false;
+    stoppedAtText = !tableCells(trimmed);
+    return true;
+  });
+  if (start < 0 || stoppedAtText) return null;
 
-  const firstRow = tableCells(lines[start] || "");
-  if (!firstRow || firstRow.length !== 2) return null;
-
-  const rows = [];
-  let end = start;
-  while (end < lines.length) {
-    const cells = tableCells(lines[end]);
-    if (!cells || cells.length !== 2) break;
-    rows.push(cells);
-    end += 1;
-  }
+  const wrapperMarker = lines
+    .slice(0, start)
+    .map((line) => line.trim())
+    .find((line) => !hasLetters.test(line) && wrapperPattern.test(line));
+  const tableTail = lines.slice(start);
+  const nextNonRow = tableTail.findIndex((line) => !tableCells(line));
+  const end = nextNonRow < 0 ? lines.length : start + nextNonRow;
+  const rows = lines.slice(start, end).map(tableCells);
 
   if (rows.length < 2 || !rows.some(isSeparatorRow)) return null;
 
-  const values = {};
-  for (const [key, value] of rows) {
-    if (isSeparatorRow([key, value])) continue;
-    const normalizedKey = normalizeKey(key);
-    if (!normalizedKey || normalizedKey === "key" || normalizedKey === "field") continue;
-    values[normalizedKey === "titre" ? "title" : normalizedKey] = value;
-  }
+  const values = Object.fromEntries(
+    rows
+      .filter((row) => !isSeparatorRow(row))
+      .map(([key, value]) => {
+        const plainKey = key.trim().replace(/^\*\*(.*)\*\*$/, "$1");
+        const keyWithoutArrayMarker = plainKey.replace(/\[\]$/, "");
+        const normalizedKey = normalizeKey(keyWithoutArrayMarker);
+        const isArray =
+          /\[\]$/.test(plainKey) ||
+          normalizedKey === "folders" ||
+          knownArrayFields.has(normalizedKey);
+        const normalizedValue = isArray ? tagsFrom(value) : value;
+        return [normalizedKey === "titre" ? "title" : normalizedKey, normalizedValue];
+      })
+      .filter(([key]) => key && key !== "key" && key !== "field"),
+  );
 
   if (Object.keys(values).length === 0) return null;
   if (typeof values.tags === "string") values.tags = tagsFrom(values.tags);
 
+  const bodyLines = lines.slice(end);
+  const lastContentLine = bodyLines.findLastIndex((line) => line.trim() !== "");
+  if (wrapperMarker && bodyLines[lastContentLine]?.trim() === wrapperMarker) bodyLines.splice(lastContentLine);
+
   return {
     metadata: values,
-    markdown: [...lines.slice(0, start), ...lines.slice(end)].join("\n").replace(/^\s*\n/, ""),
+    markdown: bodyLines.join("\n").replace(/^\s*\n/, ""),
   };
 }
+

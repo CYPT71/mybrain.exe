@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -18,15 +18,19 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    env:
-      GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_CONTENT_FOLDER_ID }}
-      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Read connector settings
+        id: connectors
+        run: node .github/scripts/connector-settings.mjs >> "$GITHUB_OUTPUT"
+
       - name: Check Google Drive credentials
+        if: steps.connectors.outputs.google_drive == 'true'
+        env:
+          GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_CONTENT_FOLDER_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
         run: |
           if [ -z "$GOOGLE_SERVICE_ACCOUNT_JSON" ] || [ -z "$GOOGLE_DRIVE_FOLDER_ID" ]; then
             echo "Missing GOOGLE_SERVICE_ACCOUNT_JSON or GOOGLE_DRIVE_CONTENT_FOLDER_ID repository secret."
@@ -35,19 +39,71 @@ jobs:
           fi
 
       - name: Authenticate to Google Drive
+        if: steps.connectors.outputs.google_drive == 'true'
         id: google-auth
         uses: google-github-actions/auth@v3
         with:
           credentials_json: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/drive.readonly
+          access_token_scopes: https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/documents.readonly
 
-      - name: Fetch content from Google Drive
+      - name: Setup rclone
+        if: steps.connectors.outputs.google_drive == 'true'
+        uses: AnimMouse/setup-rclone@v1
+
+      - name: Restore Google Drive content cache
+        if: steps.connectors.outputs.google_drive == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/google-drive
+          key: google-drive-content-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            google-drive-content-${{ runner.os }}-${{ github.ref_name }}-
+            google-drive-images-${{ runner.os }}-${{ github.ref_name }}-
+
+      - name: Sync configured folders with rclone
+        if: steps.connectors.outputs.google_drive == 'true'
+        env:
+          RCLONE_CONFIG_GDRIVE_TYPE: drive
+          RCLONE_CONFIG_GDRIVE_SCOPE: drive.readonly
+          RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_CONTENT_FOLDER_ID }}
+          RCLONE_CONFIG_GDRIVE_SERVICE_ACCOUNT_CREDENTIALS: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          node .github/scripts/sync-google-drive-cache.mjs
+
+      - name: Load Git SSH key
+        if: steps.connectors.outputs.git == 'true'
+        uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.GIT_CONNECTOR_SSH_PRIVATE_KEY }}
+
+      - name: Synchronize configured content connectors
+        if: steps.connectors.outputs.google_drive == 'true' || steps.connectors.outputs.git == 'true' || steps.connectors.outputs.github == 'true'
         env:
           GOOGLE_ACCESS_TOKEN: ${{ steps.google-auth.outputs.access_token }}
           GOOGLE_DRIVE_REPLACE_CONTENT: "true"
+          GITHUB_CONNECTOR_TOKEN: ${{ secrets.GITHUB_CONNECTOR_TOKEN || github.token }}
+        run: node .github/scripts/sync-connectors.mjs
+
+      - name: Commit synchronized Markdown content
+        if: github.ref == 'refs/heads/main' && steps.connectors.outputs.google_drive == 'true'
         run: |
-          node .github/scripts/sync-google-drive.mjs
+          node .github/scripts/stage-google-drive-markdown.mjs
+          if git diff --cached --quiet; then
+            echo "No Markdown content changes to commit."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Sync Google Drive Markdown content"
+            git push origin HEAD:main
+          fi
+
+      - name: Save Google Drive content cache
+        if: steps.connectors.outputs.google_drive == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/google-drive
+          key: google-drive-content-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Configure GitHub Pages
         id: pages
@@ -77,7 +133,7 @@ jobs:
           mkdir -p _site
           docker run --rm \
             --user "$(id -u):$(id -g)" \
-            --volume "$GITHUB_WORKSPACE/content:/app/content:ro" \
+            --volume "$GITHUB_WORKSPACE/.cache/google-drive-build-content:/app/content:ro" \
             --volume "$GITHUB_WORKSPACE/config:/app/config:ro" \
             --volume "$GITHUB_WORKSPACE/theme:/app/theme" \
             --volume "$GITHUB_WORKSPACE/_site:/app/_site" \
@@ -108,3 +164,4 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
