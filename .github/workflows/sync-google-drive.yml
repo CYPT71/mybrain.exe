@@ -71,6 +71,7 @@ jobs:
       - name: Synchronize configured content connectors
         if: steps.connectors.outputs.google_drive == 'true' || steps.connectors.outputs.git == 'true' || steps.connectors.outputs.github == 'true'
         env:
+          GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_CONTENT_FOLDER_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           GOOGLE_DRIVE_REPLACE_CONTENT: "true"
           GITHUB_CONNECTOR_TOKEN: ${{ secrets.GITHUB_CONNECTOR_TOKEN || github.token }}
