@@ -1,12 +1,35 @@
 .mermaid-diagram {
+  position: relative;
   width: 100%;
   margin: clamp(28px, 5vw, 48px) 0;
   overflow-x: auto;
   border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
   border-radius: 12px;
-  background: var(--surface);
+  background:
+    linear-gradient(120deg, rgba(255,255,255,.82), transparent 36%),
+    var(--surface);
   cursor: zoom-in;
   padding: clamp(18px, 4vw, 32px);
+  box-shadow: 0 10px 18px rgba(48, 24, 10, 0.13);
+}
+
+.mermaid-diagram::after {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  color: #93652b;
+  content: "⌕ ouvrir";
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  transition: color 180ms ease, transform 180ms ease;
+}
+
+.mermaid-diagram:hover::after,
+.mermaid-diagram:focus-visible::after {
+  color: #4f260f;
+  transform: translate(-2px, -2px);
 }
 
 .mermaid-diagram:focus-visible {
@@ -33,14 +56,22 @@
   max-height: none;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: 0 24px 80px rgba(29, 41, 34, 0.3);
+  border-radius: 4px 7px 8px 5px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 31px, rgba(122, 106, 72, 0.05) 31px 32px),
+    var(--surface);
+  box-shadow: 0 28px 90px rgba(15, 5, 1, 0.58);
   padding: 0;
+  transform-origin: 50% 2%;
+}
+
+.mermaid-lightbox[open] {
+  animation: unfold-paper 440ms cubic-bezier(.18,.82,.25,1) both;
 }
 
 .mermaid-lightbox::backdrop {
-  background: rgba(19, 29, 23, 0.72);
+  background: rgba(21, 8, 2, 0.72);
+  backdrop-filter: blur(3px);
 }
 
 .mermaid-lightbox-header {
@@ -49,8 +80,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid rgba(102, 68, 30, .35);
   padding: 12px 16px 12px 22px;
+  background: linear-gradient(90deg, rgba(251,243,219,.94), rgba(227,210,167,.72));
 }
 
 .mermaid-lightbox-title {
@@ -66,17 +98,18 @@
 }
 
 .mermaid-lightbox button {
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
+  border: 1px solid rgba(116, 61, 16, .36);
+  border-radius: 4px;
+  background: linear-gradient(#fff6dc, #dec89a);
+  box-shadow: inset 0 1px rgba(255,255,255,.8), 0 1px 2px rgba(58,26,5,.18);
+  color: #4e2912;
   cursor: pointer;
   font: inherit;
   padding: 7px 10px;
 }
 
 .mermaid-lightbox button:hover {
-  background: var(--accent);
+  background: linear-gradient(#ffe8a4, #d5a953);
 }
 
 .mermaid-lightbox-canvas {
@@ -84,8 +117,8 @@
   height: calc(100% - 58px);
   overflow: hidden;
   background:
-    radial-gradient(circle, rgba(29, 41, 34, 0.12) 1px, transparent 1px) 0 0 / 16px 16px,
-    var(--paper);
+    radial-gradient(circle, rgba(93, 64, 30, 0.13) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(110deg, #f7f0da, #ece0be);
   cursor: grab;
   touch-action: none;
 }
@@ -100,6 +133,17 @@
   max-height: none;
   transform-origin: 0 0;
   user-select: none;
+}
+
+@keyframes unfold-paper {
+  from { opacity: 0; transform: perspective(1400px) rotateX(-14deg) scale(.94); }
+  to { opacity: 1; transform: perspective(1400px) rotateX(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mermaid-lightbox[open] { animation: none; }
+  .post-card::before,
+  .post-card::after { transition: none; }
 }
 
 @media (max-width: 640px) {
