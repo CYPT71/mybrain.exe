@@ -7,16 +7,16 @@ source-url: "https://docs.google.com/document/d/1h5j1g9SKCRwxxvNeup1sw5t4gSynpRC
 ---
 # Comprendre un réseau de neurones par ses couches
 
-2026-12-03
-
-**Visualisation pédagogique** · Les impulsions représentent une propagation avant ; elles ne constituent pas l’exécution d’un modèle entraîné.
-
 ```component
 name: three-shader-card
 variant: neural-network
 title: "Un signal traverse quatre couches"
 description: "Points : neurones. Traits : poids. Impulsions : activations qui se propagent de l'entrée vers la sortie."
 ```
+
+2026-12-03
+
+**Visualisation pédagogique** · Les impulsions représentent une propagation avant ; elles ne constituent pas l’exécution d’un modèle entraîné.
 
 Un réseau de neurones est une fonction organisée en couches. Un vecteur d’entrée traverse ces couches et devient un vecteur de sortie. La note de cours de Simon Vézina décrit cette activation séquentielle : la sortie d’une couche sert d’entrée à la suivante. [Chapitre 6.2 — Le réseau de neurones](https://physique.cmaisonneuve.qc.ca/svezina/mat/note_mat/MAT_Chap%206.2.pdf)
 

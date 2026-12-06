@@ -4,6 +4,7 @@ import path from "node:path";
 import {
   coerceFrontMatterArrays,
   extractLeadingTableFrontMatter,
+  moveComponentAfterFirstHeading,
 } from "./google-drive-frontmatter.mjs";
 import { parseCodeMappings, replaceCodeFenceLanguages } from "./code-fence-mapping.mjs";
 import { configList, configValue, connectorConfig, yamlBlock } from "./connector-config.mjs";
@@ -624,9 +625,10 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceD
       const embeddedImages = isDocument
         ? await documentInlineImages({ ...file, sourcePath: sourceRelativePath })
         : presentationInlineImages({ ...file, sourcePath: sourceRelativePath });
+      const mappedMarkdown = replaceCodeFenceLanguages(cleanGoogleMarkdown(sourceMarkdown), codeMappings);
       const content = withFrontMatter(
         file,
-        replaceCodeFenceLanguages(cleanGoogleMarkdown(sourceMarkdown), codeMappings),
+        moveComponentAfterFirstHeading(mappedMarkdown, "three-shader-card"),
         flattenFolderTags(sourceRelativePath),
       );
       if (content === null) {
