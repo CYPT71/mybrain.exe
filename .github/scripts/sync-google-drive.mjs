@@ -15,6 +15,7 @@ const contentDirectory = path.resolve("content");
 const googleDriveCacheDirectory = path.resolve(".cache/google-drive");
 const cacheDirectory = path.join(googleDriveCacheDirectory, "files");
 const folderCacheDirectory = path.join(googleDriveCacheDirectory, "folders");
+const fallbackCacheDirectory = path.join(googleDriveCacheDirectory, "content-fallback");
 const embeddedImagesDirectory = path.join(googleDriveCacheDirectory, "embedded-images");
 const buildContentDirectory = path.resolve(".cache/google-drive-build-content");
 const metadataFile = path.resolve(".github/google-drive-content-metadata.json");
@@ -172,6 +173,26 @@ async function copyCachedDirectory(source, destination) {
       await cp(sourcePath, destinationPath);
     } else {
       throw new Error(`Unsupported cached entry type: ${sourcePath}`);
+    }
+  }
+}
+
+async function copyMissingDirectory(source, destination) {
+  await mkdir(destination, { recursive: true });
+  for (const entry of await readdir(source, { withFileTypes: true })) {
+    const safeName = safeSegment(entry.name, entry.name, entry.isFile());
+    const sourcePath = path.join(source, entry.name);
+    const destinationPath = path.join(destination, safeName);
+    if (entry.isDirectory()) {
+      await copyMissingDirectory(sourcePath, destinationPath);
+      continue;
+    }
+    if (!entry.isFile()) continue;
+    try {
+      await stat(destinationPath);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      await cp(sourcePath, destinationPath);
     }
   }
 }
@@ -641,6 +662,17 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceD
 }
 
 if (replaceContent) {
+  await rm(fallbackCacheDirectory, { recursive: true, force: true });
+  await mkdir(fallbackCacheDirectory, { recursive: true });
+  for (const folder of cacheFolderPaths) {
+    const source = insideContent(folder);
+    try {
+      await cp(source, path.join(fallbackCacheDirectory, ...folder.split("/")), { recursive: true });
+      console.log(`Preserved ${folder} as an image-cache fallback.`);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
   console.log("Replacing the temporary content directory from Google Drive.");
   await rm(contentDirectory, { recursive: true, force: true });
 }
@@ -676,7 +708,14 @@ for (const folder of cacheFolderPaths) {
   await rm(destination, { recursive: true, force: true });
   await mkdir(path.dirname(destination), { recursive: true });
   await copyCachedDirectory(source, destination);
+  const fallback = path.resolve(fallbackCacheDirectory, ...folder.split("/"));
+  try {
+    await copyMissingDirectory(fallback, destination);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
 }
 await copyCachedDirectory(embeddedImagesDirectory, path.join(buildContentDirectory, "images"));
+await rm(fallbackCacheDirectory, { recursive: true, force: true });
 console.log("Google Drive content synchronization complete.");
 
