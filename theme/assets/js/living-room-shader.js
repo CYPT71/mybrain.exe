@@ -7,6 +7,7 @@ if (gl) {
     precision mediump float;
     uniform vec2 resolution; uniform float hour; uniform float intro; uniform float time;
     float hash(vec2 p){ return fract(sin(dot(p,vec2(41.17,289.31)))*43758.54); }
+    float box(vec2 p, vec2 size){ vec2 edge=abs(p)-size; return 1.-smoothstep(0.,.035,max(edge.x,edge.y)); }
     void main(){
       vec2 uv=(gl_FragCoord.xy*2.-resolution)/resolution.y;
       float day=smoothstep(5.5,8.,hour)*(1.-smoothstep(17.,20.,hour));
@@ -21,7 +22,17 @@ if (gl) {
       float ripple=.5+.5*sin(time*.42+desk.x*5.+desk.y*3.);
       float shine=pow(max(0.,1.-length(desk-lamp)*.66),12.)*(.1+ripple*.08);
       float dust=hash(floor(desk*82.+time*.08))*smoothstep(.94,.99,hash(floor(desk*39.-time*.05)));
-      vec3 colour=wood*(.34+day*.25)+light*(glow*.22+window*.1+shine+dust*.055);
+      /* Reflections only: a small stack of books and a plant live in the
+         varnish, so the reading sheet remains the object in the foreground. */
+      vec2 reflection=desk*vec2(1.,-.72)+vec2(.12,.36);
+      float books=box(reflection-vec2(.56,-.12),vec2(.42,.045))+box(reflection-vec2(.56,-.01),vec2(.33,.036));
+      vec2 plant=reflection-vec2(-.76,.09);
+      float pot=1.-smoothstep(.1,.2,length(plant));
+      float leaves=0.;
+      for(int i=0;i<6;i++){ float a=float(i)*1.047+time*.025; leaves+=1.-smoothstep(.018,.085,length(plant+vec2(cos(a),sin(a))*.14)); }
+      float windowBars=(smoothstep(.012,0.,abs(fract((desk.x+.3)*2.)-.5))+smoothstep(.012,0.,abs(fract((desk.y+.3)*1.7)-.5)))*day;
+      vec3 reflectionInk=vec3(.34,.18,.07)*(books*.18+pot*.14+leaves*.07);
+      vec3 colour=wood*(.34+day*.25)+light*(glow*.22+window*.055+shine+dust*.055)+reflectionInk+light*windowBars*.025;
       gl_FragColor=vec4(colour,smoothstep(0.,.72,intro-length(uv)*.34)*.72);
     }`;
   const shader = (type, source) => {

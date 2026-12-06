@@ -14,5 +14,5 @@ document.addEventListener("click", (event) => {
   event.preventDefault();
   card.classList.add("is-opening");
   card.setAttribute("aria-busy", "true");
-  window.setTimeout(() => { location.href = link.href; }, openingDuration);
+  window.setTimeout(() => { window.siteNavigate ? siteNavigate(link.href) : location.assign(link.href); }, openingDuration);
 });

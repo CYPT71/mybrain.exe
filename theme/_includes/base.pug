@@ -9,6 +9,8 @@ html(lang="en")
     title= title ? `${title} | Mybrain exe` : "My Brain on Paper"
     link(href=withBasePath("/assets/theme/css/style.css") rel="stylesheet")
     script(src=withBasePath("/assets/theme/js/footnotes.js") defer)
+    script(src=withBasePath("/assets/theme/js/soft-navigation.js") defer)
+    script(src=withBasePath("/assets/theme/js/paper-actions.js") defer)
     if !basePath
       script(src=withBasePath("/assets/theme/js/service-worker-loader.js") defer)
       script(src=withBasePath("/assets/front/register-service-worker.js") defer)
@@ -18,10 +20,10 @@ html(lang="en")
     script(type="module" src=withBasePath("/assets/theme/js/three-shader-card.js"))
     script(type="module" src=withBasePath("/assets/theme/js/external-link-shader.js"))
     script(src=withBasePath("/assets/theme/js/post-card-envelope.js") defer)
-    script(src=withBasePath("/assets/theme/js/desk-drawer.js") defer)
     script(type="module" src=withBasePath("/assets/theme/js/living-room-shader.js"))
     script(src=withBasePath("/assets/theme/js/room-light.js") defer)
     script(src=withBasePath("/assets/theme/js/reading-space.js") defer)
+    script(src=withBasePath("/assets/theme/js/journal-navigation.js") defer)
 
   body
     canvas#ink-grain(aria-hidden="true")
@@ -56,9 +58,6 @@ html(lang="en")
         a.brand(href=withBasePath("/") aria-label="My Brain home")
           span.brand-mark F
           span.brand-name MyBrain
-        button.desk-drawer-handle(type="button" aria-controls="main-navigation" aria-expanded="false")
-          span.desk-drawer-handle-grip(aria-hidden="true")
-          span.desk-drawer-handle-label Navigation
         nav#main-navigation.site-nav(aria-label="Main navigation")
           a(href=withBasePath("/")) Home
           a(href=withBasePath("/r/")) Journal
