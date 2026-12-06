@@ -335,11 +335,6 @@ a {
   color: #fff8ed;
 }
 
-.brand-mark {
-  background: linear-gradient(135deg, #f5d27b, #a75c1c);
-  box-shadow: inset 0 1px rgba(255,255,255,.55), 0 2px 4px rgba(0,0,0,.38);
-}
-
 .archive-page,
 .article-page,
 .page-content {
@@ -572,10 +567,14 @@ body.reading-ready [data-room-reveal].is-in-view {
   height: 34px;
   place-items: center;
   border-radius: 50%;
-  background: var(--accent);
+  border: 1px solid rgba(93, 52, 17, .58);
+  background: radial-gradient(circle at 33% 27%, #fff0bd, #d6aa59 47%, #8b4b1b 100%);
+  box-shadow: inset 0 1px rgba(255,255,255,.68), 0 2px 5px rgba(0,0,0,.4);
+  color: #48230d;
   font-family: var(--serif);
   font-size: 20px;
   font-weight: 700;
+  text-shadow: 0 1px rgba(255,243,210,.62);
 }
 
 .brand-name {
@@ -981,6 +980,8 @@ html[data-desk-ready] .site-nav a:last-child { border-right: 0; }
 }
 
 .article-page {
+  width: min(1120px, calc(100% - 128px));
+  margin: 60px auto;
   padding-block: 58px 100px;
 }
 
@@ -1595,6 +1596,8 @@ html[data-desk-ready] .site-nav a:last-child { border-right: 0; }
   }
 
   .article-page {
+    width: calc(100% - 20px);
+    margin-block: 20px;
     padding-block: 34px 72px;
   }
 
