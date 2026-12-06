@@ -41,10 +41,12 @@ Cloud supplémentaire.
 
 ## Build GitHub Pages
 
-Le workflow de déploiement télécharge le contenu Drive dans son runner, le
-monte en lecture seule dans l'image
-`ghcr.io/association-mallouestan/benchpress:latest`, puis publie le répertoire
-`_site` généré. Cette opération n'écrit ni dans le dépôt ni sur votre machine.
+Le workflow de déploiement télécharge le contenu Drive dans son runner, construit
+l'image depuis le dépôt Benchpress, monte le contenu en lecture seule, puis publie
+le répertoire `_site` généré. Cette opération n'écrit ni dans le dépôt ni sur
+votre machine.
+Le build Docker utilise le cache GitHub Actions afin de réutiliser les couches
+inchangées, notamment l'installation des dépendances.
 Les variables `GOOGLE_SERVICE_ACCOUNT_JSON` et
 `GOOGLE_DRIVE_CONTENT_FOLDER_ID` sont obligatoires pour ce déploiement.
 

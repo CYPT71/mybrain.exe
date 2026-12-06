@@ -173,6 +173,7 @@ function cleanGoogleMarkdown(markdown) {
 }
 
 function withFrontMatter(document, markdown, folderTags = []) {
+  markdown = markdown.trimStart();
   if (markdown.startsWith("---\n")) return markdown.trimEnd();
 
   const tableFrontMatter = extractLeadingTableFrontMatter(markdown);
