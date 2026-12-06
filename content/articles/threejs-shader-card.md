@@ -9,15 +9,16 @@ source-url: "https://docs.google.com/document/d/18YJv4oKwNVQ51UfAs6NX7XyNqFIv5bX
 ---
 # Une carte 3D avec Three.js et un shader
 
-2026-12-03
-
-**Expérimentation visuelle** · Une carte WebGL rendue par Three.js, avec un shader GLSL et une base de validation C++.
-
 ```component
 name: three-shader-card
 title: "Un champ lumineux en mouvement"
 description: "Une source lumineuse diffuse, liée au défilement de la page, révèle doucement les reflets calculés par le shader."
 ```
+
+2026-12-03
+
+**Expérimentation visuelle** · Une carte WebGL rendue par Three.js, avec un shader GLSL et une base de validation C++.
+
 
 Je voulais l’ajouter pour tester un side project. Ce que j’aime c’est cresé sous le capot et faire mes propres shaders pour après rendre des beaux schéma 3d que nous pourrons explorer ensemble
 
