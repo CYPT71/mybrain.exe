@@ -17,7 +17,6 @@ html(lang="fr")
     script(src=withBasePath("/assets/theme/js/footnotes.js") defer)
     script(src=withBasePath("/assets/theme/js/soft-navigation.js") defer)
     script(src=withBasePath("/assets/theme/js/folder-playlist.js") defer)
-    script(src=withBasePath("/assets/theme/js/desk-drawer.js") defer)
     script(type="module" src=withBasePath("/assets/theme/js/paper-actions.js"))
     script(type="module" src=withBasePath("/assets/theme/js/reader-experience.js"))
     if !basePath
@@ -71,14 +70,6 @@ html(lang="fr")
           a(href=withBasePath("/") aria-current=isHomePage ? "page" : null) Accueil
           a(href=withBasePath("/r/") aria-current=isJournalPage ? "page" : null) Journal
           a(href=withBasePath("/contact/") aria-current=isContactPage ? "page" : null) Contact
-        button.desk-drawer-handle(
-          type="button"
-          aria-controls="main-navigation"
-          aria-expanded="false"
-          aria-label="Ouvrir la navigation principale"
-        )
-          span.desk-drawer-handle-grip(aria-hidden="true")
-          span Menu
         a.header-link(href=withBasePath("/contact/")) Me contacter
 
     main#main-content
