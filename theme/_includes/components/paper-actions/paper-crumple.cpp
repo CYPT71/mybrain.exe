@@ -32,27 +32,27 @@ Pose poseAt(float progress) {
                              (1.0F - smoothstep(0.22F, 0.38F, progress));
   const float gather = smoothstep(0.035F, 0.34F, progress);
   const float crumple = smoothstep(0.22F, 0.68F, progress);
-  const float roll = smoothstep(0.52F, 0.96F, progress);
+  const float roll = smoothstep(0.34F, 0.9F, progress);
   const float flutter = std::sin(progress * 42.0F) * std::exp(-progress * 4.5F) *
                         (1.0F - smoothstep(0.34F, 0.78F, progress));
   const float settleWindow = smoothstep(0.72F, 0.78F, progress) *
                              (1.0F - smoothstep(0.93F, 1.0F, progress));
   const float settleTime = std::max(0.0F, progress - 0.75F);
   const float rebound = std::sin(settleTime * 39.0F) * std::exp(-settleTime * 8.0F) * settleWindow;
-  const float lift = 0.78F * anticipation + 0.22F * std::max(0.0F, flutter) +
-                     0.16F * std::abs(rebound);
+  const float lift = 0.58F * anticipation + 0.16F * std::max(0.0F, flutter) +
+                     0.12F * std::abs(rebound);
 
   return {
       lift,
       gather,
       crumple,
-      -8.0F * anticipation + 18.0F * gather + 29.0F * crumple + 35.0F * roll +
-          2.8F * flutter + 3.0F * rebound,
-      -8.0F * anticipation + 68.0F * gather + 116.0F * roll + 10.0F * rebound,
-      -2.0F * gather + 350.0F * roll + 7.0F * rebound,
-      1.0F - 0.95F * roll + 0.018F * rebound,
-      2.2F * gather + 32.0F * roll + 0.45F * rebound,
-      -4.0F * anticipation + 13.0F * roll - 0.7F * std::abs(rebound),
+      -5.0F * anticipation + 12.0F * gather + 16.0F * crumple + 22.0F * roll +
+          1.8F * flutter + 2.0F * rebound,
+      -5.0F * anticipation + 52.0F * gather + 28.0F * roll + 5.0F * rebound,
+      -1.0F * gather + 74.0F * roll + 4.0F * rebound,
+      1.0F - 0.92F * roll + 0.012F * rebound,
+      1.2F * gather + 5.2F * roll + 0.3F * rebound,
+      -2.0F * anticipation + 2.4F * roll - 0.4F * std::abs(rebound),
       1.0F - smoothstep(0.94F, 1.0F, progress),
       100.0F * roll,
   };

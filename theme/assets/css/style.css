@@ -47,7 +47,7 @@ html {
 
 body {
   margin: 0;
-  background: radial-gradient(ellipse at 14% 8%, rgba(255, 189, 93, 0.18), transparent 26rem), repeating-linear-gradient(6deg, rgba(255, 190, 107, 0.035) 0 1px, transparent 1px 7px), linear-gradient(112deg, var(--desk-dark), var(--desk-walnut) 46%, #32160b);
+  background: radial-gradient(ellipse at 42% 0%, rgba(226, 151, 83, 0.13), transparent 34rem), linear-gradient(112deg, #1d0d06, var(--desk-dark) 38%, var(--desk-walnut) 68%, #281107);
   background-attachment: fixed;
   color: var(--ink);
   font-family: var(--sans);
@@ -67,21 +67,21 @@ body {
   mix-blend-mode: normal;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 900ms ease;
+  transition: opacity 450ms ease;
 }
 
 body::before {
   position: fixed;
   z-index: 0;
   inset: 0;
-  background: linear-gradient(90deg, transparent 0 77%, rgba(255, 224, 162, 0.055) 77% 77.18%, transparent 77.18%), linear-gradient(0deg, transparent 0 17%, rgba(255, 224, 162, 0.04) 17% 17.15%, transparent 17.15%), repeating-linear-gradient(0deg, transparent 0 18px, rgba(12, 4, 1, 0.13) 18px 22px, transparent 22px 52px) right 7vw bottom 8vh/13vw 27vh no-repeat, repeating-linear-gradient(90deg, rgba(255, 218, 144, 0.042) 0 1px, transparent 1px 30px) 83% 10%/28vw 31vh no-repeat, radial-gradient(ellipse at var(--room-light-x) var(--room-light-y), rgba(255, 229, 169, 0.12), transparent 31%);
+  background: radial-gradient(ellipse at var(--room-light-x) var(--room-light-y), rgba(255, 229, 169, 0.075), transparent 34rem), linear-gradient(180deg, rgba(255, 231, 191, 0.025), transparent 34%, rgba(8, 3, 1, 0.24));
   content: "";
-  opacity: calc(0.36 + var(--room-daylight) * 0.25);
+  opacity: 0.9;
   pointer-events: none;
 }
 
 html.ink-experience-ready #ink-grain {
-  opacity: 0.72;
+  opacity: 0.5;
 }
 
 main, .site-footer {
