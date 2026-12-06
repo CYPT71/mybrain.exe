@@ -7,6 +7,7 @@ block content
   article.article-page(class=tagHue !== undefined ? "has-tag-hue" : null style=tagHue !== undefined ? `--tag-hue: ${tagHue}` : null)
     .paper-actions(aria-label="Actions sur la feuille")
       button.paper-corner(type="button" data-paper-back aria-label="Refermer la feuille et revenir à la page précédente")
+      button.paper-sound(type="button" data-paper-sound aria-label="Activer le son du froissement" aria-pressed="false" title="Son du papier") ♫
       button.paper-pin(type="button" data-paper-discard data-root-url=withBasePath("/r/") aria-label="Froisser cette feuille et revenir au journal")
     header.article-header.shell--narrow
       a.back-link(href=withBasePath("/r/")) ← Back to the journal

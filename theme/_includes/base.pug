@@ -10,7 +10,7 @@ html(lang="en")
     link(href=withBasePath("/assets/theme/css/style.css") rel="stylesheet")
     script(src=withBasePath("/assets/theme/js/footnotes.js") defer)
     script(src=withBasePath("/assets/theme/js/soft-navigation.js") defer)
-    script(src=withBasePath("/assets/theme/js/paper-actions.js") defer)
+    script(type="module" src=withBasePath("/assets/theme/js/paper-actions.js"))
     if !basePath
       script(src=withBasePath("/assets/theme/js/service-worker-loader.js") defer)
       script(src=withBasePath("/assets/front/register-service-worker.js") defer)
