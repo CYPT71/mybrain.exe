@@ -83,6 +83,21 @@
   box-shadow: 0 0 0.8rem rgba(119, 231, 192, 0.8);
 }
 
+.three-shader-card[data-shader-state="idle"] .three-shader-card-status-dot {
+  background: #d7b87b;
+  box-shadow: 0 0 0.7rem rgba(215, 184, 123, 0.55);
+}
+
+.three-shader-card[data-shader-state="loading"] .three-shader-card-status-dot {
+  background: #9bdcff;
+  box-shadow: 0 0 0.8rem rgba(155, 220, 255, 0.8);
+}
+
+.three-shader-card[data-shader-state="unavailable"] .three-shader-card-status-dot {
+  background: #e6a18b;
+  box-shadow: 0 0 0.7rem rgba(230, 161, 139, 0.5);
+}
+
 .three-shader-card-control {
   display: grid;
   gap: 0.35rem;

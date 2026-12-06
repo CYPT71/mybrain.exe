@@ -9,6 +9,10 @@ precache:
   - /assets/theme/js/paper-crumple.vert.glsl
   - /assets/theme/js/paper-crumple.frag.glsl
   - /assets/theme/js/reader-experience.js
+  - /assets/theme/js/shader-activation.js
+  - /assets/theme/js/living-room-shader.js
+  - /assets/theme/js/three-shader-card.js
+  - /assets/theme/js/external-link-shader.js
   - /assets/theme/js/mermaid.js
   - /assets/theme/js/mermaid-viewer.js
   - /assets/theme/js/service-worker-loader.js

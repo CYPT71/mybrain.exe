@@ -1,5 +1,3 @@
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js";
-
 const vertexShader = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -120,9 +118,15 @@ const neuralNetworkFragmentShader = /* glsl */ `
   }
 `;
 
-function createCard(root) {
-  const canvas = root.querySelector("canvas");
-  if (!canvas) throw new Error("Three.js card is missing its canvas.");
+function createCard(root, THREE) {
+  const previousCanvas = root.querySelector("canvas");
+  if (!previousCanvas) throw new Error("Three.js card is missing its canvas.");
+  // WebGL cannot switch an existing canvas to a different context type.
+  const canvas = document.createElement("canvas");
+  canvas.className = "three-shader-card-canvas";
+  canvas.setAttribute("aria-hidden", "true");
+  previousCanvas.replaceWith(canvas);
+
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
   const scene = new THREE.Scene();
@@ -214,6 +218,7 @@ function createCard(root) {
     if (reducedMotion) render();
   };
   rotationControl?.addEventListener("input", updateRotation);
+  updateRotation();
   window.addEventListener("scroll", updatePageLight, { passive: true });
   window.addEventListener("resize", resize, { passive: true });
   document.addEventListener("visibilitychange", startAnimation);
@@ -238,8 +243,26 @@ function createCard(root) {
 }
 
 const activeCards = new Map();
+const pendingCards = new WeakSet();
+const failedCards = new WeakSet();
+let threeModulePromise;
+
+function setCardStatus(root, message) {
+  const status = root.querySelector("[data-shader-status]");
+  if (status) status.textContent = message;
+}
+
+function failCard(root, error) {
+  failedCards.add(root);
+  root.dataset.shaderState = "unavailable";
+  root.classList.add("three-shader-card--fallback");
+  setCardStatus(root, "Le mode 3D est indisponible sur cet appareil.");
+  console.error("Unable to initialize the Three.js card.", error);
+}
 
 function initializeCards() {
+  if (document.documentElement.dataset.shadersActive !== "true") return;
+
   for (const [root, dispose] of activeCards) {
     if (!root.isConnected) {
       dispose();
@@ -247,16 +270,43 @@ function initializeCards() {
     }
   }
 
-  document.querySelectorAll("[data-three-shader-card]").forEach((root) => {
-    if (activeCards.has(root)) return;
-    try {
-      activeCards.set(root, createCard(root));
-    } catch (error) {
-      console.error("Unable to initialize the Three.js card.", error);
-      root.classList.add("three-shader-card--fallback");
-    }
+  const roots = [...document.querySelectorAll("[data-three-shader-card]")].filter((root) => (
+    !activeCards.has(root) && !pendingCards.has(root) && !failedCards.has(root)
+  ));
+  if (!roots.length) return;
+
+  roots.forEach((root) => {
+    pendingCards.add(root);
+    root.dataset.shaderState = "loading";
+    setCardStatus(root, "Chargement du shader 3D…");
+  });
+
+  threeModulePromise ??= import("https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js");
+  threeModulePromise.then((THREE) => {
+    roots.forEach((root) => {
+      pendingCards.delete(root);
+      if (!root.isConnected) return;
+      try {
+        activeCards.set(root, createCard(root, THREE));
+        root.dataset.shaderState = "active";
+        setCardStatus(
+          root,
+          root.dataset.variant === "neural-network"
+            ? "Propagation visuelle calculée en temps réel"
+            : "Reflets calculés en temps réel",
+        );
+      } catch (error) {
+        failCard(root, error);
+      }
+    });
+  }).catch((error) => {
+    roots.forEach((root) => {
+      pendingCards.delete(root);
+      if (root.isConnected) failCard(root, error);
+    });
   });
 }
 
-initializeCards();
+window.addEventListener("mybrain:activate-shaders", initializeCards, { once: true });
 document.addEventListener("site:navigation", initializeCards);
+if (document.documentElement.dataset.shadersActive === "true") initializeCards();

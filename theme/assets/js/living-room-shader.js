@@ -1,7 +1,16 @@
-const canvas = document.querySelector("#ink-grain");
-const gl = canvas?.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
+let roomShaderActivated = false;
 
-if (gl) {
+function activateLivingRoomShader() {
+  if (roomShaderActivated) return;
+  roomShaderActivated = true;
+  const canvas = document.querySelector("#ink-grain");
+  if (!canvas) return;
+  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
+  if (!gl) {
+    console.error("The room shader could not create a WebGL context.");
+    return;
+  }
+
   const vertex = `
     attribute vec2 position;
     void main() {
@@ -126,15 +135,27 @@ if (gl) {
     }`;
   const shader = (type, source) => {
     const item = gl.createShader(type);
+    if (!item) throw new Error("WebGL could not allocate a room shader.");
     gl.shaderSource(item, source); gl.compileShader(item);
+    if (!gl.getShaderParameter(item, gl.COMPILE_STATUS)) {
+      const message = gl.getShaderInfoLog(item) || "Unknown GLSL compilation error.";
+      gl.deleteShader(item);
+      throw new Error(message);
+    }
     return item;
   };
   const program = gl.createProgram();
-  gl.attachShader(program, shader(gl.VERTEX_SHADER, vertex));
-  gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragment)); gl.linkProgram(program);
-  if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  if (!program) throw new Error("WebGL could not allocate the room shader program.");
+  try {
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, vertex));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragment));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(program) || "Unknown WebGL link error.");
+    }
     gl.useProgram(program);
     const buffer = gl.createBuffer();
+    if (!buffer) throw new Error("WebGL could not allocate the room geometry buffer.");
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const position = gl.getAttribLocation(program, "position");
@@ -161,5 +182,11 @@ if (gl) {
     document.documentElement.classList.add("ink-experience-ready");
     render();
     addEventListener("resize", render, { passive: true });
+  } catch (error) {
+    gl.deleteProgram(program);
+    console.error("The room shader could not be activated.", error);
   }
 }
+
+window.addEventListener("mybrain:activate-shaders", activateLivingRoomShader, { once: true });
+if (document.documentElement.dataset.shadersActive === "true") activateLivingRoomShader();
