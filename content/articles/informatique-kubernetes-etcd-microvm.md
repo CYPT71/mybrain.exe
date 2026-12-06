@@ -1,6 +1,6 @@
 ---
 title: "kubernetes-etcd-microvm"
-date: "2026-12-05"
+date: "2026-12-06"
 tags:
   - "informatique"
 google-drive-id: "1zTifDVQCDqrSGcA1cK1gNEbnhJyoACZLTtw0xGQUCyg"
