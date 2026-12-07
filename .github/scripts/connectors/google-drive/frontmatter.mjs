@@ -182,7 +182,7 @@ function componentRange(lines, componentName) {
 function firstHeadingOutsideFence(lines) {
   let fenceCharacter = "";
   let fenceLength = 0;
-  for (let index = 0; index < body.length; index += 1) {
+  for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     const fence = line.match(/^\s*(`{3,}|~{3,})/);
     if (!fenceCharacter && fence) {

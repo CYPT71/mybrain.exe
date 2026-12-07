@@ -24,6 +24,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Install GLSL validator
+        run: sudo apt-get update && sudo apt-get install --yes glslang-tools
+
       - name: Read connector settings
         id: connectors
         run: node .github/scripts/connectors/core/settings.mjs >> "$GITHUB_OUTPUT"
