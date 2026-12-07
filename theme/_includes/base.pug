@@ -35,6 +35,8 @@ html(lang="fr")
 
   body
     canvas#ink-grain(aria-hidden="true")
+    if main && main.debug === true
+      button.shader-debug-toggle(type="button" data-shader-debug aria-pressed="true" aria-label="Désactiver les shaders") Shaders : ON
     .reading-progress(aria-hidden="true")
     #precache-loader.site-loader(hidden aria-hidden="true")
       .site-loader-panel

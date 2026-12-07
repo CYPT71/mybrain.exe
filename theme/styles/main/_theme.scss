@@ -75,6 +75,29 @@ html[data-shaders-active="false"] #ink-grain,
 html[data-shaders-active="false"] .three-shader-card-canvas,
 html[data-shaders-active="false"] .external-link-canvas,
 html[data-shaders-active="false"] .paper-crumple-canvas { opacity: 0 !important; }
+
+.shader-debug-toggle {
+  position: fixed;
+  z-index: 120;
+  right: 18px;
+  bottom: 18px;
+  min-width: 110px;
+  padding: 8px 11px;
+  border: 1px solid rgba(255, 226, 174, .35);
+  border-radius: 999px;
+  background: rgba(42, 19, 8, .78);
+  box-shadow: inset 0 1px rgba(255,255,255,.12), 0 8px 22px rgba(0,0,0,.24);
+  color: rgba(255, 242, 217, .9);
+  font: 700 10px/1 var(--sans);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.shader-debug-toggle[aria-pressed="false"] { color: rgba(255, 232, 194, .56); }
+.shader-debug-toggle:hover,
+.shader-debug-toggle:focus-visible { border-color: rgba(255, 230, 178, .72); background: rgba(83, 38, 14, .9); outline: none; }
 main, .site-footer { position: relative; z-index: 1; }
 
 @keyframes reading-scene-leave {
@@ -786,6 +809,7 @@ body.reading-ready [data-room-reveal].is-in-view {
     0 2px 2px rgba(33,16,5,.16),
     0 13px 22px rgba(33,16,5,.25);
   transform: rotate(var(--note-tilt));
+  transform-style: preserve-3d;
   transition: transform 240ms cubic-bezier(.2,.75,.2,1), box-shadow 240ms ease, filter 240ms ease;
 }
 
@@ -860,7 +884,14 @@ body.reading-ready [data-room-reveal].is-in-view {
 .post-card.is-opening {
   z-index: 6;
   filter: brightness(1.04);
-  transform: translateY(-15px) rotate(-.3deg) scale(1.025);
+  transform-origin: var(--open-x, 50%) var(--open-y, 50%);
+  animation: post-card-open 430ms cubic-bezier(.2,.78,.2,1) both;
+}
+
+@keyframes post-card-open {
+  0% { transform: perspective(1300px) rotate(var(--note-tilt)); }
+  38% { transform: perspective(1300px) translateY(-12px) rotateX(7deg) rotateY(-5deg) rotate(-.3deg) scale(1.018); }
+  100% { transform: perspective(1300px) translateY(-20px) rotateX(1deg) rotateY(-1deg) rotate(-.2deg) scale(1.04); }
 }
 
 .post-card-image {

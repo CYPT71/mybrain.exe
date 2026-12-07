@@ -1,4 +1,5 @@
 base-path: /mybrain.exe
+debug: true
 
 connectors:
   google-drive:

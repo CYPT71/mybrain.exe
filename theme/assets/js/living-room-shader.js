@@ -131,6 +131,33 @@ function activateLivingRoomShader() {
       float reflectedLamp = (lampShade * 0.09 + lampStem * 0.04 + lampBase * 0.055 + lampGlow * 0.12) * (1.0 - daylight * 0.55);
       colour += vec3(1.0, 0.69, 0.39) * reflectedLamp;
 
+      // The desk is not empty: a plant and a small stack of books appear only as
+      // softened reflections in the varnish, so the journal remains the hero.
+      vec2 plantPoint = uv - vec2(-aspect * 0.82, -0.56);
+      float pot = softBox(plantPoint - vec2(0.0, -0.075), vec2(0.13, 0.09), 0.035, 0.055);
+      float potRim = softBox(plantPoint + vec2(0.0, 0.005), vec2(0.145, 0.022), 0.018, 0.038);
+      float leaves = 0.0;
+      for (int leaf = 0; leaf < 6; leaf++) {
+        float leafAngle = float(leaf) * 1.047 + .38;
+        vec2 direction = vec2(cos(leafAngle), sin(leafAngle));
+        vec2 leafPoint = plantPoint - direction * .14;
+        vec2 leafAxes = vec2(dot(leafPoint, direction), dot(leafPoint, vec2(-direction.y, direction.x)));
+        leaves += exp(-(leafAxes.x * leafAxes.x * 42.0 + leafAxes.y * leafAxes.y * 145.0));
+      }
+      float plantReflection = clamp(pot * .62 + potRim * .42 + leaves * .24, 0.0, 1.0);
+      colour = mix(colour, colour * vec3(.72, .91, .65), plantReflection * .09);
+
+      vec2 bookReflectionPoint = uv - vec2(aspect * .47, -.70);
+      float bookOne = softBox(bookReflectionPoint, vec2(.24, .026), .012, .032);
+      float bookTwo = softBox(bookReflectionPoint - vec2(.035, -.065), vec2(.20, .024), .012, .032);
+      float bookReflection = clamp(bookOne + bookTwo, 0.0, 1.0);
+      colour += vec3(.70, .38, .14) * bookReflection * .065;
+
+      // A daylight beam moves at the pace of the room, not the visitor.
+      float windowBeam = exp(-abs((uv.x + aspect * .18) * .29 + uv.y - .10) * 7.5);
+      float beamTexture = .72 + .28 * sin(time * .16 + uv.y * 9.0);
+      colour += vec3(1.0, .79, .52) * windowBeam * beamTexture * daylight * .025;
+
       // A few slow motes keep the room alive. They are intentionally tied to time,
       // never to the pointer: the light belongs to the room, not to the cursor.
       vec2 dustCell = floor(uv * vec2(26.0, 15.0));
