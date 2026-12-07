@@ -17,6 +17,7 @@ let observedPageNodes = new WeakSet();
 let readerSpreadIndex = 0;
 let pageTurnInProgress = false;
 let pageTurnTimer;
+let readerExpansionTimer;
 let wheelGestureTimer;
 let wheelGestureDelta = 0;
 const originalPageNodes = new WeakMap();
@@ -338,9 +339,11 @@ function paginateContent(content) {
       : anchorBounds.top
     : undefined;
 
-  const pageHeight = Math.max(420, Math.min(780, window.innerHeight - 300));
+  const isExpanded = activeArticle?.classList.contains("is-reader-expanded");
+  const pageHeight = Math.max(420, Math.min(isExpanded ? 1000 : 780, window.innerHeight - (isExpanded ? 190 : 300)));
   const pages = document.createElement("div");
   pages.className = "reader-pages";
+  pages.id = "reader-pages";
   pages.tabIndex = 0;
   pages.setAttribute("role", "region");
   pages.setAttribute("aria-label", "Livre paginé. Utilisez les flèches ou le défilement pour tourner les doubles-pages.");
@@ -447,6 +450,51 @@ function updateFontControls(article) {
 function updateFocusControl(article) {
   const enabled = document.body.classList.contains("is-focus-reading");
   article.querySelector("[data-reader-focus]")?.setAttribute("aria-pressed", String(enabled));
+}
+
+function updateReaderExpandControl(article) {
+  const expanded = article.classList.contains("is-reader-expanded");
+  const button = article.querySelector("[data-reader-expand]");
+  if (!button) return;
+
+  button.textContent = expanded ? "Replier le livre" : "Agrandir le livre";
+  button.setAttribute("aria-label", expanded ? "Replier le livre et revenir à la page" : "Agrandir le livre pour la lecture");
+  button.setAttribute("aria-expanded", String(expanded));
+}
+
+function closeExpandedReader(article) {
+  window.clearTimeout(readerExpansionTimer);
+  article.classList.remove("is-reader-opening");
+  article.classList.add("is-reader-closing");
+
+  const finishClosing = () => {
+    article.classList.remove("is-reader-expanded", "is-reader-closing");
+    document.body.classList.remove("is-reader-expanded");
+    updateReaderExpandControl(article);
+    schedulePagination();
+  };
+
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    finishClosing();
+  } else {
+    readerExpansionTimer = window.setTimeout(finishClosing, 420);
+  }
+}
+
+function toggleExpandedReader(article) {
+  window.clearTimeout(readerExpansionTimer);
+  if (article.classList.contains("is-reader-expanded")) {
+    closeExpandedReader(article);
+    return;
+  }
+
+  article.classList.add("is-reader-expanded", "is-reader-opening");
+  document.body.classList.add("is-reader-expanded");
+  updateReaderExpandControl(article);
+  schedulePagination();
+  readerExpansionTimer = window.setTimeout(() => {
+    article.classList.remove("is-reader-opening");
+  }, 520);
 }
 
 function updateReadingPosition() {
@@ -573,6 +621,13 @@ function handleReaderWheel(event) {
 }
 
 function handleReaderNavigation(event) {
+  if (event.key === "Escape" && activeArticle?.classList.contains("is-reader-expanded")) {
+    if (document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    closeExpandedReader(activeArticle);
+    return;
+  }
+
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
   const readerPages = activeContent?.querySelector(".reader-pages");
   if (!readerPages || window.matchMedia("(max-width: 820px)").matches) return;
@@ -608,6 +663,9 @@ function scheduleUpdate() {
 }
 
 function initializeArticle() {
+  window.clearTimeout(readerExpansionTimer);
+  activeArticle?.classList.remove("is-reader-expanded", "is-reader-opening", "is-reader-closing");
+  document.body.classList.remove("is-reader-expanded");
   pageResizeObserver?.disconnect();
   observedPageNodes = new WeakSet();
   pageResizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(schedulePagination) : undefined;
@@ -625,13 +683,14 @@ function initializeArticle() {
   buildOutline(activeArticle);
   updateFontControls(activeArticle);
   updateFocusControl(activeArticle);
+  updateReaderExpandControl(activeArticle);
   paginateContent(activeContent);
   updateReadingPosition();
 }
 
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element) || !activeArticle?.contains(event.target)) return;
-  const button = event.target.closest("[data-reader-font], [data-reader-focus]");
+  const button = event.target.closest("[data-reader-font], [data-reader-focus], [data-reader-expand]");
   if (button?.matches("[data-reader-font]")) {
     const delta = button.dataset.readerFont === "increase" ? scaleStep : -scaleStep;
     readerScale = Math.min(maximumScale, Math.max(minimumScale, Number((readerScale + delta).toFixed(2))));
@@ -645,6 +704,10 @@ document.addEventListener("click", (event) => {
   if (button?.matches("[data-reader-focus]")) {
     document.body.classList.toggle("is-focus-reading");
     updateFocusControl(activeArticle);
+  }
+
+  if (button?.matches("[data-reader-expand]")) {
+    toggleExpandedReader(activeArticle);
   }
 
   if (event.target.closest("[data-reader-toc] a")) {
