@@ -2117,7 +2117,7 @@ body.reading-ready [data-room-reveal].is-in-view {
 }
 
 html.is-paged-reader {
-  scroll-snap-type: y proximity;
+  scroll-snap-type: y mandatory;
 }
 
 .reader-pages {
@@ -2149,9 +2149,6 @@ html.is-paged-reader {
     0 17px 30px rgba(28, 11, 4, .3),
     0 30px 58px rgba(28, 11, 4, .16);
   isolation: isolate;
-  perspective: 1600px;
-  perspective-origin: 50% 44%;
-  transform-style: preserve-3d;
 }
 
 .reader-pages::before,
@@ -2196,6 +2193,7 @@ html.is-paged-reader {
   padding: clamp(24px, 4vw, 42px) clamp(20px, 4vw, 42px) 22px;
   scroll-margin-block: 34px;
   scroll-snap-align: start;
+  scroll-snap-stop: always;
   transform-origin: left center;
   background:
     repeating-linear-gradient(0deg, transparent 0 31px, rgba(122, 106, 72, .035) 31px 32px),
@@ -2210,7 +2208,7 @@ html.is-paged-reader {
     0 5px 0 #cbbd9e,
     0 12px 22px rgba(48, 30, 13, .12);
   opacity: .84;
-  transform: rotateY(var(--reader-page-turn)) translateY(7px);
+  transform: perspective(1600px) rotateY(var(--reader-page-turn)) translateY(7px);
   transition: opacity 460ms ease, box-shadow 520ms ease;
 }
 
@@ -2234,7 +2232,7 @@ html.is-paged-reader {
     0 5px 0 #cbbd9e,
     0 15px 26px rgba(48, 30, 13, .16);
   opacity: 1;
-  transform: rotateY(var(--reader-page-turn)) translateY(0);
+  transform: perspective(1600px) rotateY(var(--reader-page-turn)) translateY(0);
 }
 
 .reader-page::before,

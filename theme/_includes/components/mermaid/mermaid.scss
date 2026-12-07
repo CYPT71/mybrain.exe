@@ -3,7 +3,7 @@
   isolation: isolate;
   width: 100%;
   margin: clamp(28px, 5vw, 48px) 0;
-  overflow: auto;
+  overflow: visible;
   border: 1px solid rgba(98, 115, 64, .28);
   border-radius: 18px;
   background:
@@ -116,8 +116,8 @@
 
 .mermaid-diagram .mermaid {
   display: block;
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
+  min-width: 0;
   margin: 0;
   background: transparent;
   text-align: center;
@@ -125,9 +125,18 @@
 
 .mermaid-diagram svg {
   display: block;
-  max-width: none;
+  max-width: 100%;
+  height: auto;
   margin-inline: auto;
   overflow: visible;
+}
+
+.reader-page-content .mermaid-diagram {
+  margin-block: 12px;
+}
+
+.reader-page-content .mermaid-diagram svg {
+  max-height: calc(var(--reader-page-height, 560px) - 240px);
 }
 
 .mermaid-diagram .node rect,

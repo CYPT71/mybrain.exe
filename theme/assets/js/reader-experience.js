@@ -3,6 +3,8 @@ const minimumScale = 0.9;
 const maximumScale = 1.2;
 const scaleStep = 0.05;
 let readerScale = readScale();
+const readerSourceIndices = new WeakMap();
+const readerSourceOffsets = new WeakMap();
 let activeArticle;
 let activeContent;
 let articleWords = 0;
@@ -123,6 +125,110 @@ function getReaderUnits(nodes) {
   return units;
 }
 
+function getTextNodes(element) {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const textNodes = [];
+  while (walker.nextNode()) textNodes.push(walker.currentNode);
+  return textNodes;
+}
+
+function findTextPosition(textNodes, offset) {
+  let remaining = offset;
+  for (let index = 0; index < textNodes.length; index += 1) {
+    const length = textNodes[index].textContent.length;
+    if (remaining <= length || index === textNodes.length - 1) {
+      return [textNodes[index], Math.min(remaining, length)];
+    }
+    remaining -= length;
+  }
+  return undefined;
+}
+
+function createTextSlice(source, textNodes, start, end, sourceIndex) {
+  const startPosition = findTextPosition(textNodes, start);
+  const endPosition = findTextPosition(textNodes, end);
+  if (!startPosition || !endPosition) return undefined;
+
+  const range = document.createRange();
+  range.setStart(...startPosition);
+  range.setEnd(...endPosition);
+  const slice = source.cloneNode(false);
+  slice.append(range.cloneContents());
+  if (start > 0) {
+    slice.removeAttribute("id");
+    slice.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+  }
+  readerSourceIndices.set(slice, sourceIndex);
+  readerSourceOffsets.set(slice, start);
+  return slice;
+}
+
+function paginateTextBlock(source, textNodes, currentPage, pages, pageHeight, contentHeight, sourceIndex) {
+  const text = textNodes.map((node) => node.textContent).join("");
+  if (!text.length) return undefined;
+
+  const boundaries = [...text.matchAll(/\s+/g)]
+    .map((match) => match.index + match[0].length)
+    .filter((offset) => offset > 0 && offset < text.length);
+  boundaries.push(text.length);
+
+  let start = 0;
+  while (start < text.length) {
+    const candidates = boundaries.filter((offset) => offset > start);
+    let low = 0;
+    let high = candidates.length - 1;
+    let bestEnd = 0;
+
+    while (low <= high) {
+      const middle = Math.floor((low + high) / 2);
+      const candidate = createTextSlice(source, textNodes, start, candidates[middle], sourceIndex);
+      if (!candidate) return undefined;
+      currentPage.content.append(candidate);
+      const fits = currentPage.content.scrollHeight <= contentHeight;
+      candidate.remove();
+
+      if (fits) {
+        bestEnd = candidates[middle];
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+
+    if (!bestEnd) bestEnd = candidates[0];
+    const slice = createTextSlice(source, textNodes, start, bestEnd, sourceIndex);
+    if (!slice) return undefined;
+    currentPage.content.append(slice);
+    start = bestEnd;
+    if (start < text.length) currentPage = createReaderPage(pages, pageHeight);
+  }
+
+  return currentPage;
+}
+
+function paginateOversizedUnit(currentPage, unit, pages, pageHeight, contentHeight, sourceNodes) {
+  const last = unit[unit.length - 1];
+  if (!(last instanceof Element) || !last.matches("p, blockquote, pre")) return undefined;
+  const textNodes = getTextNodes(last);
+  if (!textNodes.length) return undefined;
+
+  if (unit.length > 1 && unit[0] instanceof Element && /^H[1-4]$/.test(unit[0].tagName)) {
+    currentPage.content.append(unit[0]);
+    readerSourceIndices.set(unit[0], sourceNodes.indexOf(unit[0]));
+    readerSourceOffsets.set(unit[0], 0);
+  }
+
+  return paginateTextBlock(
+    last,
+    textNodes,
+    currentPage,
+    pages,
+    pageHeight,
+    contentHeight,
+    sourceNodes.indexOf(last),
+  );
+}
+
 function createReaderPage(container, pageHeight) {
   const page = document.createElement("div");
   page.className = "reader-page";
@@ -164,11 +270,17 @@ function paginateContent(content) {
   const sourceNodes = originalPageNodes.get(content) || [...content.childNodes];
   originalPageNodes.set(content, sourceNodes);
   const priorPages = content.querySelector(".reader-page");
-  const anchor = sourceNodes.find((node) => {
-    if (!(node instanceof Element) || !node.isConnected) return false;
+  const visibleNodes = priorPages
+    ? [...content.querySelectorAll(".reader-page-content > *")]
+    : sourceNodes.filter((node) => node instanceof Element && node.isConnected);
+  const anchor = visibleNodes.find((node) => {
     const bounds = node.getBoundingClientRect();
     return bounds.bottom > 0 && bounds.top < window.innerHeight;
-  }) || sourceNodes.find((node) => node instanceof Element && node.isConnected);
+  }) || visibleNodes[0];
+  const anchorSourceIndex = anchor
+    ? readerSourceIndices.get(anchor) ?? sourceNodes.indexOf(anchor)
+    : -1;
+  const anchorSourceOffset = anchor ? readerSourceOffsets.get(anchor) ?? 0 : 0;
   const anchorTop = anchor?.getBoundingClientRect().top;
 
   const pageHeight = Math.max(420, Math.min(780, window.innerHeight - 300));
@@ -182,17 +294,30 @@ function paginateContent(content) {
   for (const unit of getReaderUnits(sourceNodes)) {
     if (!currentPage) currentPage = createReaderPage(pages, pageHeight);
     const previousChildren = currentPage.content.childNodes.length;
+    unit.forEach((node) => {
+      if (node instanceof Element) {
+        readerSourceIndices.set(node, sourceNodes.indexOf(node));
+        readerSourceOffsets.set(node, 0);
+      }
+    });
     currentPage.content.append(...unit);
 
-    if (currentPage.content.scrollHeight <= contentHeight || previousChildren === 0) {
-      if (currentPage.content.scrollHeight > contentHeight) currentPage = undefined;
-      continue;
-    }
+    if (currentPage.content.scrollHeight <= contentHeight) continue;
 
     currentPage.content.replaceChildren(...[...currentPage.content.childNodes].filter((node) => !unit.includes(node)));
-    currentPage = createReaderPage(pages, pageHeight);
-    currentPage.content.append(...unit);
-    if (currentPage.content.scrollHeight > contentHeight) currentPage = undefined;
+    if (previousChildren > 0) {
+      currentPage = createReaderPage(pages, pageHeight);
+      currentPage.content.append(...unit);
+      if (currentPage.content.scrollHeight <= contentHeight) continue;
+      currentPage.content.replaceChildren(...[...currentPage.content.childNodes].filter((node) => !unit.includes(node)));
+    }
+
+    const pageForOversizedUnit = currentPage;
+    currentPage = paginateOversizedUnit(pageForOversizedUnit, unit, pages, pageHeight, contentHeight, sourceNodes);
+    if (!currentPage) {
+      pageForOversizedUnit.content.append(...unit);
+      currentPage = undefined;
+    }
   }
 
   const pageElements = [...pages.children];
@@ -217,8 +342,14 @@ function paginateContent(content) {
     });
   }
 
-  if (priorPages && anchor?.isConnected && Number.isFinite(anchorTop)) {
-    const shift = anchor.getBoundingClientRect().top - anchorTop;
+  const renderedAnchor = anchorSourceIndex < 0
+    ? undefined
+    : [...pages.querySelectorAll(".reader-page-content > *")]
+      .filter((node) => readerSourceIndices.get(node) === anchorSourceIndex)
+      .sort((left, right) => Math.abs((readerSourceOffsets.get(left) ?? 0) - anchorSourceOffset)
+        - Math.abs((readerSourceOffsets.get(right) ?? 0) - anchorSourceOffset))[0];
+  if (priorPages && renderedAnchor?.isConnected && Number.isFinite(anchorTop)) {
+    const shift = renderedAnchor.getBoundingClientRect().top - anchorTop;
     if (Math.abs(shift) > 1) window.scrollBy(0, shift);
   }
   scheduleUpdate();
@@ -294,7 +425,7 @@ function updatePageTurn() {
     const bounds = page.getBoundingClientRect();
     const progress = Math.max(0, Math.min(1, (viewportHeight - bounds.top) / (viewportHeight + bounds.height)));
     const turnDirection = page.classList.contains("reader-page--left") ? -1 : 1;
-    const angle = ((0.5 - progress) * 18 * turnDirection).toFixed(2);
+    const angle = ((0.5 - progress) * 32 * turnDirection).toFixed(2);
     const curl = Math.sin(progress * Math.PI).toFixed(3);
     page.style.setProperty("--reader-page-turn", `${angle}deg`);
     page.style.setProperty("--reader-page-curl", curl);

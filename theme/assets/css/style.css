@@ -2189,7 +2189,7 @@ body.reading-ready [data-room-reveal].is-in-view {
 }
 
 html.is-paged-reader {
-  scroll-snap-type: y proximity;
+  scroll-snap-type: y mandatory;
 }
 
 .reader-pages {
@@ -2204,9 +2204,6 @@ html.is-paged-reader {
   background: linear-gradient(90deg, rgba(18, 7, 3, 0.24) 0%, transparent 3%, transparent calc(50% - 22px), rgba(13, 5, 2, 0.5) calc(50% - 8px), rgba(190, 130, 61, 0.3) 50%, rgba(13, 5, 2, 0.46) calc(50% + 8px), transparent calc(50% + 22px), transparent 97%, rgba(14, 5, 2, 0.24) 100%), linear-gradient(145deg, #704323, #3c1b0d 56%, #2b1209);
   box-shadow: inset 0 1px rgba(255, 231, 184, 0.38), inset 0 0 0 3px rgba(25, 9, 3, 0.24), 0 3px 0 #2a1209, 0 7px 0 #1f0d06, 0 17px 30px rgba(28, 11, 4, 0.3), 0 30px 58px rgba(28, 11, 4, 0.16);
   isolation: isolate;
-  perspective: 1600px;
-  perspective-origin: 50% 44%;
-  transform-style: preserve-3d;
 }
 
 .reader-pages::before,
@@ -2247,13 +2244,14 @@ html.is-paged-reader {
   padding: clamp(24px, 4vw, 42px) clamp(20px, 4vw, 42px) 22px;
   scroll-margin-block: 34px;
   scroll-snap-align: start;
+  scroll-snap-stop: always;
   transform-origin: left center;
   background: repeating-linear-gradient(0deg, transparent 0 31px, rgba(122, 106, 72, 0.035) 31px 32px), linear-gradient(90deg, rgba(102, 70, 38, 0.045), transparent 24px), rgba(255, 254, 250, 0.72);
   border: 1px solid rgba(116, 89, 51, 0.2);
   border-radius: 3px;
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.92), 0 1px 0 rgba(255, 255, 255, 0.7), 0 3px 0 #e3d8c0, 0 5px 0 #cbbd9e, 0 12px 22px rgba(48, 30, 13, 0.12);
   opacity: 0.84;
-  transform: rotateY(var(--reader-page-turn)) translateY(7px);
+  transform: perspective(1600px) rotateY(var(--reader-page-turn)) translateY(7px);
   transition: opacity 460ms ease, box-shadow 520ms ease;
 }
 
@@ -2272,7 +2270,7 @@ html.is-paged-reader {
 .reader-page.is-in-view {
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.96), 0 1px 0 rgba(255, 255, 255, 0.72), 0 3px 0 #e3d8c0, 0 5px 0 #cbbd9e, 0 15px 26px rgba(48, 30, 13, 0.16);
   opacity: 1;
-  transform: rotateY(var(--reader-page-turn)) translateY(0);
+  transform: perspective(1600px) rotateY(var(--reader-page-turn)) translateY(0);
 }
 
 .reader-page::before,
@@ -2674,7 +2672,7 @@ body.is-focus-reading .article-page:not(.is-discarded)::before {
   isolation: isolate;
   width: 100%;
   margin: clamp(28px, 5vw, 48px) 0;
-  overflow: auto;
+  overflow: visible;
   border: 1px solid rgba(98, 115, 64, 0.28);
   border-radius: 18px;
   background: radial-gradient(ellipse at 50% 0, rgba(215, 237, 117, 0.17), transparent 55%), linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(250, 247, 235, 0.98));
@@ -2781,8 +2779,8 @@ body.is-focus-reading .article-page:not(.is-discarded)::before {
 
 .mermaid-diagram .mermaid {
   display: block;
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
+  min-width: 0;
   margin: 0;
   background: transparent;
   text-align: center;
@@ -2790,9 +2788,18 @@ body.is-focus-reading .article-page:not(.is-discarded)::before {
 
 .mermaid-diagram svg {
   display: block;
-  max-width: none;
+  max-width: 100%;
+  height: auto;
   margin-inline: auto;
   overflow: visible;
+}
+
+.reader-page-content .mermaid-diagram {
+  margin-block: 12px;
+}
+
+.reader-page-content .mermaid-diagram svg {
+  max-height: calc(var(--reader-page-height, 560px) - 240px);
 }
 
 .mermaid-diagram .node rect,
