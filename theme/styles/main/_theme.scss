@@ -2117,16 +2117,25 @@ body.reading-ready [data-room-reveal].is-in-view {
 }
 
 html.is-paged-reader {
-  scroll-snap-type: y mandatory;
+  scroll-snap-type: none;
 }
 
 .reader-pages {
   display: grid;
   position: relative;
+  box-sizing: content-box;
+  height: var(--reader-page-height, 560px);
   min-width: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: var(--reader-page-height, 560px);
+  align-content: start;
   gap: clamp(18px, 2vw, 28px);
-  padding: clamp(10px, 1.2vw, 18px);
+  padding: 0 clamp(10px, 1.2vw, 18px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
   border: 1px solid rgba(222, 181, 120, .44);
   border-radius: 10px;
   background:
@@ -2151,8 +2160,17 @@ html.is-paged-reader {
   isolation: isolate;
 }
 
+.reader-pages::-webkit-scrollbar { display: none; }
+
+.reader-pages:focus-visible {
+  outline: 2px solid rgba(238, 193, 113, .9);
+  outline-offset: 4px;
+}
+
 .reader-pages::before,
 .reader-pages::after {
+  box-sizing: border-box;
+  height: var(--reader-page-height, 560px);
   min-height: var(--reader-page-height, 560px);
   border: 1px solid rgba(116, 89, 51, .16);
   background:
@@ -2186,12 +2204,14 @@ html.is-paged-reader {
   position: relative;
   display: flex;
   width: 100%;
+  height: var(--reader-page-height, 560px);
   min-width: 0;
   min-height: var(--reader-page-height, 560px);
+  box-sizing: border-box;
   flex-direction: column;
   justify-content: space-between;
   padding: clamp(24px, 4vw, 42px) clamp(20px, 4vw, 42px) 22px;
-  scroll-margin-block: 34px;
+  scroll-margin-block: 0;
   scroll-snap-align: start;
   scroll-snap-stop: always;
   transform-origin: left center;
@@ -2208,7 +2228,7 @@ html.is-paged-reader {
     0 5px 0 #cbbd9e,
     0 12px 22px rgba(48, 30, 13, .12);
   opacity: .84;
-  transform: perspective(1600px) rotateY(var(--reader-page-turn)) translateY(7px);
+  transform: perspective(1600px) rotateY(var(--reader-page-turn));
   transition: opacity 460ms ease, box-shadow 520ms ease;
 }
 
@@ -2232,7 +2252,7 @@ html.is-paged-reader {
     0 5px 0 #cbbd9e,
     0 15px 26px rgba(48, 30, 13, .16);
   opacity: 1;
-  transform: perspective(1600px) rotateY(var(--reader-page-turn)) translateY(0);
+  transform: perspective(1600px) rotateY(var(--reader-page-turn));
 }
 
 .reader-page::before,
@@ -2473,7 +2493,6 @@ html.is-paged-reader {
   color: #40512f;
 }
 
-body.is-focus-reading .site-header,
 body.is-focus-reading .site-footer { display: none; }
 
 body.is-focus-reading {
@@ -2493,11 +2512,52 @@ body.is-focus-reading .article-page {
 
 body.is-focus-reading .reader-toolbar {
   position: sticky;
-  top: 10px;
+  top: 100px;
   background: rgba(255,251,239,.91);
 }
 
 body.is-focus-reading .article-page:not(.is-discarded)::before { opacity: .68; }
+
+@media (min-width: 821px) {
+  body:has(.article-page) {
+    --reader-site-header-height: 90px;
+  }
+
+  body:has(.article-page) .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+
+  body:has(.article-page) .reader-toolbar {
+    position: sticky;
+    top: calc(var(--reader-site-header-height) + 10px);
+    z-index: 25;
+    background: rgba(255, 251, 239, .93);
+  }
+
+  .article-page .paper-actions {
+    position: fixed;
+    z-index: 40;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .article-page .paper-pin {
+    top: calc(var(--reader-site-header-height) + 14px);
+    right: 20px;
+  }
+
+  .article-page .paper-sound {
+    top: calc(var(--reader-site-header-height) + 12px);
+    right: 48px;
+  }
+
+  .article-page .paper-corner {
+    right: 20px;
+    bottom: 20px;
+  }
+}
 
 @media (min-width: 1180px) {
   .article-page {
@@ -2516,7 +2576,16 @@ body.is-focus-reading .article-page:not(.is-discarded)::before { opacity: .68; }
 }
 
 @media (max-width: 820px) {
-  .reader-pages { grid-template-columns: minmax(0, 1fr); }
+  .reader-pages {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    padding-block: clamp(10px, 1.2vw, 18px);
+    overflow: visible;
+    scroll-snap-type: none;
+    scroll-behavior: auto;
+  }
+
   .reader-pages::before,
   .reader-pages::after { display: none; }
   .reader-pages.has-trailing-blank::after { display: none; }
@@ -2563,6 +2632,7 @@ body.is-focus-reading .article-page:not(.is-discarded)::before { opacity: .68; }
   ::view-transition-new(reading-scene) { animation-duration: 1ms !important; }
 
   html.is-paged-reader { scroll-snap-type: none; }
+  .reader-pages { scroll-snap-type: none; scroll-behavior: auto; }
   .reader-page,
   .reader-page.is-in-view {
     opacity: 1;

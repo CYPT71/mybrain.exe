@@ -245,18 +245,19 @@ function createReaderPage(container, pageHeight) {
   return { page, content, footer };
 }
 
-function observeReaderPages(pages) {
+function observeReaderPages(pages, root) {
   pageObserver?.disconnect();
   if (!("IntersectionObserver" in window)) {
     pages.forEach((page) => page.classList.add("is-in-view"));
     return;
   }
 
-  pageObserver ??= new IntersectionObserver((entries) => {
+  const observationRoot = window.matchMedia("(min-width: 821px)").matches ? root : null;
+  pageObserver = new IntersectionObserver((entries) => {
     entries.forEach(({ target, isIntersecting }) => {
       target.classList.toggle("is-in-view", isIntersecting);
     });
-  }, { threshold: 0.18 });
+  }, { root: observationRoot, threshold: 0.18 });
   pages.forEach((page) => pageObserver.observe(page));
 }
 
@@ -270,24 +271,38 @@ function paginateContent(content) {
   const sourceNodes = originalPageNodes.get(content) || [...content.childNodes];
   originalPageNodes.set(content, sourceNodes);
   const priorPages = content.querySelector(".reader-page");
+  const previousReaderPages = priorPages?.closest(".reader-pages");
+  const previousScrollTop = previousReaderPages?.scrollTop ?? 0;
+  const previousReaderBounds = previousReaderPages?.getBoundingClientRect();
   const visibleNodes = priorPages
     ? [...content.querySelectorAll(".reader-page-content > *")]
     : sourceNodes.filter((node) => node instanceof Element && node.isConnected);
   const anchor = visibleNodes.find((node) => {
     const bounds = node.getBoundingClientRect();
-    return bounds.bottom > 0 && bounds.top < window.innerHeight;
+    return previousReaderBounds
+      ? bounds.bottom > previousReaderBounds.top && bounds.top < previousReaderBounds.bottom
+      : bounds.bottom > 0 && bounds.top < window.innerHeight;
   }) || visibleNodes[0];
   const anchorSourceIndex = anchor
     ? readerSourceIndices.get(anchor) ?? sourceNodes.indexOf(anchor)
     : -1;
   const anchorSourceOffset = anchor ? readerSourceOffsets.get(anchor) ?? 0 : 0;
-  const anchorTop = anchor?.getBoundingClientRect().top;
+  const anchorBounds = anchor?.getBoundingClientRect();
+  const anchorTop = anchorBounds
+    ? previousReaderBounds
+      ? anchorBounds.top - (previousReaderBounds.top + previousReaderPages.clientTop)
+      : anchorBounds.top
+    : undefined;
 
   const pageHeight = Math.max(420, Math.min(780, window.innerHeight - 300));
   const contentHeight = pageHeight - 116;
   const pages = document.createElement("div");
   pages.className = "reader-pages";
+  pages.tabIndex = 0;
+  pages.setAttribute("role", "region");
+  pages.setAttribute("aria-label", "Livre paginé. Utilisez les flèches ou le défilement pour tourner les doubles-pages.");
   pages.style.setProperty("--reader-page-height", `${pageHeight}px`);
+  pages.addEventListener("scroll", scheduleUpdate, { passive: true });
   content.replaceChildren(pages);
 
   let currentPage;
@@ -331,7 +346,7 @@ function paginateContent(content) {
   });
   pages.classList.toggle("has-trailing-blank", pageElements.length > 0 && pageElements.length % 2 === 0);
   document.documentElement.classList.toggle("is-paged-reader", pageElements.length > 0);
-  observeReaderPages(pageElements);
+  observeReaderPages(pageElements, pages);
 
   if (pageResizeObserver) {
     sourceNodes.forEach((node) => {
@@ -348,7 +363,15 @@ function paginateContent(content) {
       .filter((node) => readerSourceIndices.get(node) === anchorSourceIndex)
       .sort((left, right) => Math.abs((readerSourceOffsets.get(left) ?? 0) - anchorSourceOffset)
         - Math.abs((readerSourceOffsets.get(right) ?? 0) - anchorSourceOffset))[0];
-  if (priorPages && renderedAnchor?.isConnected && Number.isFinite(anchorTop)) {
+  if (priorPages && previousReaderPages) {
+    if (renderedAnchor?.isConnected && Number.isFinite(anchorTop)) {
+      const readerTop = pages.getBoundingClientRect().top + pages.clientTop;
+      const shift = renderedAnchor.getBoundingClientRect().top - (readerTop + anchorTop);
+      if (Math.abs(shift) > 1) pages.scrollTop += shift;
+    } else {
+      pages.scrollTop = Math.min(previousScrollTop, pages.scrollHeight - pages.clientHeight);
+    }
+  } else if (priorPages && renderedAnchor?.isConnected && Number.isFinite(anchorTop)) {
     const shift = renderedAnchor.getBoundingClientRect().top - anchorTop;
     if (Math.abs(shift) > 1) window.scrollBy(0, shift);
   }
@@ -379,14 +402,20 @@ function updateFocusControl(article) {
 function updateReadingPosition() {
   if (!activeContent?.isConnected) return;
 
+  const readerPages = activeContent.querySelector(".reader-pages");
+  const readerScrollRange = readerPages
+    ? readerPages.scrollHeight - readerPages.clientHeight
+    : 0;
   const contentBounds = activeContent.getBoundingClientRect();
   const contentTop = contentBounds.top + window.scrollY;
   const contentBottom = contentTop + contentBounds.height;
   const start = contentTop - window.innerHeight * 0.18;
   const end = contentBottom - window.innerHeight * 0.82;
-  const progress = end <= start
-    ? Number(window.scrollY >= Math.max(0, end))
-    : Math.max(0, Math.min(1, (window.scrollY - start) / (end - start)));
+  const progress = readerPages && readerScrollRange > 0
+    ? Math.max(0, Math.min(1, readerPages.scrollTop / readerScrollRange))
+    : end <= start
+      ? Number(window.scrollY >= Math.max(0, end))
+      : Math.max(0, Math.min(1, (window.scrollY - start) / (end - start)));
   const percent = Math.round(progress * 100);
   const remaining = Math.ceil((articleWords * (1 - progress)) / 220);
   const progressBar = activeArticle.querySelector("[data-reader-progress]");
@@ -420,16 +449,80 @@ function updateReadingPosition() {
 function updatePageTurn() {
   if (!activeContent?.isConnected) return;
 
-  const viewportHeight = window.innerHeight;
+  const readerPages = activeContent.querySelector(".reader-pages");
+  const desktopReader = readerPages && window.matchMedia("(min-width: 821px)").matches;
+  const viewportHeight = desktopReader ? readerPages.clientHeight : window.innerHeight;
+  const scrollTop = desktopReader ? readerPages.scrollTop : 0;
+  const firstVisibleTop = Math.max(0, scrollTop - viewportHeight);
+  const lastVisibleBottom = scrollTop + viewportHeight * 2;
   activeContent.querySelectorAll(".reader-page").forEach((page) => {
-    const bounds = page.getBoundingClientRect();
-    const progress = Math.max(0, Math.min(1, (viewportHeight - bounds.top) / (viewportHeight + bounds.height)));
+    const pageTop = desktopReader
+      ? page.offsetTop
+      : page.getBoundingClientRect().top;
+    const pageHeight = desktopReader ? page.offsetHeight : page.getBoundingClientRect().height;
+    if (desktopReader && (pageTop + pageHeight < firstVisibleTop || pageTop > lastVisibleBottom)) return;
+
+    const visiblePageTop = desktopReader ? pageTop - scrollTop : pageTop;
+    const progress = Math.max(0, Math.min(1, (viewportHeight - visiblePageTop) / (viewportHeight + pageHeight)));
     const turnDirection = page.classList.contains("reader-page--left") ? -1 : 1;
     const angle = ((0.5 - progress) * 32 * turnDirection).toFixed(2);
-    const curl = Math.sin(progress * Math.PI).toFixed(3);
-    page.style.setProperty("--reader-page-turn", `${angle}deg`);
-    page.style.setProperty("--reader-page-curl", curl);
+    const curl = (Math.sin(progress * Math.PI) * Math.min(1, Math.abs(visiblePageTop) * 2 / viewportHeight)).toFixed(3);
+    if (page.style.getPropertyValue("--reader-page-turn") !== `${angle}deg`) {
+      page.style.setProperty("--reader-page-turn", `${angle}deg`);
+    }
+    if (page.style.getPropertyValue("--reader-page-curl") !== curl) {
+      page.style.setProperty("--reader-page-curl", curl);
+    }
   });
+}
+
+function navigateReaderSpread(direction) {
+  const readerPages = activeContent?.querySelector(".reader-pages");
+  if (!readerPages) return;
+
+  const spreadOffsets = [];
+  readerPages.querySelectorAll(".reader-page").forEach((page) => {
+    const offset = Math.max(0, page.offsetTop - readerPages.clientTop);
+    if (!spreadOffsets.length || Math.abs(spreadOffsets[spreadOffsets.length - 1] - offset) > 2) {
+      spreadOffsets.push(offset);
+    }
+  });
+  if (!spreadOffsets.length) return;
+
+  const currentIndex = spreadOffsets.reduce((closest, offset, index) => (
+    Math.abs(offset - readerPages.scrollTop) < Math.abs(spreadOffsets[closest] - readerPages.scrollTop)
+      ? index
+      : closest
+  ), 0);
+  const targetIndex = Math.max(0, Math.min(spreadOffsets.length - 1, currentIndex + direction));
+  if (targetIndex === currentIndex) return;
+  readerPages.scrollTo({ top: spreadOffsets[targetIndex], behavior: "smooth" });
+}
+
+function handleReaderNavigation(event) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  const readerPages = activeContent?.querySelector(".reader-pages");
+  if (!readerPages || window.matchMedia("(max-width: 820px)").matches) return;
+
+  const bounds = readerPages.getBoundingClientRect();
+  if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
+
+  const direction = event.key === "ArrowDown" || event.key === "ArrowRight" || event.key === "PageDown"
+    ? 1
+    : event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key === "PageUp"
+      ? -1
+      : event.key === " "
+        ? event.shiftKey ? -1 : 1
+        : 0;
+  if (!direction) return;
+
+  const target = event.target instanceof Element ? event.target : undefined;
+  if (target?.closest("button, input, textarea, select, summary, [contenteditable='true'], [role='button'], [role='slider']")) return;
+  if (target?.closest("a[href]") && !readerPages.contains(target)) return;
+  if (window.getSelection()?.isCollapsed === false) return;
+
+  event.preventDefault();
+  navigateReaderSpread(direction);
 }
 
 function scheduleUpdate() {
@@ -489,6 +582,7 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("site:navigation", initializeArticle);
+document.addEventListener("keydown", handleReaderNavigation);
 window.addEventListener("scroll", scheduleUpdate, { passive: true });
 window.addEventListener("resize", () => {
   schedulePagination();
