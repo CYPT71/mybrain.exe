@@ -29,7 +29,7 @@ const cacheMetadataFile = path.join(googleDriveCacheDirectory, "metadata.json");
 const embeddedImagesMetadataFile = path.join(googleDriveCacheDirectory, "embedded-images.json");
 const arrayFieldsFile = path.join(googleDriveCacheDirectory, "array-fields.json");
 const googleFolderMimeType = "application/vnd.google-apps.folder";
-const embeddedImagesMetadataVersion = 7;
+const embeddedImagesMetadataVersion = 8;
 
 if (!folderId || !serviceAccountJson) {
   throw new Error("GOOGLE_DRIVE_FOLDER_ID and GOOGLE_SERVICE_ACCOUNT_JSON are required.");
@@ -446,84 +446,36 @@ async function documentInlineImages(file, documentPath) {
   return images;
 }
 
-function styledText(run) {
-  const style = run.style || {};
-  let text = run.content || "";
-  if (style.link?.url) text = `[${text}](${style.link.url})`;
-  if (style.bold) text = `**${text}**`;
-  if (style.italic) text = `*${text}*`;
-  if (style.strikethrough) text = `~~${text}~~`;
-  return text;
-}
-
-function slidesText(text = {}) {
-  const paragraphs = [];
-  let paragraph = { text: "", bullet: null };
-  for (const element of text.textElements || []) {
-    if (element.paragraphMarker) {
-      if (paragraph.text.trim()) paragraphs.push(paragraph);
-      paragraph = { text: "", bullet: element.paragraphMarker.bullet };
-    }
-    if (element.textRun) paragraph.text += styledText(element.textRun);
-  }
-  if (paragraph.text.trim()) paragraphs.push(paragraph);
-  return paragraphs.map(({ text, bullet }) => {
-    const line = text.trim();
-    return bullet ? `${"  ".repeat(bullet.nestingLevel || 0)}- ${line}` : line;
-  }).join("\n");
-}
-
-function slideElements(elements = []) {
-  return elements.flatMap((element) => element.elementGroup?.children ? slideElements(element.elementGroup.children) : [element]);
-}
-
-function slideImageElements(presentation) {
-  return presentation.slides.flatMap((slide) => slideElements(slide.pageElements).filter((element) => element.image?.contentUrl));
-}
-
-function slideTable(table) {
-  const rows = (table.tableRows || []).map((row) => row.tableCells.map((cell) =>
-    slidesText(cell.text).replace(/\n/g, " ").replace(/\|/g, "\\|"),
-  ));
-  if (!rows.length) return "";
-  return [
-    `| ${rows[0].join(" | ")} |`,
-    `| ${rows[0].map(() => "---").join(" | ")} |`,
-    ...rows.slice(1).map((row) => `| ${row.join(" | ")} |`),
-  ].join("\n");
-}
-
 async function slidesPresentation(fileId) {
-  const response = await driveRequest(`https://slides.googleapis.com/v1/presentations/${encodeURIComponent(fileId)}`);
+  const response = await driveRequest(
+    "https://slides.googleapis.com/v1/presentations/" + encodeURIComponent(fileId),
+  );
   return response.json();
 }
 
-async function presentationMarkdown(fileId) {
-  const presentation = await slidesPresentation(fileId);
-  let imageIndex = 0;
-  const slides = presentation.slides.map((slide, index) => {
-    const elements = slideElements(slide.pageElements);
-    const title = elements
-      .filter((element) => ["TITLE", "CENTERED_TITLE"].includes(element.shape?.placeholder?.type))
-      .map((element) => slidesText(element.shape.text))
-      .find(Boolean);
-    const text = elements
-      .filter((element) => element.shape?.text && !["TITLE", "CENTERED_TITLE"].includes(element.shape?.placeholder?.type))
-      .map((element) => slidesText(element.shape.text))
-      .filter(Boolean);
-    const tables = elements.map((element) => element.table && slideTable(element.table)).filter(Boolean);
-    const frontMatterTable = index === 0 ? tables.shift() : "";
-    const images = elements.filter((element) => element.image?.contentUrl).map((element) => {
-      imageIndex += 1;
-      return `![${element.title || element.description || `Image ${imageIndex}`}](https://slides-image.invalid/${imageIndex})`;
-    });
-    return [frontMatterTable, `## ${title || `Diapositive ${index + 1}`}`, ...text, ...tables, ...images]
-      .filter(Boolean).join("\n\n");
+async function slideThumbnail(slide, presentationId) {
+  const parameters = new URLSearchParams({
+    "thumbnailProperties.mimeType": "PNG",
+    "thumbnailProperties.thumbnailSize": "LARGE",
   });
-  return slides.filter(Boolean).join("\n\n---\n\n");
+  const response = await driveRequest(
+    "https://slides.googleapis.com/v1/presentations/"
+      + encodeURIComponent(presentationId)
+      + "/pages/"
+      + encodeURIComponent(slide.objectId)
+      + "/thumbnail?"
+      + parameters,
+  );
+  return (await response.json()).contentUrl;
 }
 
-async function presentationInlineImages(file, documentPath) {
+function presentationSlideMarkdown(images) {
+  return images
+    .map(({ relativePath, alt }) => "![" + alt + "](/assets/" + relativePath + ")")
+    .join("\n\n");
+}
+
+async function presentationSlideImages(file, documentPath) {
   const existing = previousEmbeddedImages[file.id];
   if (
     existing?.version === embeddedImagesMetadataVersion
@@ -542,15 +494,15 @@ async function presentationInlineImages(file, documentPath) {
 
   const presentation = await slidesPresentation(file.id);
   const images = [];
-  for (const element of slideImageElements(presentation)) {
-    const response = await driveRequest(element.image.contentUrl);
+  for (const [index, slide] of presentation.slides.entries()) {
+    const response = await driveRequest(await slideThumbnail(slide, file.id));
     const extension = embeddedImageExtension(response.headers.get("content-type"));
     const image = await cacheEmbeddedImage(
       Buffer.from(await response.arrayBuffer()),
       extension,
       documentPath,
     );
-    images.push({ ...image, alt: markdownAltText(element.title || element.description) });
+    images.push({ ...image, alt: `Diapositive ${index + 1}` });
   }
   nextEmbeddedImages[file.id] = { version: embeddedImagesMetadataVersion, modifiedTime: file.modifiedTime, images };
   return images;
@@ -577,7 +529,7 @@ function rewriteEmbeddedImageLinks(markdown, images) {
   });
 
   rewritten = rewritten.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)(?:\s+"[^"]*")?\)/g, (image, alt, url) => {
-    if (!/(googleusercontent\.com|slides-image\.invalid)/i.test(url) || imageIndex >= images.length) return image;
+    if (!/googleusercontent\.com/i.test(url) || imageIndex >= images.length) return image;
     return imageMarkdown(image, alt, images[imageIndex++]);
   });
 
@@ -714,10 +666,10 @@ async function getCachedDriveContent(file, relativePath, kind, fetchContent) {
   if (
     cacheIsCurrent &&
     cachedFile.relativePath === relativePath &&
-    (!cachedFile.kind || cachedFile.kind === kind)
+    cachedFile.kind === kind
   ) {
     try {
-      content = kind === "Google Doc"
+      content = kind !== "file"
         ? await readFile(insideCache(relativePath), "utf8")
         : await readFile(insideCache(relativePath));
       console.log(`Reused cached ${kind} ${relativePath}`);
@@ -750,17 +702,19 @@ async function syncWorkspaceDocument(file, relativeDirectory, safeName, usedPath
     path.join(relativeDirectory, `${safeName}-${file.id.slice(-8)}.md`),
     usedPaths,
   );
-  const kind = isDocument ? "Google Doc" : "Google Slides";
-  const sourceMarkdown = await getCachedDriveContent(file, relativePath, kind, () => (
-    isDocument ? exportMarkdown(file.id) : presentationMarkdown(file.id)
-  ));
   const embeddedImages = isDocument
     ? await documentInlineImages(file, relativePath)
-    : await presentationInlineImages(file, relativePath);
-  const mappedMarkdown = rewriteEmbeddedImageLinks(
-    replaceCodeFenceLanguages(cleanGoogleMarkdown(sourceMarkdown), codeMappings),
-    embeddedImages,
-  );
+    : await presentationSlideImages(file, relativePath);
+  const kind = isDocument ? "Google Doc" : "Google Slides images";
+  const sourceMarkdown = await getCachedDriveContent(file, relativePath, kind, () => (
+    isDocument ? exportMarkdown(file.id) : presentationSlideMarkdown(embeddedImages)
+  ));
+  const mappedMarkdown = isDocument
+    ? rewriteEmbeddedImageLinks(
+      replaceCodeFenceLanguages(cleanGoogleMarkdown(sourceMarkdown), codeMappings),
+      embeddedImages,
+    )
+    : cleanGoogleMarkdown(sourceMarkdown);
   const content = withFrontMatter(
     file,
     moveComponentAfterFirstHeading(mappedMarkdown, "three-shader-card"),
