@@ -1,7 +1,7 @@
 ---
 title: "Comprendre Kubernetes : etcd, boucles de contrôle et microVM"
 date: "2026-12-07"
-cover-picture: "![Illustration](/assets/images/articles-informatique-kubernetes-etcd-microvm-9671d84e230157a564f175acbe58a94c5ac460b69726e5ddf815a0d32a62f57d.png)"
+cover-picture: "/assets/images/articles-informatique-kubernetes-etcd-microvm-9671d84e230157a564f175acbe58a94c5ac460b69726e5ddf815a0d32a62f57d.png"
 tags:
   - "informatique"
 author: "CYPT71"
