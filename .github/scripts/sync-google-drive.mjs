@@ -26,6 +26,7 @@ const arrayFieldsFile = path.join(googleDriveCacheDirectory, "array-fields.json"
 const googleDocumentMimeType = "application/vnd.google-apps.document";
 const googlePresentationMimeType = "application/vnd.google-apps.presentation";
 const googleFolderMimeType = "application/vnd.google-apps.folder";
+const embeddedImagesMetadataVersion = 4;
 
 if (!folderId || !serviceAccountJson) {
   throw new Error("GOOGLE_DRIVE_FOLDER_ID and GOOGLE_SERVICE_ACCOUNT_JSON are required.");
@@ -324,6 +325,8 @@ function embeddedImagePath(content, extension) {
   const digest = createHash("sha256").update(content).digest("hex");
   return {
     digest,
+    // Keep all 64 hexadecimal characters. A prefix is useful for display but
+    // cannot provide the collision guarantee of a content-addressed filename.
     relativePath: path.posix.join("images", "embedded", `${digest}.${extension}`),
   };
 }
@@ -364,7 +367,7 @@ function inlineObjectIds(content = []) {
 
 async function documentInlineImages(file) {
   const existing = previousEmbeddedImages[file.id];
-  if (existing?.version === 3 && existing.modifiedTime === file.modifiedTime) {
+  if (existing?.version === embeddedImagesMetadataVersion && existing.modifiedTime === file.modifiedTime) {
     const available = await Promise.all(existing.images.map(async ({ relativePath }) => {
       try {
         await stat(insideEmbeddedImagesCache(relativePath));
@@ -393,25 +396,17 @@ async function documentInlineImages(file) {
     if (!contentUri) continue;
     const imageResponse = await driveRequest(contentUri);
     const extension = embeddedImageExtension(imageResponse.headers.get("content-type"));
-    const sourcePath = path.posix.join(
-      "images",
-      path.posix.dirname(file.sourcePath),
-      path.posix.basename(file.sourcePath, ".md"),
-      `image-${index + 1}.${extension}`,
-    ).replace(/^images\/\.\//, "images/");
-    const relativePath = sourcePath.split("/").filter((segment) => segment !== ".").join("/");
     const image = await cacheEmbeddedImage(
       Buffer.from(await imageResponse.arrayBuffer()),
       extension,
     );
-    console.log("image", image)
     images.push({
       ...image,
       alt: markdownAltText(embeddedObject.description || embeddedObject.title),
     });
   }
 
-  nextEmbeddedImages[file.id] = { version: 3, modifiedTime: file.modifiedTime, images };
+  nextEmbeddedImages[file.id] = { version: embeddedImagesMetadataVersion, modifiedTime: file.modifiedTime, images };
   return images;
 }
 
@@ -494,7 +489,7 @@ async function presentationMarkdown(fileId) {
 
 async function presentationInlineImages(file) {
   const existing = previousEmbeddedImages[file.id];
-  if (existing?.version === 3 && existing.modifiedTime === file.modifiedTime) {
+  if (existing?.version === embeddedImagesMetadataVersion && existing.modifiedTime === file.modifiedTime) {
     const available = await Promise.all(existing.images.map(async ({ relativePath }) => {
       try { await stat(insideEmbeddedImagesCache(relativePath)); return true; }
       catch (error) { if (error.code !== "ENOENT") throw error; return false; }
@@ -516,7 +511,7 @@ async function presentationInlineImages(file) {
     );
     images.push({ ...image, alt: markdownAltText(element.title || element.description) });
   }
-  nextEmbeddedImages[file.id] = { version: 3, modifiedTime: file.modifiedTime, images };
+  nextEmbeddedImages[file.id] = { version: embeddedImagesMetadataVersion, modifiedTime: file.modifiedTime, images };
   return images;
 }
 
@@ -580,6 +575,9 @@ function withFrontMatter(document, markdown, folderTags = []) {
     "eyebrow",
     "cover-picture",
     "tags",
+    "author",
+    "description",
+    "layout",
     "google-drive-id",
     "source-url",
   ]);
@@ -595,6 +593,9 @@ function withFrontMatter(document, markdown, folderTags = []) {
     ...(tags.length
       ? ["tags:", ...tags.map((tag) => `  - "${yamlString(tag)}"`)]
       : ["tags: []"]),
+    ...(metadata.author ? [`author: "${yamlString(metadata.author)}"`] : []),
+    ...(metadata.description ? [`description: "${yamlString(metadata.description)}"`] : []),
+    ...(metadata.layout ? [`layout: "${yamlString(metadata.layout)}"`] : []),
     ...additionalFields,
     `google-drive-id: "${yamlString(document.id)}"`,
     `source-url: "${yamlString(sourceUrl)}"`,

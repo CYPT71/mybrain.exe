@@ -137,6 +137,7 @@ jobs:
         run: |
           test -f _site/index.html
           test -f _site/assets/theme/css/style.css
+          node .github/scripts/verify-google-drive-images.mjs .cache/google-drive-build-content _site
 
       - name: Upload Pages artifact
         id: pages-artifact
