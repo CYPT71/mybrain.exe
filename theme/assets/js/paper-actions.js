@@ -2,6 +2,7 @@ import paperMotion from "./paper-crumple-motion.js";
 import { createPaperRenderer } from "./paper-webgl.js";
 
 const discardDuration = 1100;
+const paperBallDuration = 1740;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
 let audioContext;
@@ -153,6 +154,117 @@ function pointerInPage(page, clientX, clientY) {
   };
 }
 
+function createDiscardScene(pageBounds) {
+  const scene = document.createElement("div");
+  scene.className = "paper-discard-scene is-active";
+  scene.setAttribute("aria-hidden", "true");
+
+  const trashcan = document.createElement("div");
+  trashcan.className = "paper-trashcan";
+  const basket = document.createElement("span");
+  basket.className = "paper-trashcan-body";
+  const opening = document.createElement("span");
+  opening.className = "paper-trashcan-opening";
+  const rim = document.createElement("span");
+  rim.className = "paper-trashcan-rim";
+  trashcan.append(basket, opening, rim);
+
+  const ball = document.createElement("div");
+  ball.className = "paper-ball-flight";
+  const ballShape = document.createElement("span");
+  ballShape.className = "paper-ball";
+  for (let index = 0; index < 5; index += 1) {
+    const sheet = document.createElement("span");
+    sheet.className = "paper-ball-sheet";
+    sheet.dataset.sheet = String(index + 1);
+    ballShape.append(sheet);
+  }
+  const core = document.createElement("span");
+  core.className = "paper-ball-core";
+  ballShape.append(core);
+  ball.append(ballShape);
+  scene.append(trashcan, ball);
+  document.body.append(scene);
+
+  const openingBounds = opening.getBoundingClientRect();
+  const viewportWidth = document.documentElement.clientWidth;
+  const viewportHeight = document.documentElement.clientHeight;
+  const startX = Math.max(48, Math.min(viewportWidth - 48, pageBounds.left + pageBounds.width * 0.52));
+  const floorY = viewportHeight - 42;
+  const startY = Math.max(64, Math.min(floorY - 30, pageBounds.top + Math.min(pageBounds.height * 0.55, viewportHeight * 0.48)));
+  const endX = openingBounds.left + openingBounds.width / 2;
+  const endY = openingBounds.top + openingBounds.height / 2;
+  const approachX = Math.max(startX + 24, endX - 44);
+  const middleX = startX + (approachX - startX) * 0.56;
+  const dropY = floorY - 24;
+  const bounceY = dropY - Math.min(54, Math.max(20, (dropY - startY) * 0.18));
+  const rollRotation = Math.max(360, Math.round((endX - startX) * 2));
+  const at = (x, y, scale, rotation, opacity = 1) => ({
+    left: `${x}px`,
+    top: `${y}px`,
+    transform: `translate(-50%, -50%) scale(${scale}) rotate(${rotation}deg)`,
+    opacity,
+  });
+
+  const keyframes = [
+    { ...at(startX, startY, 1.05, -18), offset: 0 },
+    { ...at(startX + 10, startY - 8, 0.94, 72), offset: 0.18 },
+    { ...at(startX + 24, dropY - 30, 0.72, 196), offset: 0.34 },
+    { ...at(startX + 34, dropY, 0.82, 280), offset: 0.43 },
+    { ...at(startX + 40, bounceY, 0.76, 350), offset: 0.5 },
+    { ...at(middleX, dropY, 0.82, 420 + rollRotation * 0.48), offset: 0.68 },
+    { ...at(approachX, dropY, 0.82, 420 + rollRotation * 0.82), offset: 0.84 },
+    { ...at(endX, endY - 18, 0.72, 420 + rollRotation), offset: 0.93 },
+    { ...at(endX + 4, endY + 24, 0.14, 420 + rollRotation + 100, 0), offset: 1 },
+  ];
+
+  ball.style.left = `${startX}px`;
+  ball.style.top = `${startY}px`;
+  let ballAnimated = false;
+  if (typeof ball.animate === "function") {
+    try {
+      const animation = ball.animate(keyframes, {
+        duration: paperBallDuration,
+        easing: "linear",
+        fill: "forwards",
+      });
+      animation.onfinish = () => scene.remove();
+      ballAnimated = true;
+    } catch (error) {
+      console.error("Unable to animate the crumpled paper ball.", error);
+    }
+  }
+
+  if (!ballAnimated) {
+    ball.style.transition = `left ${paperBallDuration}ms cubic-bezier(.3,.7,.2,1), top ${paperBallDuration}ms ease-in, transform ${paperBallDuration}ms ease-in, opacity 180ms ease`;
+    requestAnimationFrame(() => {
+      ball.style.left = `${endX}px`;
+      ball.style.top = `${endY + 24}px`;
+      ball.style.transform = "translate(-50%, -50%) scale(.14) rotate(1080deg)";
+      ball.style.opacity = "0";
+      window.setTimeout(() => scene.remove(), paperBallDuration + 80);
+    });
+  }
+
+  if (typeof trashcan.animate === "function") {
+    try {
+      trashcan.animate([
+        { offset: 0, opacity: 0, transform: "translateY(16px) scale(.94)" },
+        { offset: 0.12, opacity: 1, transform: "translateY(0) scale(1)" },
+        { offset: 0.83, opacity: 1, transform: "translateY(0) scale(1)" },
+        { offset: 0.86, opacity: 1, transform: "translateX(-4px) rotate(-2deg)" },
+        { offset: 0.9, opacity: 1, transform: "translateX(3px) rotate(1.5deg)" },
+        { offset: 0.94, opacity: 1, transform: "translate(0) rotate(0)" },
+        { offset: 1, opacity: 1, transform: "translate(0) rotate(0)" },
+      ], { duration: paperBallDuration, easing: "linear", fill: "forwards" });
+    } catch (error) {
+      console.error("Unable to animate the paper wastebasket.", error);
+    }
+  }
+
+  return scene;
+}
+
 document.addEventListener("site:navigation", syncSoundControls);
 syncSoundControls();
 
@@ -199,6 +311,7 @@ document.addEventListener("click", (event) => {
     return;
   }
 
+  createDiscardScene(bounds);
   if (typeof page.animate === "function") {
     try {
       page.animate(buildKeyframes(ballRatio), {
@@ -215,5 +328,5 @@ document.addEventListener("click", (event) => {
   }
 
   animateCreases(page, pointer);
-  window.setTimeout(() => window.siteNavigate?.(control.dataset.rootUrl), discardDuration + 40);
+  window.setTimeout(() => window.siteNavigate?.(control.dataset.rootUrl), paperBallDuration + 80);
 });
