@@ -1,3 +1,7 @@
+/**
+ * Domain: Google Drive.
+ * Ensures each generated image reference exists in build content and the site.
+ */
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 

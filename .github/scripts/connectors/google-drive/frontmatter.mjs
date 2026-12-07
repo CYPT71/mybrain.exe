@@ -1,3 +1,7 @@
+/**
+ * Domain: Google Drive.
+ * Converts leading Docs tables and Markdown metadata into site front matter.
+ */
 function normalizeKey(value) {
   return value
     .trim()
@@ -161,11 +165,7 @@ export function extractLeadingTableFrontMatter(markdown, arrayFields = new Set()
   };
 }
 
-export function moveComponentAfterFirstHeading(markdown, componentName) {
-  const lines = markdown.split(/\r?\n/);
-  let componentStart = -1;
-  let componentEnd = -1;
-
+function componentRange(lines, componentName) {
   for (let index = 0; index < lines.length; index += 1) {
     if (lines[index].trim() !== "```component") continue;
     const end = lines.findIndex((line, candidate) => candidate > index && line.trim() === "```");
@@ -173,24 +173,17 @@ export function moveComponentAfterFirstHeading(markdown, componentName) {
     const containsComponent = lines.slice(index + 1, end).some((line) => (
       line.match(/^\s*name:\s*["']?([a-z0-9-]+)["']?\s*$/)?.[1] === componentName
     ));
-    if (containsComponent) {
-      componentStart = index;
-      componentEnd = end;
-      break;
-    }
+    if (containsComponent) return [index, end];
     index = end;
   }
+  return null;
+}
 
-  if (componentStart < 0) return markdown;
-
-  const component = lines.slice(componentStart, componentEnd + 1);
-  const body = [...lines.slice(0, componentStart), ...lines.slice(componentEnd + 1)];
+function firstHeadingOutsideFence(lines) {
   let fenceCharacter = "";
   let fenceLength = 0;
-  let headingIndex = -1;
-
   for (let index = 0; index < body.length; index += 1) {
-    const line = body[index];
+    const line = lines[index];
     const fence = line.match(/^\s*(`{3,}|~{3,})/);
     if (!fenceCharacter && fence) {
       fenceCharacter = fence[1][0];
@@ -208,11 +201,20 @@ export function moveComponentAfterFirstHeading(markdown, componentName) {
       }
       continue;
     }
-    if (/^#\s+\S/.test(line)) {
-      headingIndex = index;
-      break;
-    }
+    if (/^#\s+\S/.test(line)) return index;
   }
+  return -1;
+}
+
+export function moveComponentAfterFirstHeading(markdown, componentName) {
+  const lines = markdown.split(/\r?\n/);
+  const range = componentRange(lines, componentName);
+  if (!range) return markdown;
+
+  const [componentStart, componentEnd] = range;
+  const component = lines.slice(componentStart, componentEnd + 1);
+  const body = [...lines.slice(0, componentStart), ...lines.slice(componentEnd + 1)];
+  const headingIndex = firstHeadingOutsideFence(body);
 
   if (headingIndex < 0) return markdown;
   const before = body.slice(0, headingIndex + 1).join("\n").trimEnd();

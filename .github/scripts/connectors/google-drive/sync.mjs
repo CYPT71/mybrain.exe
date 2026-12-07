@@ -1,3 +1,7 @@
+/**
+ * Domain: Google Drive.
+ * Imports Drive entries, converts Workspace content, and prepares build content.
+ */
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createHash, createSign } from "node:crypto";
 import path from "node:path";
@@ -733,78 +737,82 @@ async function getCachedDriveContent(file, relativePath, kind, fetchContent) {
   return content;
 }
 
+function unusedPath(relativePath, fallbackPath, usedPaths) {
+  const pathToUse = usedPaths.has(relativePath) ? fallbackPath : relativePath;
+  usedPaths.add(pathToUse);
+  return pathToUse;
+}
+
+async function syncWorkspaceDocument(file, relativeDirectory, safeName, usedPaths, isDocument) {
+  const sourceRelativePath = path.join(relativeDirectory, `${safeName}.md`);
+  const relativePath = unusedPath(
+    flattenPath(sourceRelativePath),
+    path.join(relativeDirectory, `${safeName}-${file.id.slice(-8)}.md`),
+    usedPaths,
+  );
+  const kind = isDocument ? "Google Doc" : "Google Slides";
+  const sourceMarkdown = await getCachedDriveContent(file, relativePath, kind, () => (
+    isDocument ? exportMarkdown(file.id) : presentationMarkdown(file.id)
+  ));
+  const embeddedImages = isDocument
+    ? await documentInlineImages(file, relativePath)
+    : await presentationInlineImages(file, relativePath);
+  const mappedMarkdown = rewriteEmbeddedImageLinks(
+    replaceCodeFenceLanguages(cleanGoogleMarkdown(sourceMarkdown), codeMappings),
+    embeddedImages,
+  );
+  const content = withFrontMatter(
+    file,
+    moveComponentAfterFirstHeading(mappedMarkdown, "three-shader-card"),
+    flattenFolderTags(sourceRelativePath),
+  );
+  if (content === null) return console.log(`Ignored ${relativePath}: no leading metadata table.`);
+  const changed = await writeTheFile(insideContent(relativePath), content);
+  console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
+}
+
+async function syncRegularFile(file, relativeDirectory, safeName, usedPaths) {
+  const relativePath = unusedPath(
+    flattenPath(path.join(relativeDirectory, safeName)),
+    path.join(relativeDirectory, `${file.id.slice(-8)}-${safeName}`),
+    usedPaths,
+  );
+  const content = await getCachedDriveContent(file, relativePath, "file", () => downloadFile(file.id));
+  const changed = await writeTheFile(insideContent(relativePath), content);
+  console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
+}
+
+function driveEntryKind(file) {
+  if (file.mimeType === googleFolderMimeType) return "folder";
+  if (googleDocsEnabled && file.mimeType === googleDocsModule.mimeType) return "document";
+  if (slidesEnabled && file.mimeType === googleSlidesModule.mimeType) return "presentation";
+  return file.mimeType?.startsWith("application/vnd.google-apps.") ? "workspace" : "file";
+}
+
+async function visitDriveFolder({ file, relativeDirectory, safeName, usedPaths, sourceDirectory }) {
+  const folderPath = path.join(relativeDirectory, safeName).split(path.sep).join("/");
+  const sourceFolderPath = path.posix.join(sourceDirectory, file.name);
+  if (cachedFolders.has(sourceFolderPath)) {
+    console.log(`Skipping content sync for rclone-cached folder ${folderPath}`);
+    return;
+  }
+  await syncFolder(file.id, folderPath, usedPaths, sourceFolderPath);
+}
+
+const driveEntryVisitors = Object.freeze({
+  folder: visitDriveFolder,
+  document: ({ file, relativeDirectory, safeName, usedPaths }) => syncWorkspaceDocument(file, relativeDirectory, safeName, usedPaths, true),
+  presentation: ({ file, relativeDirectory, safeName, usedPaths }) => syncWorkspaceDocument(file, relativeDirectory, safeName, usedPaths, false),
+  workspace: ({ file }) => console.warn(`Skipped unsupported Google Workspace file: ${file.name} (${file.mimeType})`),
+  file: ({ file, relativeDirectory, safeName, usedPaths }) => syncRegularFile(file, relativeDirectory, safeName, usedPaths),
+});
+
 async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceDirectory = "") {
-  const files = await listFolder(currentFolderId);
-
-  for (const file of files) {
-    const isDocument = googleDocsEnabled && file.mimeType === googleDocsModule.mimeType;
-    const isPresentation = slidesEnabled && file.mimeType === googleSlidesModule.mimeType;
-    const isRegularFile = ![googleFolderMimeType, googleDocsModule.mimeType, googleSlidesModule.mimeType].includes(file.mimeType);
+  for (const file of await listFolder(currentFolderId)) {
+    const kind = driveEntryKind(file);
+    const isRegularFile = kind === "file";
     const safeName = safeSegment(file.name, file.id, isRegularFile);
-    if (file.mimeType === googleFolderMimeType) {
-      const folderPath = path.join(relativeDirectory, safeName).split(path.sep).join("/");
-      const sourceFolderPath = path.posix.join(sourceDirectory, file.name);
-      if (cachedFolders.has(sourceFolderPath)) {
-        console.log(`Skipping content sync for rclone-cached folder ${folderPath}`);
-      } else {
-        await syncFolder(file.id, folderPath, usedPaths, sourceFolderPath);
-      }
-      continue;
-    }
-
-    if (isDocument || isPresentation) {
-      const sourceRelativePath = path.join(relativeDirectory, `${safeName}.md`);
-      let relativePath = flattenPath(sourceRelativePath);
-      if (usedPaths.has(relativePath)) relativePath = path.join(relativeDirectory, `${safeName}-${file.id.slice(-8)}.md`);
-      usedPaths.add(relativePath);
-
-      const sourceMarkdown = await getCachedDriveContent(
-        file,
-        relativePath,
-        isDocument ? "Google Doc" : "Google Slides",
-        () => isDocument ? exportMarkdown(file.id) : presentationMarkdown(file.id),
-      );
-      const embeddedImages = isDocument
-        ? await documentInlineImages(file, relativePath)
-        : presentationInlineImages(file, relativePath);
-      const mappedMarkdown = rewriteEmbeddedImageLinks(
-        replaceCodeFenceLanguages(cleanGoogleMarkdown(sourceMarkdown), codeMappings),
-        embeddedImages,
-      );
-      const content = withFrontMatter(
-        file,
-        moveComponentAfterFirstHeading(mappedMarkdown, "three-shader-card"),
-        flattenFolderTags(sourceRelativePath),
-      );
-      if (content === null) {
-        console.log(`Ignored ${relativePath}: no leading metadata table.`);
-      } else {
-        const changed = await writeTheFile(
-          insideContent(relativePath),
-          content,
-        );
-        console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
-      }
-      continue;
-    }
-
-    if (file.mimeType?.startsWith("application/vnd.google-apps.")) {
-      console.warn(`Skipped unsupported Google Workspace file: ${file.name} (${file.mimeType})`);
-      continue;
-    }
-
-    let relativePath = flattenPath(path.join(relativeDirectory, safeName));
-    if (usedPaths.has(relativePath)) relativePath = path.join(relativeDirectory, `${file.id.slice(-8)}-${safeName}`);
-    usedPaths.add(relativePath);
-
-    const content = await getCachedDriveContent(
-      file,
-      relativePath,
-      "file",
-      () => downloadFile(file.id),
-    );
-    const changed = await writeTheFile(insideContent(relativePath), content);
-    console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
+    await driveEntryVisitors[kind]({ file, relativeDirectory, safeName, usedPaths, sourceDirectory });
   }
 }
 

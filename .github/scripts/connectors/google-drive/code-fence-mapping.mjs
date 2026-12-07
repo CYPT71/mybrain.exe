@@ -1,3 +1,7 @@
+/**
+ * Domain: Google Drive.
+ * Parses and applies configured Markdown code-fence language mappings.
+ */
 function yamlScalar(value) {
   const trimmed = value.trim().replace(/\s+#.*$/, "").trim();
   if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {

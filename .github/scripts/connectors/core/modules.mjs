@@ -1,12 +1,9 @@
-import { googleDriveModules } from "../google-drive/modules.mjs";
-
 /**
- * Registry of content-connector modules.
- *
- * Add or remove one entry here to make it available to both the workflow
- * settings exporter and the synchronization runner. The `id` must match a
- * key under `connectors` in config/main.yml.
+ * Domain: connector core.
+ * Registry of connector modules; add or remove entries here to change both
+ * workflow settings export and synchronization orchestration.
  */
+import { googleDriveModules } from "../google-drive/modules.mjs";
 export const connectorModules = Object.freeze({
   "google-drive": Object.freeze({
     settingsOutput: "google_drive",

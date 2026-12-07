@@ -1,3 +1,7 @@
+/**
+ * Domain: Google Drive.
+ * Synchronizes explicitly configured Drive folders into the local build cache.
+ */
 import { lstat, mkdir, rm } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import path from "node:path";

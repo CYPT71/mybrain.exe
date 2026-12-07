@@ -1,3 +1,7 @@
+/**
+ * Domain: connector core.
+ * Reads the minimal YAML fragments used by connector modules.
+ */
 import { readFile } from "node:fs/promises";
 
 const configFile = "config/main.yml";

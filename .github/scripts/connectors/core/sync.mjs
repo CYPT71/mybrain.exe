@@ -1,3 +1,7 @@
+/**
+ * Domain: connector core.
+ * Runs every enabled connector from the central module registry.
+ */
 import { spawn } from "node:child_process";
 import { configValue, connectorConfig } from "./config.mjs";
 import { connectorArguments, connectorModule, connectorNames } from "./modules.mjs";
