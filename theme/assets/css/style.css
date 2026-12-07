@@ -107,6 +107,36 @@ main, .site-footer {
   z-index: 1;
 }
 
+@keyframes reading-scene-leave {
+  to {
+    filter: blur(1.5px) brightness(0.94);
+    opacity: 0;
+    transform: perspective(1400px) rotateY(-2.5deg) translateX(-0.6%);
+  }
+}
+@keyframes reading-scene-arrive {
+  from {
+    filter: blur(2px) brightness(1.04);
+    opacity: 0;
+    transform: perspective(1400px) rotateY(1.8deg) translateX(0.6%);
+  }
+}
+@supports (view-transition-name: reading-scene) {
+  #main-content {
+    view-transition-name: reading-scene;
+  }
+  ::view-transition-group(reading-scene) {
+    perspective: 1400px;
+  }
+  ::view-transition-old(reading-scene) {
+    animation: reading-scene-leave 320ms cubic-bezier(0.4, 0, 0.2, 1) both;
+    transform-origin: right center;
+  }
+  ::view-transition-new(reading-scene) {
+    animation: reading-scene-arrive 520ms cubic-bezier(0.18, 0.72, 0.24, 1) both;
+    transform-origin: left center;
+  }
+}
 .reading-progress {
   position: fixed;
   z-index: 20;
@@ -786,83 +816,138 @@ body.reading-ready [data-room-reveal].is-in-view {
 .post-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px;
+  align-items: start;
+  gap: clamp(24px, 2.4vw, 36px);
+  perspective: 1500px;
 }
 
 .post-card {
+  --note-paper: #f3e39a;
+  --note-edge: #d7c36e;
+  --note-tilt: -0.8deg;
+  --tape-tone: rgba(190, 156, 79, .52);
   position: relative;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--surface);
-  transition: transform 180ms ease, box-shadow 180ms ease;
+  overflow: visible;
+  border: 1px solid rgba(130, 103, 45, 0.34);
+  border-radius: 2px 3px 4px 2px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.22), transparent 44%), var(--note-paper);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.72), inset 0 -1px rgba(111, 79, 29, 0.12), 0 2px 2px rgba(33, 16, 5, 0.16), 0 13px 22px rgba(33, 16, 5, 0.25);
+  transform: rotate(var(--note-tilt));
+  transition: transform 240ms cubic-bezier(0.2, 0.75, 0.2, 1), box-shadow 240ms ease, filter 240ms ease;
 }
 
 .post-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 14px 32px rgba(29, 41, 34, 0.08);
+  z-index: 4;
+  transform: translateY(-7px) rotate(0deg) scale(1.015);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.78), 0 3px 5px rgba(33, 16, 5, 0.16), 0 24px 34px rgba(33, 16, 5, 0.3);
 }
 
 .post-card.is-selected {
+  z-index: 5;
   border-color: rgba(128, 96, 44, 0.68);
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.75), 0 20px 34px rgba(36, 15, 4, 0.28), 0 0 0 3px rgba(230, 235, 199, 0.42);
-  transform: translateY(-7px) rotate(-0.4deg);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.75), 0 22px 36px rgba(36, 15, 4, 0.3), 0 0 0 3px rgba(230, 235, 199, 0.32);
+  transform: translateY(-9px) rotate(0deg) scale(1.02);
 }
 
 .post-card.is-selected::before {
   filter: brightness(1.06);
 }
 
-/* The cards begin as sealed envelopes.  The fold is purely decorative, so
- * the complete card remains usable with pointer, keyboard and touch. */
+.post-card:nth-child(6n+1) {
+  --note-paper: #f3e39a;
+  --note-edge: #d7c36e;
+  --note-tilt: -1.1deg;
+  --tape-tone: rgba(190,156,79,.54);
+}
+
+.post-card:nth-child(6n+2) {
+  --note-paper: #d9e7b6;
+  --note-edge: #b6ca8c;
+  --note-tilt: .8deg;
+  --tape-tone: rgba(143,164,103,.48);
+}
+
+.post-card:nth-child(6n+3) {
+  --note-paper: #f2d8a6;
+  --note-edge: #d9b976;
+  --note-tilt: -.5deg;
+  --tape-tone: rgba(190,139,82,.48);
+}
+
+.post-card:nth-child(6n+4) {
+  --note-paper: #d8e6e3;
+  --note-edge: #adc8c3;
+  --note-tilt: 1deg;
+  --tape-tone: rgba(116,155,150,.45);
+}
+
+.post-card:nth-child(6n+5) {
+  --note-paper: #f0d7ca;
+  --note-edge: #d9b8a7;
+  --note-tilt: -.7deg;
+  --tape-tone: rgba(179,126,104,.45);
+}
+
+.post-card:nth-child(6n) {
+  --note-paper: #e8dfb8;
+  --note-edge: #cfc28c;
+  --note-tilt: .6deg;
+  --tape-tone: rgba(166,149,91,.48);
+}
+
 .post-card::before {
   position: absolute;
-  z-index: 3;
-  top: -1px;
-  left: -1px;
-  width: calc(100% + 2px);
-  height: 38%;
-  clip-path: polygon(0 0, 100% 0, 50% 72%);
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.72), transparent 42%), linear-gradient(135deg, #ede4cd, #cfc09e);
-  box-shadow: inset 0 -1px rgba(89, 56, 21, 0.18);
+  z-index: 5;
+  top: -8px;
+  left: 50%;
+  width: 92px;
+  height: 23px;
+  clip-path: polygon(2% 0, 98% 2%, 100% 92%, 94% 100%, 7% 96%, 0 88%);
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0.38), transparent 35% 72%, rgba(101, 69, 24, 0.08)), var(--tape-tone);
+  box-shadow: 0 2px 3px rgba(48, 29, 9, 0.12), inset 0 1px rgba(255, 255, 255, 0.42);
   content: "";
   pointer-events: none;
-  transform-origin: top center;
-  transition: transform 520ms cubic-bezier(0.2, 0.75, 0.2, 1), opacity 220ms ease;
+  transform: translateX(-50%) rotate(-1.5deg);
+  transition: transform 360ms cubic-bezier(0.2, 0.75, 0.2, 1), opacity 220ms ease;
 }
 
 .post-card::after {
   position: absolute;
   z-index: 4;
-  top: calc(38% - 12px);
-  left: 50%;
-  width: 25px;
-  height: 25px;
-  border: 1px solid rgba(89, 42, 13, 0.45);
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 28%, #ffd77e, #b94d1e 46%, #68210f 82%);
-  box-shadow: 0 2px 3px rgba(42, 12, 3, 0.34), inset 0 1px rgba(255, 240, 194, 0.65);
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  height: 30px;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  background: linear-gradient(135deg, transparent 47%, rgba(89, 61, 23, 0.18) 49%, var(--note-edge) 52%, var(--note-paper) 78%);
+  filter: drop-shadow(-2px -2px 2px rgba(73, 45, 13, 0.12));
   content: "";
   pointer-events: none;
-  transform: translateX(-50%);
-  transition: opacity 180ms ease, transform 400ms cubic-bezier(0.2, 0.75, 0.2, 1);
+  transition: opacity 220ms ease, transform 360ms cubic-bezier(0.2, 0.75, 0.2, 1);
 }
 
 .post-card.is-opening::before {
-  opacity: 0.38;
-  transform: rotateX(155deg);
+  opacity: 0.3;
+  transform: translate(-50%, -8px) rotate(-4deg);
 }
 
 .post-card.is-opening::after {
-  opacity: 0;
-  transform: translateX(-50%) scale(0.45);
+  opacity: 0.55;
+  transform: translate(4px, 4px) rotate(10deg);
+}
+
+.post-card.is-opening {
+  z-index: 6;
+  filter: brightness(1.04);
+  transform: translateY(-15px) rotate(-0.3deg) scale(1.025);
 }
 
 .post-card-image {
   display: block;
   overflow: hidden;
   aspect-ratio: 1.58;
-  background: #e6e5dc;
+  border-bottom: 1px solid rgba(103, 77, 32, 0.2);
+  background: var(--note-edge);
 }
 
 .post-card-image img {
@@ -877,7 +962,9 @@ body.reading-ready [data-room-reveal].is-in-view {
 }
 
 .post-card-body {
-  padding: 22px 23px 24px;
+  min-height: 174px;
+  padding: 25px 24px 36px 42px;
+  background: linear-gradient(90deg, transparent 0 31px, rgba(155, 76, 58, 0.17) 31px 32px, transparent 32px), repeating-linear-gradient(0deg, transparent 0 28px, rgba(73, 56, 24, 0.075) 28px 29px), linear-gradient(145deg, rgba(255, 255, 255, 0.2), transparent 50%), var(--note-paper);
 }
 
 .post-date,
@@ -891,13 +978,16 @@ body.reading-ready [data-room-reveal].is-in-view {
   margin: 10px 0 8px;
   font-family: var(--serif);
   font-size: 25px;
-  font-weight: 400;
+  font-weight: 500;
   letter-spacing: -0.035em;
   line-height: 1.16;
+  color: #46371f;
 }
 
 .post-author {
   margin: 0 0 20px;
+  color: rgba(77, 61, 35, 0.68);
+  font-style: italic;
 }
 
 .post-card .text-link {
@@ -1807,20 +1897,6 @@ body.reading-ready [data-room-reveal].is-in-view {
   display: none;
 }
 
-.post-card::after {
-  top: calc(38% - 1px);
-  width: 66px;
-  height: 3px;
-  border: 0;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(105, 66, 24, 0.58) 20% 80%, transparent);
-  box-shadow: 0 1px rgba(255, 255, 255, 0.45);
-}
-
-.post-card.is-opening::after {
-  transform: translateX(-50%) scaleX(0.2);
-}
-
 .article-page.is-discarded {
   will-change: transform, opacity, filter;
   transform-origin: 86% 48%;
@@ -2570,6 +2646,10 @@ body.is-focus-reading .article-page:not(.is-discarded)::before {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(reading-scene),
+  ::view-transition-new(reading-scene) {
+    animation-duration: 1ms !important;
+  }
   html.is-paged-reader {
     scroll-snap-type: none;
   }
