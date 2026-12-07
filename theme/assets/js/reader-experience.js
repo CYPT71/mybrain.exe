@@ -12,9 +12,13 @@ let scheduled = false;
 let currentPercent = -1;
 let currentRemaining = -1;
 let paginationTimer;
-let pageObserver;
 let pageResizeObserver;
 let observedPageNodes = new WeakSet();
+let readerSpreadIndex = 0;
+let pageTurnInProgress = false;
+let pageTurnTimer;
+let wheelGestureTimer;
+let wheelGestureDelta = 0;
 const originalPageNodes = new WeakMap();
 
 function readScale() {
@@ -163,7 +167,7 @@ function createTextSlice(source, textNodes, start, end, sourceIndex) {
   return slice;
 }
 
-function paginateTextBlock(source, textNodes, currentPage, pages, pageHeight, contentHeight, sourceIndex) {
+function paginateTextBlock(source, textNodes, currentPage, pages, pageHeight, sourceIndex) {
   const text = textNodes.map((node) => node.textContent).join("");
   if (!text.length) return undefined;
 
@@ -184,7 +188,7 @@ function paginateTextBlock(source, textNodes, currentPage, pages, pageHeight, co
       const candidate = createTextSlice(source, textNodes, start, candidates[middle], sourceIndex);
       if (!candidate) return undefined;
       currentPage.content.append(candidate);
-      const fits = currentPage.content.scrollHeight <= contentHeight;
+      const fits = currentPage.content.scrollHeight <= currentPage.content.clientHeight;
       candidate.remove();
 
       if (fits) {
@@ -206,7 +210,7 @@ function paginateTextBlock(source, textNodes, currentPage, pages, pageHeight, co
   return currentPage;
 }
 
-function paginateOversizedUnit(currentPage, unit, pages, pageHeight, contentHeight, sourceNodes) {
+function paginateOversizedUnit(currentPage, unit, pages, pageHeight, sourceNodes) {
   const last = unit[unit.length - 1];
   if (!(last instanceof Element) || !last.matches("p, blockquote, pre")) return undefined;
   const textNodes = getTextNodes(last);
@@ -224,9 +228,22 @@ function paginateOversizedUnit(currentPage, unit, pages, pageHeight, contentHeig
     currentPage,
     pages,
     pageHeight,
-    contentHeight,
     sourceNodes.indexOf(last),
   );
+}
+
+function createOverflowReveal(unit, sourceNodes) {
+  const reveal = document.createElement("div");
+  reveal.className = "reader-overflow-reveal";
+  reveal.append(...unit);
+  readerSourceIndices.set(reveal, sourceNodes.indexOf(unit[0]));
+  readerSourceOffsets.set(reveal, 0);
+  return reveal;
+}
+
+function containsMermaidDiagram(unit) {
+  return unit.some((node) => node instanceof Element
+    && (node.matches(".mermaid-diagram") || node.querySelector(".mermaid-diagram")));
 }
 
 function createReaderPage(container, pageHeight) {
@@ -245,20 +262,42 @@ function createReaderPage(container, pageHeight) {
   return { page, content, footer };
 }
 
-function observeReaderPages(pages, root) {
-  pageObserver?.disconnect();
-  if (!("IntersectionObserver" in window)) {
-    pages.forEach((page) => page.classList.add("is-in-view"));
-    return;
+function createBlankReaderPage(side, pageHeight) {
+  const page = document.createElement("div");
+  page.className = `reader-page reader-page--blank reader-page--${side}`;
+  page.setAttribute("aria-hidden", "true");
+  page.style.setProperty("--reader-page-height", `${pageHeight}px`);
+  return page;
+}
+
+function createReaderSpreads(container, pageElements, pageHeight) {
+  const spreads = [];
+  let pageIndex = 0;
+
+  while (pageIndex < pageElements.length) {
+    const spread = document.createElement("div");
+    spread.className = "reader-spread";
+    spread.setAttribute("aria-hidden", "true");
+
+    if (pageIndex === 0) {
+      spread.append(createBlankReaderPage("left", pageHeight), pageElements[pageIndex]);
+      pageIndex += 1;
+    } else {
+      spread.append(pageElements[pageIndex]);
+      pageIndex += 1;
+      if (pageIndex < pageElements.length) {
+        spread.append(pageElements[pageIndex]);
+        pageIndex += 1;
+      } else {
+        spread.append(createBlankReaderPage("right", pageHeight));
+      }
+    }
+
+    container.append(spread);
+    spreads.push(spread);
   }
 
-  const observationRoot = window.matchMedia("(min-width: 821px)").matches ? root : null;
-  pageObserver = new IntersectionObserver((entries) => {
-    entries.forEach(({ target, isIntersecting }) => {
-      target.classList.toggle("is-in-view", isIntersecting);
-    });
-  }, { root: observationRoot, threshold: 0.18 });
-  pages.forEach((page) => pageObserver.observe(page));
+  return spreads;
 }
 
 function paginateContent(content) {
@@ -268,14 +307,19 @@ function paginateContent(content) {
     return;
   }
 
+  window.clearTimeout(pageTurnTimer);
+  window.clearTimeout(wheelGestureTimer);
+  wheelGestureDelta = 0;
+  pageTurnInProgress = false;
+
   const sourceNodes = originalPageNodes.get(content) || [...content.childNodes];
   originalPageNodes.set(content, sourceNodes);
   const priorPages = content.querySelector(".reader-page");
   const previousReaderPages = priorPages?.closest(".reader-pages");
-  const previousScrollTop = previousReaderPages?.scrollTop ?? 0;
   const previousReaderBounds = previousReaderPages?.getBoundingClientRect();
+  const activeSpread = previousReaderPages?.querySelector(".reader-spread.is-active");
   const visibleNodes = priorPages
-    ? [...content.querySelectorAll(".reader-page-content > *")]
+    ? [...(activeSpread?.querySelectorAll(".reader-page-content > *") || [])]
     : sourceNodes.filter((node) => node instanceof Element && node.isConnected);
   const anchor = visibleNodes.find((node) => {
     const bounds = node.getBoundingClientRect();
@@ -295,14 +339,13 @@ function paginateContent(content) {
     : undefined;
 
   const pageHeight = Math.max(420, Math.min(780, window.innerHeight - 300));
-  const contentHeight = pageHeight - 116;
   const pages = document.createElement("div");
   pages.className = "reader-pages";
   pages.tabIndex = 0;
   pages.setAttribute("role", "region");
   pages.setAttribute("aria-label", "Livre paginé. Utilisez les flèches ou le défilement pour tourner les doubles-pages.");
   pages.style.setProperty("--reader-page-height", `${pageHeight}px`);
-  pages.addEventListener("scroll", scheduleUpdate, { passive: true });
+  pages.addEventListener("wheel", handleReaderWheel, { passive: false });
   content.replaceChildren(pages);
 
   let currentPage;
@@ -317,20 +360,22 @@ function paginateContent(content) {
     });
     currentPage.content.append(...unit);
 
-    if (currentPage.content.scrollHeight <= contentHeight) continue;
+    if (currentPage.content.scrollHeight <= currentPage.content.clientHeight) continue;
 
     currentPage.content.replaceChildren(...[...currentPage.content.childNodes].filter((node) => !unit.includes(node)));
     if (previousChildren > 0) {
       currentPage = createReaderPage(pages, pageHeight);
       currentPage.content.append(...unit);
-      if (currentPage.content.scrollHeight <= contentHeight) continue;
+      if (currentPage.content.scrollHeight <= currentPage.content.clientHeight) continue;
       currentPage.content.replaceChildren(...[...currentPage.content.childNodes].filter((node) => !unit.includes(node)));
     }
 
     const pageForOversizedUnit = currentPage;
-    currentPage = paginateOversizedUnit(pageForOversizedUnit, unit, pages, pageHeight, contentHeight, sourceNodes);
+    currentPage = paginateOversizedUnit(pageForOversizedUnit, unit, pages, pageHeight, sourceNodes);
     if (!currentPage) {
-      pageForOversizedUnit.content.append(...unit);
+      pageForOversizedUnit.content.append(
+        ...(containsMermaidDiagram(unit) ? unit : [createOverflowReveal(unit, sourceNodes)]),
+      );
       currentPage = undefined;
     }
   }
@@ -344,9 +389,7 @@ function paginateContent(content) {
     page.setAttribute("aria-label", pageLabel);
     page.querySelector(".reader-page-footer").textContent = pageLabel.toLocaleUpperCase("fr-FR");
   });
-  pages.classList.toggle("has-trailing-blank", pageElements.length > 0 && pageElements.length % 2 === 0);
-  document.documentElement.classList.toggle("is-paged-reader", pageElements.length > 0);
-  observeReaderPages(pageElements, pages);
+  const spreads = createReaderSpreads(pages, pageElements, pageHeight);
 
   if (pageResizeObserver) {
     sourceNodes.forEach((node) => {
@@ -363,14 +406,21 @@ function paginateContent(content) {
       .filter((node) => readerSourceIndices.get(node) === anchorSourceIndex)
       .sort((left, right) => Math.abs((readerSourceOffsets.get(left) ?? 0) - anchorSourceOffset)
         - Math.abs((readerSourceOffsets.get(right) ?? 0) - anchorSourceOffset))[0];
-  if (priorPages && previousReaderPages) {
-    if (renderedAnchor?.isConnected && Number.isFinite(anchorTop)) {
-      const readerTop = pages.getBoundingClientRect().top + pages.clientTop;
-      const shift = renderedAnchor.getBoundingClientRect().top - (readerTop + anchorTop);
-      if (Math.abs(shift) > 1) pages.scrollTop += shift;
-    } else {
-      pages.scrollTop = Math.min(previousScrollTop, pages.scrollHeight - pages.clientHeight);
-    }
+  const anchorSpreadIndex = renderedAnchor
+    ? spreads.indexOf(renderedAnchor.closest(".reader-spread"))
+    : -1;
+  readerSpreadIndex = anchorSpreadIndex >= 0 ? anchorSpreadIndex : 0;
+  spreads.forEach((spread, index) => {
+    const isActive = index === readerSpreadIndex;
+    spread.classList.toggle("is-active", isActive);
+    spread.setAttribute("aria-hidden", String(!isActive));
+  });
+  document.documentElement.classList.toggle("is-paged-reader", spreads.length > 0);
+
+  if (priorPages && previousReaderPages && renderedAnchor?.isConnected && Number.isFinite(anchorTop)) {
+    const readerTop = pages.getBoundingClientRect().top + pages.clientTop;
+    const shift = renderedAnchor.getBoundingClientRect().top - (readerTop + anchorTop);
+    if (Math.abs(shift) > 1) window.scrollBy(0, shift);
   } else if (priorPages && renderedAnchor?.isConnected && Number.isFinite(anchorTop)) {
     const shift = renderedAnchor.getBoundingClientRect().top - anchorTop;
     if (Math.abs(shift) > 1) window.scrollBy(0, shift);
@@ -403,16 +453,14 @@ function updateReadingPosition() {
   if (!activeContent?.isConnected) return;
 
   const readerPages = activeContent.querySelector(".reader-pages");
-  const readerScrollRange = readerPages
-    ? readerPages.scrollHeight - readerPages.clientHeight
-    : 0;
+  const spreads = readerPages?.querySelectorAll(":scope > .reader-spread");
   const contentBounds = activeContent.getBoundingClientRect();
   const contentTop = contentBounds.top + window.scrollY;
   const contentBottom = contentTop + contentBounds.height;
   const start = contentTop - window.innerHeight * 0.18;
   const end = contentBottom - window.innerHeight * 0.82;
-  const progress = readerPages && readerScrollRange > 0
-    ? Math.max(0, Math.min(1, readerPages.scrollTop / readerScrollRange))
+  const progress = spreads?.length
+    ? spreads.length === 1 ? 1 : readerSpreadIndex / (spreads.length - 1)
     : end <= start
       ? Number(window.scrollY >= Math.max(0, end))
       : Math.max(0, Math.min(1, (window.scrollY - start) / (end - start)));
@@ -434,7 +482,8 @@ function updateReadingPosition() {
     currentRemaining = remaining;
   }
 
-  const headings = [...activeContent.querySelectorAll("h2, h3")];
+  const headings = [...(readerPages?.querySelector(".reader-spread.is-active")?.querySelectorAll("h2, h3")
+    || activeContent.querySelectorAll("h2, h3"))];
   let activeHeading;
   for (const heading of headings) {
     if (heading.getBoundingClientRect().top > window.innerHeight * 0.28) break;
@@ -446,57 +495,81 @@ function updateReadingPosition() {
   });
 }
 
-function updatePageTurn() {
-  if (!activeContent?.isConnected) return;
-
-  const readerPages = activeContent.querySelector(".reader-pages");
-  const desktopReader = readerPages && window.matchMedia("(min-width: 821px)").matches;
-  const viewportHeight = desktopReader ? readerPages.clientHeight : window.innerHeight;
-  const scrollTop = desktopReader ? readerPages.scrollTop : 0;
-  const firstVisibleTop = Math.max(0, scrollTop - viewportHeight);
-  const lastVisibleBottom = scrollTop + viewportHeight * 2;
-  activeContent.querySelectorAll(".reader-page").forEach((page) => {
-    const pageTop = desktopReader
-      ? page.offsetTop
-      : page.getBoundingClientRect().top;
-    const pageHeight = desktopReader ? page.offsetHeight : page.getBoundingClientRect().height;
-    if (desktopReader && (pageTop + pageHeight < firstVisibleTop || pageTop > lastVisibleBottom)) return;
-
-    const visiblePageTop = desktopReader ? pageTop - scrollTop : pageTop;
-    const progress = Math.max(0, Math.min(1, (viewportHeight - visiblePageTop) / (viewportHeight + pageHeight)));
-    const turnDirection = page.classList.contains("reader-page--left") ? -1 : 1;
-    const angle = ((0.5 - progress) * 32 * turnDirection).toFixed(2);
-    const curl = (Math.sin(progress * Math.PI) * Math.min(1, Math.abs(visiblePageTop) * 2 / viewportHeight)).toFixed(3);
-    if (page.style.getPropertyValue("--reader-page-turn") !== `${angle}deg`) {
-      page.style.setProperty("--reader-page-turn", `${angle}deg`);
-    }
-    if (page.style.getPropertyValue("--reader-page-curl") !== curl) {
-      page.style.setProperty("--reader-page-curl", curl);
-    }
-  });
-}
-
 function navigateReaderSpread(direction) {
   const readerPages = activeContent?.querySelector(".reader-pages");
   if (!readerPages) return;
 
-  const spreadOffsets = [];
-  readerPages.querySelectorAll(".reader-page").forEach((page) => {
-    const offset = Math.max(0, page.offsetTop - readerPages.clientTop);
-    if (!spreadOffsets.length || Math.abs(spreadOffsets[spreadOffsets.length - 1] - offset) > 2) {
-      spreadOffsets.push(offset);
-    }
-  });
-  if (!spreadOffsets.length) return;
+  if (pageTurnInProgress) return;
+  const spreads = [...readerPages.querySelectorAll(":scope > .reader-spread")];
+  if (!spreads.length) return;
+  const targetIndex = Math.max(0, Math.min(spreads.length - 1, readerSpreadIndex + direction));
+  if (targetIndex === readerSpreadIndex) return;
 
-  const currentIndex = spreadOffsets.reduce((closest, offset, index) => (
-    Math.abs(offset - readerPages.scrollTop) < Math.abs(spreadOffsets[closest] - readerPages.scrollTop)
-      ? index
-      : closest
-  ), 0);
-  const targetIndex = Math.max(0, Math.min(spreadOffsets.length - 1, currentIndex + direction));
-  if (targetIndex === currentIndex) return;
-  readerPages.scrollTo({ top: spreadOffsets[targetIndex], behavior: "smooth" });
+  const currentSpread = spreads[readerSpreadIndex];
+  const targetSpread = spreads[targetIndex];
+  if (!currentSpread || !targetSpread) return;
+  const turnsForward = direction > 0;
+  const turningPage = currentSpread.querySelector(
+    turnsForward ? ".reader-page--right:not(.reader-page--blank)" : ".reader-page--left:not(.reader-page--blank)",
+  );
+  if (!turningPage) return;
+
+  pageTurnInProgress = true;
+  currentSpread.classList.remove("is-active");
+  currentSpread.classList.add(turnsForward ? "is-turning-forward" : "is-turning-backward");
+  targetSpread.classList.add("is-underlay");
+
+  const animationName = turnsForward ? "reader-page-turn-forward" : "reader-page-turn-backward";
+  const finishTurn = () => {
+    window.clearTimeout(pageTurnTimer);
+    if (!readerPages.contains(targetSpread)) {
+      pageTurnInProgress = false;
+      return;
+    }
+
+    currentSpread.classList.remove("is-turning-forward", "is-turning-backward");
+    currentSpread.setAttribute("aria-hidden", "true");
+    targetSpread.classList.remove("is-underlay");
+    targetSpread.classList.add("is-active");
+    targetSpread.setAttribute("aria-hidden", "false");
+    readerSpreadIndex = targetIndex;
+    pageTurnInProgress = false;
+    scheduleUpdate();
+  };
+
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    finishTurn();
+    return;
+  }
+
+  turningPage.addEventListener("animationend", (event) => {
+    if (event.target === turningPage && event.animationName === animationName) finishTurn();
+  }, { once: true });
+  pageTurnTimer = window.setTimeout(finishTurn, 800);
+}
+
+function handleReaderWheel(event) {
+  if (event.ctrlKey) return;
+  const target = event.target instanceof Element ? event.target : undefined;
+  if (target?.closest(".reader-overflow-reveal")) return;
+
+  const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+  if (!delta) return;
+  event.preventDefault();
+
+  if (pageTurnInProgress) {
+    window.clearTimeout(wheelGestureTimer);
+    wheelGestureDelta = 0;
+    return;
+  }
+
+  wheelGestureDelta += delta;
+  window.clearTimeout(wheelGestureTimer);
+  wheelGestureTimer = window.setTimeout(() => {
+    const direction = Math.sign(wheelGestureDelta);
+    wheelGestureDelta = 0;
+    if (direction) navigateReaderSpread(direction);
+  }, 130);
 }
 
 function handleReaderNavigation(event) {
@@ -530,14 +603,12 @@ function scheduleUpdate() {
   scheduled = true;
   requestAnimationFrame(() => {
     scheduled = false;
-    updatePageTurn();
     updateReadingPosition();
   });
 }
 
 function initializeArticle() {
   pageResizeObserver?.disconnect();
-  pageObserver?.disconnect();
   observedPageNodes = new WeakSet();
   pageResizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(schedulePagination) : undefined;
   activeArticle = document.querySelector(".article-page");
