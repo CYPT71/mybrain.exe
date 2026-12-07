@@ -2164,6 +2164,10 @@ html.is-paged-reader {
   outline-offset: 4px;
 }
 
+.reader-pages > .reader-page {
+  width: calc(50% - clamp(10px, 1.2vw, 18px) - clamp(9px, 1vw, 14px));
+}
+
 .reader-spread {
   position: absolute;
   inset: 0 clamp(10px, 1.2vw, 18px);
@@ -2670,7 +2674,7 @@ body.is-focus-reading .article-page:not(.is-discarded)::before { opacity: .68; }
   width: min(1520px, 100%);
   flex: 0 0 auto;
   margin: 0 auto 12px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   border-radius: 14px;
 }
 
@@ -2687,10 +2691,12 @@ body.is-focus-reading .article-page:not(.is-discarded)::before { opacity: .68; }
 }
 
 .article-page.is-reader-expanded .reader-pages {
-  width: min(1700px, 100%);
+  width: calc(100% / 1.14);
   height: min(var(--reader-page-height, 700px), 100%);
   margin: auto;
   box-sizing: border-box;
+  transform: scale(1.14);
+  transform-origin: center;
 }
 
 .article-page.is-reader-opening { animation: reader-book-open 520ms cubic-bezier(.2,.75,.2,1) both; }

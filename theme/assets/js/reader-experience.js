@@ -18,6 +18,8 @@ let readerSpreadIndex = 0;
 let pageTurnInProgress = false;
 let pageTurnTimer;
 let readerExpansionTimer;
+let readerScrollRestoreTimer;
+let readerExpansionScrollY = 0;
 let wheelGestureTimer;
 let wheelGestureDelta = 0;
 const originalPageNodes = new WeakMap();
@@ -339,8 +341,7 @@ function paginateContent(content) {
       : anchorBounds.top
     : undefined;
 
-  const isExpanded = activeArticle?.classList.contains("is-reader-expanded");
-  const pageHeight = Math.max(420, Math.min(isExpanded ? 1000 : 780, window.innerHeight - (isExpanded ? 190 : 300)));
+  const pageHeight = Math.max(420, Math.min(780, window.innerHeight - 300));
   const pages = document.createElement("div");
   pages.className = "reader-pages";
   pages.id = "reader-pages";
@@ -472,6 +473,10 @@ function closeExpandedReader(article) {
     document.body.classList.remove("is-reader-expanded");
     updateReaderExpandControl(article);
     schedulePagination();
+    window.clearTimeout(readerScrollRestoreTimer);
+    readerScrollRestoreTimer = window.setTimeout(() => {
+      window.scrollTo({ top: readerExpansionScrollY, behavior: "instant" });
+    }, 180);
   };
 
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -488,10 +493,10 @@ function toggleExpandedReader(article) {
     return;
   }
 
+  readerExpansionScrollY = window.scrollY;
   article.classList.add("is-reader-expanded", "is-reader-opening");
   document.body.classList.add("is-reader-expanded");
   updateReaderExpandControl(article);
-  schedulePagination();
   readerExpansionTimer = window.setTimeout(() => {
     article.classList.remove("is-reader-opening");
   }, 520);
@@ -664,6 +669,7 @@ function scheduleUpdate() {
 
 function initializeArticle() {
   window.clearTimeout(readerExpansionTimer);
+  window.clearTimeout(readerScrollRestoreTimer);
   activeArticle?.classList.remove("is-reader-expanded", "is-reader-opening", "is-reader-closing");
   document.body.classList.remove("is-reader-expanded");
   pageResizeObserver?.disconnect();
