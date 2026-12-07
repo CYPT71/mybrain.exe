@@ -213,9 +213,109 @@ function paginateTextBlock(source, textNodes, currentPage, pages, pageHeight, so
   return currentPage;
 }
 
+function createReaderTableFragment(source, sourceIndex, rowOffset, includeCaption) {
+  const fragment = source.cloneNode(false);
+  const bodies = new Map();
+
+  for (const child of source.children) {
+    if (child.tagName === "CAPTION" && !includeCaption) continue;
+    if (child.tagName === "TBODY") {
+      const body = child.cloneNode(false);
+      fragment.append(body);
+      bodies.set(child, body);
+    } else if (child.tagName !== "TFOOT") {
+      fragment.append(child.cloneNode(true));
+    }
+  }
+
+  if (rowOffset > 0) {
+    fragment.removeAttribute("id");
+    fragment.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+  }
+  fragment.tabIndex = 0;
+  readerSourceIndices.set(fragment, sourceIndex);
+  readerSourceOffsets.set(fragment, rowOffset);
+  return { table: fragment, bodies };
+}
+
+function paginateTableBlock(source, currentPage, pages, pageHeight, sourceNodes) {
+  const body = source.tBodies.length === 1 ? source.tBodies[0] : undefined;
+  if (!body?.rows.length || source.tFoot) return undefined;
+
+  const rows = [...body.rows];
+  const sourceIndex = sourceNodes.indexOf(source);
+  let rowIndex = 0;
+  let rowsInFragment = 0;
+  let fragment = createReaderTableFragment(source, sourceIndex, rowIndex, true);
+  currentPage.content.append(fragment.table);
+
+  for (const row of rows) {
+    let renderedRow = row.cloneNode(true);
+    fragment.bodies.get(body).append(renderedRow);
+    if (currentPage.content.scrollHeight <= currentPage.content.clientHeight) {
+      rowsInFragment += 1;
+      rowIndex += 1;
+      continue;
+    }
+
+    renderedRow.remove();
+    if (rowsInFragment > 0) {
+      currentPage = createReaderPage(pages, pageHeight);
+      fragment = createReaderTableFragment(source, sourceIndex, rowIndex, false);
+      currentPage.content.append(fragment.table);
+      renderedRow = row.cloneNode(true);
+      fragment.bodies.get(body).append(renderedRow);
+      if (currentPage.content.scrollHeight <= currentPage.content.clientHeight) {
+        rowsInFragment = 1;
+        rowIndex += 1;
+        continue;
+      }
+      renderedRow.remove();
+    } else if (currentPage.content.childElementCount > 1) {
+      fragment.table.remove();
+      currentPage = createReaderPage(pages, pageHeight);
+      fragment = createReaderTableFragment(source, sourceIndex, rowIndex, false);
+      currentPage.content.append(fragment.table);
+      renderedRow = row.cloneNode(true);
+      fragment.bodies.get(body).append(renderedRow);
+      if (currentPage.content.scrollHeight <= currentPage.content.clientHeight) {
+        rowsInFragment = 1;
+        rowIndex += 1;
+        continue;
+      }
+      renderedRow.remove();
+    }
+
+    fragment.bodies.get(body).append(row.cloneNode(true));
+    const reveal = createOverflowReveal([fragment.table], sourceNodes, sourceIndex, rowIndex);
+    currentPage.content.replaceChildren(reveal);
+    rowIndex += 1;
+    rowsInFragment = 0;
+
+    if (rowIndex < rows.length) {
+      currentPage = createReaderPage(pages, pageHeight);
+      fragment = createReaderTableFragment(source, sourceIndex, rowIndex, false);
+      currentPage.content.append(fragment.table);
+    }
+  }
+
+  return currentPage;
+}
+
 function paginateOversizedUnit(currentPage, unit, pages, pageHeight, sourceNodes) {
   const last = unit[unit.length - 1];
-  if (!(last instanceof Element) || !last.matches("p, blockquote, pre")) return undefined;
+  if (!(last instanceof Element)) return undefined;
+
+  if (last.matches("table")) {
+    if (unit.length > 1 && unit[0] instanceof Element && /^H[1-4]$/.test(unit[0].tagName)) {
+      currentPage.content.append(unit[0]);
+      readerSourceIndices.set(unit[0], sourceNodes.indexOf(unit[0]));
+      readerSourceOffsets.set(unit[0], 0);
+    }
+    return paginateTableBlock(last, currentPage, pages, pageHeight, sourceNodes);
+  }
+
+  if (!last.matches("p, blockquote, pre")) return undefined;
   const textNodes = getTextNodes(last);
   if (!textNodes.length) return undefined;
 
@@ -235,12 +335,17 @@ function paginateOversizedUnit(currentPage, unit, pages, pageHeight, sourceNodes
   );
 }
 
-function createOverflowReveal(unit, sourceNodes) {
+function createOverflowReveal(
+  unit,
+  sourceNodes,
+  sourceIndex = sourceNodes.indexOf(unit[0]),
+  sourceOffset = 0,
+) {
   const reveal = document.createElement("div");
   reveal.className = "reader-overflow-reveal";
   reveal.append(...unit);
-  readerSourceIndices.set(reveal, sourceNodes.indexOf(unit[0]));
-  readerSourceOffsets.set(reveal, 0);
+  readerSourceIndices.set(reveal, sourceIndex);
+  readerSourceOffsets.set(reveal, sourceOffset);
   return reveal;
 }
 
@@ -260,6 +365,7 @@ function createReaderPage(container, pageHeight) {
   const footer = document.createElement("footer");
   footer.className = "reader-page-footer";
   footer.setAttribute("aria-hidden", "true");
+  footer.textContent = "PAGE 1 SUR 1";
   page.append(content, footer);
   container.append(page);
   return { page, content, footer };
@@ -388,6 +494,9 @@ function paginateContent(content) {
   pageElements.forEach((page, index) => {
     const pageLabel = `Page ${index + 1} sur ${pageElements.length}`;
     const isRightPage = index % 2 === 0;
+    page.querySelectorAll("table").forEach((table) => {
+      if (!table.hasAttribute("tabindex")) table.tabIndex = 0;
+    });
     page.classList.toggle("reader-page--left", !isRightPage);
     page.classList.toggle("reader-page--right", isRightPage);
     page.setAttribute("aria-label", pageLabel);
@@ -463,8 +572,31 @@ function updateReaderExpandControl(article) {
   button.setAttribute("aria-expanded", String(expanded));
 }
 
+function updateFullscreenControl(article) {
+  const button = article?.querySelector("[data-reader-fullscreen]");
+  if (!button) return;
+  const active = document.fullscreenElement === article;
+  button.setAttribute("aria-pressed", String(active));
+  button.textContent = active ? "Quitter le plein écran" : "Plein écran";
+  button.setAttribute("aria-label", active ? "Quitter le plein écran" : "Ouvrir le livre en plein écran");
+}
+
+async function toggleReaderFullscreen(article) {
+  try {
+    if (document.fullscreenElement === article) {
+      await document.exitFullscreen();
+      return;
+    }
+    if (!article.classList.contains("is-reader-expanded")) toggleExpandedReader(article);
+    await article.requestFullscreen();
+  } catch {
+    // Fullscreen is optional: the expanded reader remains fully usable.
+  }
+}
+
 function closeExpandedReader(article) {
   window.clearTimeout(readerExpansionTimer);
+  if (document.fullscreenElement === article) document.exitFullscreen();
   article.classList.remove("is-reader-opening");
   article.classList.add("is-reader-closing");
 
@@ -499,6 +631,7 @@ function toggleExpandedReader(article) {
   updateReaderExpandControl(article);
   readerExpansionTimer = window.setTimeout(() => {
     article.classList.remove("is-reader-opening");
+    schedulePagination();
   }, 520);
 }
 
@@ -605,6 +738,17 @@ function handleReaderWheel(event) {
   if (event.ctrlKey) return;
   const target = event.target instanceof Element ? event.target : undefined;
   if (target?.closest(".reader-overflow-reveal")) return;
+  const table = target?.closest(".reader-page-content table");
+  const horizontalTableDelta = event.deltaX || (event.shiftKey ? event.deltaY : 0);
+  if (table && table.scrollWidth > table.clientWidth && horizontalTableDelta) {
+    const maxScroll = table.scrollWidth - table.clientWidth;
+    const nextScroll = Math.max(0, Math.min(maxScroll, table.scrollLeft + horizontalTableDelta));
+    if (nextScroll !== table.scrollLeft) {
+      table.scrollLeft = nextScroll;
+      event.preventDefault();
+      return;
+    }
+  }
 
   const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
   if (!delta) return;
@@ -627,6 +771,7 @@ function handleReaderWheel(event) {
 
 function handleReaderNavigation(event) {
   if (event.key === "Escape" && activeArticle?.classList.contains("is-reader-expanded")) {
+    if (document.fullscreenElement) return;
     if (document.querySelector("dialog[open]")) return;
     event.preventDefault();
     closeExpandedReader(activeArticle);
@@ -651,6 +796,7 @@ function handleReaderNavigation(event) {
 
   const target = event.target instanceof Element ? event.target : undefined;
   if (target?.closest("button, input, textarea, select, summary, [contenteditable='true'], [role='button'], [role='slider']")) return;
+  if (target?.closest(".reader-page-content table")) return;
   if (target?.closest("a[href]") && !readerPages.contains(target)) return;
   if (window.getSelection()?.isCollapsed === false) return;
 
@@ -690,13 +836,14 @@ function initializeArticle() {
   updateFontControls(activeArticle);
   updateFocusControl(activeArticle);
   updateReaderExpandControl(activeArticle);
+  updateFullscreenControl(activeArticle);
   paginateContent(activeContent);
   updateReadingPosition();
 }
 
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element) || !activeArticle?.contains(event.target)) return;
-  const button = event.target.closest("[data-reader-font], [data-reader-focus], [data-reader-expand]");
+  const button = event.target.closest("[data-reader-font], [data-reader-focus], [data-reader-expand], [data-reader-fullscreen]");
   if (button?.matches("[data-reader-font]")) {
     const delta = button.dataset.readerFont === "increase" ? scaleStep : -scaleStep;
     readerScale = Math.min(maximumScale, Math.max(minimumScale, Number((readerScale + delta).toFixed(2))));
@@ -716,12 +863,20 @@ document.addEventListener("click", (event) => {
     toggleExpandedReader(activeArticle);
   }
 
+  if (button?.matches("[data-reader-fullscreen]")) {
+    toggleReaderFullscreen(activeArticle);
+  }
+
   if (event.target.closest("[data-reader-toc] a")) {
     activeArticle.querySelector("[data-reader-outline]").open = false;
   }
 });
 
 document.addEventListener("site:navigation", initializeArticle);
+document.addEventListener("fullscreenchange", () => {
+  updateFullscreenControl(activeArticle);
+  schedulePagination();
+});
 document.addEventListener("keydown", handleReaderNavigation);
 window.addEventListener("scroll", scheduleUpdate, { passive: true });
 window.addEventListener("resize", () => {

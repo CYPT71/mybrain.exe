@@ -2422,6 +2422,11 @@ html.is-paged-reader {
   margin-bottom: 0;
 }
 
+.reader-page-content table:focus-visible {
+  outline: 2px solid rgba(132, 155, 82, 0.9);
+  outline-offset: 3px;
+}
+
 .reader-page-footer {
   margin-top: 24px;
   padding-top: 12px;
@@ -2780,12 +2785,49 @@ body.is-focus-reading .article-page:not(.is-discarded)::before {
 }
 
 .article-page.is-reader-expanded .reader-pages {
-  width: 87.7192982456%;
-  height: min(var(--reader-page-height, 700px), 100%);
+  width: min(1500px, 100% - 32px);
+  height: min(74vh, 100dvh - 132px);
   margin: auto;
   box-sizing: border-box;
-  transform: scale(1.14);
-  transform-origin: center;
+  transform: none;
+}
+
+/* Desktop reader: the book owns the viewport instead of being a scaled card. */
+.article-page.is-reader-expanded .reader-page {
+  padding: clamp(30px, 3.3vw, 58px) clamp(28px, 4.4vw, 74px) 26px;
+}
+
+.article-page.is-reader-expanded .reader-toolbar {
+  padding: 10px 14px;
+  background: rgba(42, 19, 8, 0.78);
+  border-color: rgba(250, 209, 135, 0.24);
+  box-shadow: inset 0 1px rgba(255, 236, 188, 0.16), 0 10px 30px rgba(0, 0, 0, 0.24);
+  color: #f8e7c7;
+}
+
+.article-page.is-reader-expanded .reader-tool-button,
+.article-page.is-reader-expanded .reader-navigation-hint {
+  color: rgba(255, 238, 207, 0.78);
+}
+
+.article-page.is-reader-expanded .reader-tool-button:hover,
+.article-page.is-reader-expanded .reader-tool-button:focus-visible {
+  border-color: rgba(255, 223, 164, 0.34);
+  background: rgba(255, 244, 217, 0.14);
+  color: #fff8eb;
+}
+
+.article-page:fullscreen {
+  width: 100%;
+  height: 100%;
+}
+
+.article-page:fullscreen.is-reader-expanded {
+  padding: 18px clamp(28px, 4vw, 72px) 28px;
+}
+
+.article-page:fullscreen .reader-pages {
+  height: min(78vh, 100dvh - 142px);
 }
 
 .article-page.is-reader-opening {
