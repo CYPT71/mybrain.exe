@@ -175,6 +175,7 @@ function paginateContent(content) {
   const contentHeight = pageHeight - 116;
   const pages = document.createElement("div");
   pages.className = "reader-pages";
+  pages.style.setProperty("--reader-page-height", `${pageHeight}px`);
   content.replaceChildren(pages);
 
   let currentPage;
@@ -197,9 +198,13 @@ function paginateContent(content) {
   const pageElements = [...pages.children];
   pageElements.forEach((page, index) => {
     const pageLabel = `Page ${index + 1} sur ${pageElements.length}`;
+    const isRightPage = index % 2 === 0;
+    page.classList.toggle("reader-page--left", !isRightPage);
+    page.classList.toggle("reader-page--right", isRightPage);
     page.setAttribute("aria-label", pageLabel);
     page.querySelector(".reader-page-footer").textContent = pageLabel.toLocaleUpperCase("fr-FR");
   });
+  pages.classList.toggle("has-trailing-blank", pageElements.length > 0 && pageElements.length % 2 === 0);
   document.documentElement.classList.toggle("is-paged-reader", pageElements.length > 0);
   observeReaderPages(pageElements);
 
@@ -281,11 +286,27 @@ function updateReadingPosition() {
   });
 }
 
+function updatePageTurn() {
+  if (!activeContent?.isConnected) return;
+
+  const viewportHeight = window.innerHeight;
+  activeContent.querySelectorAll(".reader-page").forEach((page) => {
+    const bounds = page.getBoundingClientRect();
+    const progress = Math.max(0, Math.min(1, (viewportHeight - bounds.top) / (viewportHeight + bounds.height)));
+    const turnDirection = page.classList.contains("reader-page--left") ? -1 : 1;
+    const angle = ((0.5 - progress) * 18 * turnDirection).toFixed(2);
+    const curl = Math.sin(progress * Math.PI).toFixed(3);
+    page.style.setProperty("--reader-page-turn", `${angle}deg`);
+    page.style.setProperty("--reader-page-curl", curl);
+  });
+}
+
 function scheduleUpdate() {
   if (scheduled) return;
   scheduled = true;
   requestAnimationFrame(() => {
     scheduled = false;
+    updatePageTurn();
     updateReadingPosition();
   });
 }

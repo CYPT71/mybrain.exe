@@ -2118,12 +2118,53 @@ html.is-paged-reader {
 
 .reader-pages {
   display: grid;
-  gap: clamp(18px, 3vw, 30px);
+  position: relative;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(18px, 2vw, 28px);
+  padding: clamp(10px, 1.2vw, 18px);
+  border: 1px solid rgba(222, 181, 120, 0.44);
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(18, 7, 3, 0.24) 0%, transparent 3%, transparent calc(50% - 22px), rgba(13, 5, 2, 0.5) calc(50% - 8px), rgba(190, 130, 61, 0.3) 50%, rgba(13, 5, 2, 0.46) calc(50% + 8px), transparent calc(50% + 22px), transparent 97%, rgba(14, 5, 2, 0.24) 100%), linear-gradient(145deg, #704323, #3c1b0d 56%, #2b1209);
+  box-shadow: inset 0 1px rgba(255, 231, 184, 0.38), inset 0 0 0 3px rgba(25, 9, 3, 0.24), 0 3px 0 #2a1209, 0 7px 0 #1f0d06, 0 17px 30px rgba(28, 11, 4, 0.3), 0 30px 58px rgba(28, 11, 4, 0.16);
+  isolation: isolate;
+  perspective: 1600px;
+  perspective-origin: 50% 44%;
+  transform-style: preserve-3d;
+}
+
+.reader-pages::before,
+.reader-pages::after {
+  min-height: var(--reader-page-height, 560px);
+  border: 1px solid rgba(116, 89, 51, 0.16);
+  background: repeating-linear-gradient(0deg, transparent 0 31px, rgba(122, 106, 72, 0.025) 31px 32px), linear-gradient(90deg, rgba(102, 70, 38, 0.035), transparent 24px), rgba(255, 254, 250, 0.76);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.86), 0 5px 0 rgba(164, 143, 105, 0.08), 0 12px 22px rgba(48, 30, 13, 0.05);
+  content: "";
+}
+
+.reader-pages:not(:empty)::before {
+  grid-column: 1;
+  grid-row: 1;
+  border-radius: 3px 0 0 3px;
+}
+
+.reader-pages::after {
+  display: none;
+}
+
+.reader-pages.has-trailing-blank::after {
+  display: block;
+  grid-column: 2;
+  border-radius: 0 3px 3px 0;
 }
 
 .reader-page {
+  --reader-page-turn: -1.2deg;
+  --reader-page-curl: 0;
   position: relative;
   display: flex;
+  width: 100%;
+  min-width: 0;
   min-height: var(--reader-page-height, 560px);
   flex-direction: column;
   justify-content: space-between;
@@ -2134,23 +2175,35 @@ html.is-paged-reader {
   background: repeating-linear-gradient(0deg, transparent 0 31px, rgba(122, 106, 72, 0.035) 31px 32px), linear-gradient(90deg, rgba(102, 70, 38, 0.045), transparent 24px), rgba(255, 254, 250, 0.72);
   border: 1px solid rgba(116, 89, 51, 0.2);
   border-radius: 3px;
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.92), 0 5px 0 rgba(164, 143, 105, 0.12), 0 12px 22px rgba(48, 30, 13, 0.08);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.92), 0 1px 0 rgba(255, 255, 255, 0.7), 0 3px 0 #e3d8c0, 0 5px 0 #cbbd9e, 0 12px 22px rgba(48, 30, 13, 0.12);
   opacity: 0.84;
-  transform: perspective(1400px) rotateY(-1.2deg) translateY(7px);
-  transition: opacity 460ms ease, transform 520ms cubic-bezier(0.2, 0.75, 0.2, 1), box-shadow 520ms ease;
+  transform: rotateY(var(--reader-page-turn)) translateY(7px);
+  transition: opacity 460ms ease, box-shadow 520ms ease;
+}
+
+.reader-page--left {
+  border-radius: 3px 0 0 3px;
+  border-right-color: rgba(116, 89, 51, 0.12);
+  transform-origin: right center;
+}
+
+.reader-page--right {
+  border-radius: 0 3px 3px 0;
+  border-left-color: rgba(116, 89, 51, 0.12);
+  transform-origin: left center;
 }
 
 .reader-page.is-in-view {
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.96), 0 5px 0 rgba(164, 143, 105, 0.16), 0 17px 30px rgba(48, 30, 13, 0.12);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.96), 0 1px 0 rgba(255, 255, 255, 0.72), 0 3px 0 #e3d8c0, 0 5px 0 #cbbd9e, 0 15px 26px rgba(48, 30, 13, 0.16);
   opacity: 1;
-  transform: perspective(1400px) rotateY(0) translateY(0);
+  transform: rotateY(var(--reader-page-turn)) translateY(0);
 }
 
 .reader-page::before,
 .reader-page::after {
   position: absolute;
   inset-block: 0;
-  width: 10px;
+  width: 18px;
   content: "";
   pointer-events: none;
 }
@@ -2162,7 +2215,23 @@ html.is-paged-reader {
 
 .reader-page::after {
   right: 0;
+  background: linear-gradient(270deg, rgba(93, 62, 33, 0.2), transparent);
+  opacity: var(--reader-page-curl);
+}
+
+.reader-page--left::after {
+  box-shadow: inset -5px 0 8px rgba(35, 16, 7, 0.14);
+}
+
+.reader-page--right::before {
+  background: linear-gradient(90deg, rgba(93, 62, 33, 0.2), transparent);
+  opacity: var(--reader-page-curl);
+  box-shadow: inset 5px 0 8px rgba(35, 16, 7, 0.14);
+}
+
+.reader-page--right::after {
   background: linear-gradient(270deg, rgba(93, 62, 33, 0.045), transparent);
+  opacity: 1;
 }
 
 .reader-page-content {
@@ -2186,6 +2255,10 @@ html.is-paged-reader {
   font-size: 10px;
   letter-spacing: 0.14em;
   text-align: right;
+}
+
+.reader-page--left .reader-page-footer {
+  text-align: left;
 }
 
 .article-page .article-content h2,
@@ -2422,6 +2495,37 @@ body.is-focus-reading .article-page:not(.is-discarded)::before {
   opacity: 0.68;
 }
 
+@media (min-width: 1180px) {
+  .article-page {
+    width: min(1220px, 100% - 80px);
+    padding-inline: clamp(44px, 5vw, 72px);
+  }
+  .article-page > .article-header.shell--narrow,
+  .article-page > .reader-toolbar,
+  .article-page > .article-content.shell--narrow,
+  .article-page > .article-footer.shell--narrow,
+  .article-page > .course-playlist.shell--narrow,
+  .article-page > .article-cover.shell {
+    width: min(1080px, 100%);
+  }
+}
+@media (max-width: 820px) {
+  .reader-pages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reader-pages::before,
+  .reader-pages::after {
+    display: none;
+  }
+  .reader-pages.has-trailing-blank::after {
+    display: none;
+  }
+  .reader-page--left,
+  .reader-page--right {
+    border-radius: 3px;
+    transform-origin: left center;
+  }
+}
 @media (max-width: 620px) {
   .article-page .article-content {
     font-size: calc(16px * var(--reader-scale, 1));
@@ -2474,6 +2578,9 @@ body.is-focus-reading .article-page:not(.is-discarded)::before {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+  .reader-page::after {
+    opacity: 0;
   }
   .article-page,
   .article-page .article-content,
