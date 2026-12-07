@@ -1,5 +1,5 @@
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { createSign } from "node:crypto";
+import { createHash, createSign } from "node:crypto";
 import path from "node:path";
 import {
   coerceFrontMatterArrays,
@@ -320,6 +320,34 @@ function embeddedImageExtension(contentType) {
   }[mimeType] || "png";
 }
 
+function embeddedImagePath(content, extension) {
+  const digest = createHash("sha256").update(content).digest("hex");
+  return {
+    digest,
+    relativePath: path.posix.join("images", "embedded", `${digest}.${extension}`),
+  };
+}
+
+function markdownAltText(value) {
+  return String(value || "")
+    .replace(/[\r\n]+/g, " ")
+    .replace(/[\[\]]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function cacheEmbeddedImage(content, extension) {
+  const image = embeddedImagePath(content, extension);
+  const destination = insideEmbeddedImagesCache(image.relativePath);
+  try {
+    await stat(destination);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    await writeTheFile(destination, content);
+  }
+  return image;
+}
+
 function inlineObjectIds(content = []) {
   const ids = [];
   for (const element of content) {
@@ -336,7 +364,7 @@ function inlineObjectIds(content = []) {
 
 async function documentInlineImages(file) {
   const existing = previousEmbeddedImages[file.id];
-  if (existing?.modifiedTime === file.modifiedTime) {
+  if (existing?.version === 3 && existing.modifiedTime === file.modifiedTime) {
     const available = await Promise.all(existing.images.map(async ({ relativePath }) => {
       try {
         await stat(insideEmbeddedImagesCache(relativePath));
@@ -359,8 +387,9 @@ async function documentInlineImages(file) {
   const objectIds = inlineObjectIds(document.body?.content);
   const images = [];
 
-  for (const [index, objectId] of objectIds.entries()) {
-    const contentUri = document.inlineObjects?.[objectId]?.inlineObjectProperties?.embeddedObject?.imageProperties?.contentUri;
+  for (const objectId of objectIds) {
+    const embeddedObject = document.inlineObjects?.[objectId]?.inlineObjectProperties?.embeddedObject;
+    const contentUri = embeddedObject?.imageProperties?.contentUri;
     if (!contentUri) continue;
     const imageResponse = await driveRequest(contentUri);
     const extension = embeddedImageExtension(imageResponse.headers.get("content-type"));
@@ -371,11 +400,17 @@ async function documentInlineImages(file) {
       `image-${index + 1}.${extension}`,
     ).replace(/^images\/\.\//, "images/");
     const relativePath = sourcePath.split("/").filter((segment) => segment !== ".").join("/");
-    await writeTheFile(insideEmbeddedImagesCache(relativePath), Buffer.from(await imageResponse.arrayBuffer()));
-    images.push({ relativePath });
+    const image = await cacheEmbeddedImage(
+      Buffer.from(await imageResponse.arrayBuffer()),
+      extension,
+    );
+    images.push({
+      ...image,
+      alt: markdownAltText(embeddedObject.description || embeddedObject.title),
+    });
   }
 
-  nextEmbeddedImages[file.id] = { modifiedTime: file.modifiedTime, images };
+  nextEmbeddedImages[file.id] = { version: 3, modifiedTime: file.modifiedTime, images };
   return images;
 }
 
@@ -458,7 +493,7 @@ async function presentationMarkdown(fileId) {
 
 async function presentationInlineImages(file) {
   const existing = previousEmbeddedImages[file.id];
-  if (existing?.modifiedTime === file.modifiedTime) {
+  if (existing?.version === 3 && existing.modifiedTime === file.modifiedTime) {
     const available = await Promise.all(existing.images.map(async ({ relativePath }) => {
       try { await stat(insideEmbeddedImagesCache(relativePath)); return true; }
       catch (error) { if (error.code !== "ENOENT") throw error; return false; }
@@ -471,16 +506,16 @@ async function presentationInlineImages(file) {
 
   const presentation = await slidesPresentation(file.id);
   const images = [];
-  for (const [index, element] of slideImageElements(presentation).entries()) {
+  for (const element of slideImageElements(presentation)) {
     const response = await driveRequest(element.image.contentUrl);
     const extension = embeddedImageExtension(response.headers.get("content-type"));
-    const relativePath = path.posix.join(
-      "images", path.posix.dirname(file.sourcePath), path.posix.basename(file.sourcePath, ".md"), `image-${index + 1}.${extension}`,
-    ).replace(/^images\/\.\//, "images/");
-    await writeTheFile(insideEmbeddedImagesCache(relativePath), Buffer.from(await response.arrayBuffer()));
-    images.push({ relativePath });
+    const image = await cacheEmbeddedImage(
+      Buffer.from(await response.arrayBuffer()),
+      extension,
+    );
+    images.push({ ...image, alt: markdownAltText(element.title || element.description) });
   }
-  nextEmbeddedImages[file.id] = { modifiedTime: file.modifiedTime, images };
+  nextEmbeddedImages[file.id] = { version: 3, modifiedTime: file.modifiedTime, images };
   return images;
 }
 
@@ -488,9 +523,29 @@ function rewriteEmbeddedImageLinks(markdown, images) {
   let imageIndex = 0;
   return markdown.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)(?:\s+"[^"]*")?\)/g, (image, alt, url) => {
     if (!/(googleusercontent\.com|slides-image\.invalid)/i.test(url) || imageIndex >= images.length) return image;
-    const { relativePath } = images[imageIndex++];
-    return `![${alt}](/assets/${relativePath})`;
+    const { relativePath, alt: sourceAlt } = images[imageIndex++];
+    return `![${markdownAltText(alt) || sourceAlt || "Illustration"}](/assets/${relativePath})`;
   });
+}
+
+async function removeUnusedEmbeddedImages(directory, activePaths) {
+  let entries;
+  try {
+    entries = await readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  for (const entry of entries) {
+    const destination = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      await removeUnusedEmbeddedImages(destination, activePaths);
+      continue;
+    }
+    if (!entry.isFile()) continue;
+    const relativePath = path.relative(embeddedImagesDirectory, destination).split(path.sep).join("/");
+    if (!activePaths.has(relativePath)) await rm(destination, { force: true });
+  }
 }
 
 function cleanGoogleMarkdown(markdown) {
@@ -695,6 +750,10 @@ if (cacheAllFiles || Object.keys(previousCachedFiles).length > 0) {
 }
 
 await mkdir(embeddedImagesDirectory, { recursive: true });
+await removeUnusedEmbeddedImages(
+  embeddedImagesDirectory,
+  new Set(Object.values(nextEmbeddedImages).flatMap(({ images = [] }) => images.map(({ relativePath }) => relativePath))),
+);
 await writeFile(embeddedImagesMetadataFile, JSON.stringify(nextEmbeddedImages, null, 2));
 
 await rm(buildContentDirectory, { recursive: true, force: true });
@@ -717,7 +776,10 @@ for (const folder of cacheFolderPaths) {
     if (error.code !== "ENOENT") throw error;
   }
 }
-await copyCachedDirectory(embeddedImagesDirectory, path.join(buildContentDirectory, "images"));
+// Embedded image paths already begin with "images/" so that Markdown can use
+// /assets/images/… after the normal content mapping.  Copying into the build
+// root avoids accidentally producing content/images/images/… .
+await copyCachedDirectory(embeddedImagesDirectory, buildContentDirectory);
 await rm(fallbackCacheDirectory, { recursive: true, force: true });
 console.log("Google Drive content synchronization complete.");
 

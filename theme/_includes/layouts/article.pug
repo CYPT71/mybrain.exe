@@ -4,99 +4,114 @@ block content
   - const articleTitle = title || page.fileSlug.replace(/-/g, " ")
   - const published = date ? new Date(date) : null
   - const tagHue = tagData.find((tag) => Number.isFinite(tag.metadata.hue))?.metadata.hue
-  article.article-page(class=tagHue !== undefined ? "has-tag-hue" : null style=tagHue !== undefined ? `--tag-hue: ${tagHue}` : null)
+  - const sourceUrl = locals["source-url"] || ""
+  - const googleSlidesMatch = sourceUrl.match(/^https:\/\/docs\.google\.com\/presentation\/d\/([^/?#]+)/i)
+  - const isPresentation = Boolean(googleSlidesMatch)
+  - const googleSlidesId = googleSlidesMatch?.[1]
+  - const presentationEmbedUrl = googleSlidesId ? `https://docs.google.com/presentation/d/${googleSlidesId}/embed?start=false&loop=false&delayms=3000` : null
+  article.article-page(class=[tagHue !== undefined ? "has-tag-hue" : null, isPresentation ? "presentation-article" : null] style=tagHue !== undefined ? `--tag-hue: ${tagHue}` : null data-journal-root=withBasePath("/r/"))
     .paper-actions(aria-label="Actions sur la feuille")
       button.paper-corner(type="button" data-paper-back aria-label="Refermer la feuille et revenir à la page précédente")
+      button.paper-discard(type="button" data-paper-discard aria-label="Froisser l’article et revenir au journal" title="Froisser et refermer")
+        span(aria-hidden="true") ●
       button.paper-sound(type="button" data-paper-sound aria-label="Activer le son du froissement" aria-pressed="false" title="Son du papier") ♫
-    header.article-header.shell--narrow
-      a.back-link(href=withBasePath("/r/")) ← Retour au journal
-      p.eyebrow Le carnet
-      h1= articleTitle
-      if tagLinks.length
-        nav.article-tags(aria-label="Thèmes de l’article")
-          span.article-tags-label Thèmes
-          each tag in tagLinks
-            a.tag-link(href=withBasePath(tag.url))= tag.name
-      .article-byline
-        if author
-          span= author
+    if isPresentation
+      header.presentation-header.shell--narrow
+        a.back-link(href=withBasePath("/r/")) ← Retour au journal
+        p.eyebrow Présentation
+        h1= articleTitle
         if published
           time(datetime=published.toISOString().slice(0, 10))= published.toLocaleDateString("fr-FR", { year: "numeric", month: "long", day: "numeric" })
-    .reader-toolbar(role="group" data-reader-toolbar aria-label="Outils de lecture")
-      a.reader-return(href=withBasePath("/r/") aria-label="Revenir au journal") Journal
-      span.reader-article-title(title=articleTitle)= articleTitle
-      .reader-reading-state
-        span.reader-status-light(aria-hidden="true")
-        span(aria-live="off" data-reader-status) Préparation de votre espace de lecture…
-      .reader-progress(
-        role="progressbar"
-        aria-label="Progression de lecture"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow="0"
-        data-reader-progress
-      )
-        span(data-reader-progress-fill)
-      .reader-page-controls(role="group" aria-label="Tourner les pages")
-        button.reader-tool-button.reader-page-button(type="button" data-reader-previous aria-label="Double-page précédente" title="Double-page précédente") ←
-        button.reader-tool-button.reader-page-button(type="button" data-reader-next aria-label="Double-page suivante" title="Double-page suivante") →
-      span.reader-navigation-hint ← → pour tourner
-      .reader-tool-controls
-        button.reader-tool-button(type="button" data-reader-font="decrease" aria-label="Réduire la taille du texte" title="Texte plus petit") A−
-        button.reader-tool-button(type="button" data-reader-font="increase" aria-label="Augmenter la taille du texte" title="Texte plus grand") A+
-        button.reader-tool-button.reader-expand-button(type="button" data-reader-expand aria-expanded="false" aria-controls="reader-pages" aria-label="Ouvrir ou fermer le lecteur") Ouvrir le lecteur
-        details.reader-outline(data-reader-outline hidden)
-          summary.reader-tool-button(aria-controls="reader-outline-list") Sommaire
-          nav(aria-label="Dans cet article")
-            ol#reader-outline-list.reader-outline-list(data-reader-toc)
-    - const coverPicture = locals["cover-picture"]
-    if coverPicture
-      figure.article-cover.shell
-        img(src=withBasePath(coverPicture) alt=articleTitle)
-    .article-content.shell--narrow.prose(data-reader-pages)
-      != content
-    if folderData.length
-      section.course-playlist.shell--narrow(data-folder-playlist data-storage-key="fieldnotes:last-folder")
-        h2 Ressources du cours
-        if folderData.length > 1
-          nav.course-playlist-folders(role="tablist" aria-label="Dossiers du cours")
-            each folder, index in folderData
-              button.course-playlist-folder(
-                type="button"
-                role="tab"
-                id=`folder-tab-${folder.slug}`
-                aria-controls=`folder-panel-${folder.slug}`
-                aria-selected=index === 0 ? "true" : "false"
-                data-folder-tab=folder.slug
-              )= folder.name
-        each folder, index in folderData
-          section.course-playlist-panel(
-            id=`folder-panel-${folder.slug}`
-            role="tabpanel"
-            aria-labelledby=folderData.length > 1 ? `folder-tab-${folder.slug}` : null
-            aria-label=folderData.length === 1 ? folder.name : null
-            tabindex="0"
-            data-folder-panel=folder.slug
-          )
-            h3= folder.name
-            p.course-playlist-count= `${folder.count} ${folder.count === 1 ? "ressource" : "ressources"}`
-            ol.course-playlist-items
-              each resource, resourceIndex in folder.resources
-                - const resourceUrl = resource.data["external-url"] || withBasePath(resource.url)
-                - const externalTarget = resource.data["external-url"] ? "_blank" : null
-                li(class=resourceIndex === folder.currentIndex ? "is-current" : null)
-                  if resourceIndex === folder.currentIndex
-                    span(aria-current="page")= resource.data.title || resource.fileSlug.replace(/-/g, " ")
-                  else
-                    a(href=resourceUrl target=externalTarget rel=externalTarget ? "noopener noreferrer" : null)= resource.data.title || resource.fileSlug.replace(/-/g, " ")
-            nav.course-playlist-navigation(aria-label=`Parcourir les ressources : ${folder.name}`)
-              if folder.previous
-                - const previousExternal = folder.previous.data["external-url"]
-                - const previousUrl = previousExternal || withBasePath(folder.previous.url)
-                a(href=previousUrl target=previousExternal ? "_blank" : null rel=previousExternal ? "noopener noreferrer" : null) ← Précédent
-              if folder.next
-                - const nextExternal = folder.next.data["external-url"]
-                - const nextUrl = nextExternal || withBasePath(folder.next.url)
-                a(href=nextUrl target=nextExternal ? "_blank" : null rel=nextExternal ? "noopener noreferrer" : null) Suivant →
-    footer.article-footer.shell--narrow
-      a.back-link(href=withBasePath("/r/")) ← Voir les articles
+      section.presentation-book(data-presentation-book aria-label=`Présentation : ${articleTitle}`)
+        .presentation-book-spine(aria-hidden="true")
+        .presentation-book-cover
+          .presentation-book-running-head
+            span MyBrain
+            span Présentation
+          .presentation-screen
+            iframe(src=presentationEmbedUrl title=articleTitle allow="fullscreen; autoplay" allowfullscreen loading="eager" referrerpolicy="strict-origin-when-cross-origin")
+          .presentation-book-page-edges(aria-hidden="true")
+        .presentation-book-actions
+          button.presentation-action(type="button" data-presentation-fullscreen aria-pressed="false" aria-label="Afficher la présentation en plein écran")
+            span(aria-hidden="true") ⛶
+            span Plein écran
+          a.presentation-action(href=sourceUrl target="_blank" rel="noopener noreferrer")
+            span(aria-hidden="true") ↗
+            span Ouvrir dans Google Slides
+      footer.article-footer.shell--narrow.presentation-footer
+        a.back-link(href=withBasePath("/r/")) ← Voir les articles
+    else
+      header.article-header.shell--narrow
+        a.back-link(href=withBasePath("/r/")) ← Retour au journal
+        p.eyebrow Le carnet
+        h1= articleTitle
+        if tagLinks.length
+          nav.article-tags(aria-label="Thèmes de l’article")
+            span.article-tags-label Thèmes
+            each tag in tagLinks
+              a.tag-link(href=withBasePath(tag.url))= tag.name
+        .article-byline
+          if author
+            span= author
+          if published
+            time(datetime=published.toISOString().slice(0, 10))= published.toLocaleDateString("fr-FR", { year: "numeric", month: "long", day: "numeric" })
+      .reader-toolbar(role="group" data-reader-toolbar aria-label="Outils de lecture")
+        a.reader-return(href=withBasePath("/r/") aria-label="Revenir au journal") Journal
+        span.reader-article-title(title=articleTitle)= articleTitle
+        .reader-reading-state
+          span.reader-status-light(aria-hidden="true")
+          span(aria-live="off" data-reader-status) Préparation de votre espace de lecture…
+        .reader-progress(role="progressbar" aria-label="Progression de lecture" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-reader-progress)
+          span(data-reader-progress-fill)
+        .reader-page-controls(role="group" aria-label="Tourner les pages")
+          button.reader-tool-button.reader-page-button(type="button" data-reader-previous aria-label="Double-page précédente" title="Double-page précédente") ←
+          button.reader-tool-button.reader-page-button(type="button" data-reader-next aria-label="Double-page suivante" title="Double-page suivante") →
+        span.reader-navigation-hint ← → pour tourner
+        .reader-tool-controls
+          button.reader-tool-button(type="button" data-reader-font="decrease" aria-label="Réduire la taille du texte" title="Texte plus petit") A−
+          button.reader-tool-button(type="button" data-reader-font="increase" aria-label="Augmenter la taille du texte" title="Texte plus grand") A+
+          button.reader-tool-button.reader-expand-button(type="button" data-reader-expand aria-expanded="false" aria-controls="reader-pages" aria-label="Ouvrir ou fermer le lecteur") Ouvrir le lecteur
+          details.reader-outline(data-reader-outline hidden)
+            summary.reader-tool-button(aria-controls="reader-outline-list") Sommaire
+            nav(aria-label="Dans cet article")
+              ol#reader-outline-list.reader-outline-list(data-reader-toc)
+      a.reader-close-book(href=withBasePath("/r/") data-reader-close aria-label="Fermer le livre et revenir au journal")
+        span.reader-close-book-mark(aria-hidden="true") ×
+        span Fermer le livre
+      - const coverPicture = locals["cover-picture"]
+      if coverPicture
+        figure.article-cover.shell
+          img(src=withBasePath(coverPicture) alt=articleTitle)
+      .article-content.shell--narrow.prose(data-reader-pages)
+        != content
+      if folderData.length
+        section.course-playlist.shell--narrow(data-folder-playlist data-storage-key="fieldnotes:last-folder")
+          h2 Ressources du cours
+          if folderData.length > 1
+            nav.course-playlist-folders(role="tablist" aria-label="Dossiers du cours")
+              each folder, index in folderData
+                button.course-playlist-folder(type="button" role="tab" id=`folder-tab-${folder.slug}` aria-controls=`folder-panel-${folder.slug}` aria-selected=index === 0 ? "true" : "false" data-folder-tab=folder.slug)= folder.name
+          each folder, index in folderData
+            section.course-playlist-panel(id=`folder-panel-${folder.slug}` role="tabpanel" aria-labelledby=folderData.length > 1 ? `folder-tab-${folder.slug}` : null aria-label=folderData.length === 1 ? folder.name : null tabindex="0" data-folder-panel=folder.slug)
+              h3= folder.name
+              p.course-playlist-count= `${folder.count} ${folder.count === 1 ? "ressource" : "ressources"}`
+              ol.course-playlist-items
+                each resource, resourceIndex in folder.resources
+                  - const resourceUrl = resource.data["external-url"] || withBasePath(resource.url)
+                  - const externalTarget = resource.data["external-url"] ? "_blank" : null
+                  li(class=resourceIndex === folder.currentIndex ? "is-current" : null)
+                    if resourceIndex === folder.currentIndex
+                      span(aria-current="page")= resource.data.title || resource.fileSlug.replace(/-/g, " ")
+                    else
+                      a(href=resourceUrl target=externalTarget rel=externalTarget ? "noopener noreferrer" : null)= resource.data.title || resource.fileSlug.replace(/-/g, " ")
+              nav.course-playlist-navigation(aria-label=`Parcourir les ressources : ${folder.name}`)
+                if folder.previous
+                  - const previousExternal = folder.previous.data["external-url"]
+                  - const previousUrl = previousExternal || withBasePath(folder.previous.url)
+                  a(href=previousUrl target=previousExternal ? "_blank" : null rel=previousExternal ? "noopener noreferrer" : null) ← Précédent
+                if folder.next
+                  - const nextExternal = folder.next.data["external-url"]
+                  - const nextUrl = nextExternal || withBasePath(folder.next.url)
+                  a(href=nextUrl target=nextExternal ? "_blank" : null rel=nextExternal ? "noopener noreferrer" : null) Suivant →
+      footer.article-footer.shell--narrow
+        a.back-link(href=withBasePath("/r/")) ← Voir les articles

@@ -1,12 +1,7 @@
-const vertexUrl = new URL("./paper-crumple.vert.glsl", import.meta.url);
-const fragmentUrl = new URL("./paper-crumple.frag.glsl", import.meta.url);
-const vertices = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
+import { loadGlsl } from "./glsl-loader.js";
+import { webglPixelRatio } from "./webgl-budget.js";
 
-async function loadShader(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Unable to load paper shader: ${url.pathname}`);
-  return response.text();
-}
+const vertices = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
 
 function compileShader(gl, type, source) {
   const shader = gl.createShader(type);
@@ -43,8 +38,8 @@ export async function createPaperRenderer(page) {
   let isContextLost = false;
   try {
     const [vertexSource, fragmentSource] = await Promise.all([
-      loadShader(vertexUrl),
-      loadShader(fragmentUrl),
+      loadGlsl("../glsl/paper-crumple.vert.glsl", import.meta.url),
+      loadGlsl("../glsl/paper-crumple.frag.glsl", import.meta.url),
     ]);
     const vertexShader = compileShader(gl, gl.VERTEX_SHADER, vertexSource);
     const fragmentShader = compileShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
@@ -88,7 +83,7 @@ export async function createPaperRenderer(page) {
     time: gl.getUniformLocation(program, "uTime"),
   };
   const resize = () => {
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.4);
+    const pixelRatio = webglPixelRatio("interaction");
     const areaScale = Math.sqrt(1000000 / Math.max(1, page.clientWidth * page.clientHeight));
     const scale = Math.min(pixelRatio, areaScale);
     const width = Math.max(1, Math.round(page.clientWidth * scale));

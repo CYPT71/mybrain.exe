@@ -1,5 +1,6 @@
 import paperMotion from "./paper-crumple-motion.js";
 import { createPaperRenderer } from "./paper-webgl.js";
+import { createCrumpledBallRenderer, createDiscardSceneRenderer } from "./webgl-materials.js";
 
 const discardDuration = 1100;
 const paperBallDuration = 1740;
@@ -182,6 +183,7 @@ function createDiscardScene(pageBounds) {
   const core = document.createElement("span");
   core.className = "paper-ball-core";
   ballShape.append(core);
+  createCrumpledBallRenderer(ballShape, paperBallDuration);
   ball.append(ballShape);
   scene.append(trashcan, ball);
   document.body.append(scene);
@@ -217,6 +219,15 @@ function createDiscardScene(pageBounds) {
     { ...at(endX, endY - 18, 0.72, 420 + rollRotation), offset: 0.93 },
     { ...at(endX + 4, endY + 24, 0.14, 420 + rollRotation + 100, 0), offset: 1 },
   ];
+  const flightTrack = [
+    [startX, startY], [startX + 10, startY - 8], [startX + 24, dropY - 30], [startX + 34, dropY],
+    [startX + 40, bounceY], [middleX, dropY], [approachX, dropY], [endX, endY - 18], [endX + 4, endY + 24],
+  ].map(([x, y]) => ({ x, y }));
+  const sceneRenderer = createDiscardSceneRenderer(scene, flightTrack, { x: endX, y: endY }, paperBallDuration);
+  const finishScene = () => {
+    sceneRenderer?.destroy();
+    scene.remove();
+  };
 
   ball.style.left = `${startX}px`;
   ball.style.top = `${startY}px`;
@@ -228,7 +239,7 @@ function createDiscardScene(pageBounds) {
         easing: "linear",
         fill: "forwards",
       });
-      animation.onfinish = () => scene.remove();
+      animation.onfinish = finishScene;
       ballAnimated = true;
     } catch (error) {
       console.error("Unable to animate the crumpled paper ball.", error);
@@ -242,7 +253,7 @@ function createDiscardScene(pageBounds) {
       ball.style.top = `${endY + 24}px`;
       ball.style.transform = "translate(-50%, -50%) scale(.14) rotate(1080deg)";
       ball.style.opacity = "0";
-      window.setTimeout(() => scene.remove(), paperBallDuration + 80);
+      window.setTimeout(finishScene, paperBallDuration + 80);
     });
   }
 
@@ -265,8 +276,60 @@ function createDiscardScene(pageBounds) {
   return scene;
 }
 
+function returnAfterFold(page) {
+  const journalRoot = page.dataset.journalRoot;
+  const journalPath = journalRoot && new URL(journalRoot, location.href).pathname;
+
+  if (journalPath && location.pathname.startsWith(journalPath)) {
+    if (window.siteNavigate) window.siteNavigate(journalRoot);
+    else window.location.assign(journalRoot);
+    return;
+  }
+
+  if (history.length > 1) history.back();
+  else if (window.siteNavigate) window.siteNavigate(journalRoot || "/r/");
+  else window.location.assign(journalRoot || "/r/");
+}
+
+function navigateAfterDiscard(page, rootUrl) {
+  const destination = rootUrl || page.dataset.journalRoot || "/r/";
+  if (window.siteNavigate) window.siteNavigate(destination);
+  else window.location.assign(destination);
+}
+
+function discardPaper(page, rootUrl, pointer = { x: .5, y: .5 }) {
+  if (page.classList.contains("is-discarded")) return;
+  playPaperSound();
+  const bounds = page.getBoundingClientRect();
+  const ballRatio = Math.min(3.2, Math.max(.6, bounds.height / Math.max(1, bounds.width)));
+  page.classList.add("is-discarded");
+
+  if (reducedMotion.matches) {
+    page.style.setProperty("--paper-opacity", "0");
+    window.setTimeout(() => navigateAfterDiscard(page, rootUrl), 80);
+    return;
+  }
+
+  createDiscardScene(bounds);
+  if (typeof page.animate === "function") {
+    try {
+      page.animate(buildKeyframes(ballRatio), { duration: discardDuration, easing: "linear", fill: "forwards" });
+    } catch (error) {
+      console.error("Unable to animate the paper with Web Animations.", error);
+      runTransformFallback(page, ballRatio);
+    }
+  } else runTransformFallback(page, ballRatio);
+
+  animateCreases(page, pointer);
+  window.setTimeout(() => navigateAfterDiscard(page, rootUrl), paperBallDuration + 80);
+}
+
 document.addEventListener("site:navigation", syncSoundControls);
 syncSoundControls();
+window.addEventListener("mybrain:discard-reader", (event) => {
+  const { page, href } = event.detail || {};
+  if (page instanceof HTMLElement) discardPaper(page, href);
+});
 
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element)) return;
@@ -284,12 +347,10 @@ document.addEventListener("click", (event) => {
   if (control.matches("[data-paper-back]")) {
     if (page.classList.contains("is-folding")) return;
     page.classList.add("is-folding");
-    window.setTimeout(() => history.length > 1 ? history.back() : window.siteNavigate?.("/r/"), reducedMotion.matches ? 0 : 460);
+    window.setTimeout(() => returnAfterFold(page), reducedMotion.matches ? 0 : 460);
     return;
   }
 
-  if (page.classList.contains("is-discarded")) return;
-  playPaperSound();
   if (!reducedMotion.matches && typeof navigator.vibrate === "function") {
     try {
       navigator.vibrate([12, 16, 24]);
@@ -301,32 +362,5 @@ document.addEventListener("click", (event) => {
   const pointer = event.clientX || event.clientY
     ? pointerInPage(page, event.clientX, event.clientY)
     : { x: 0.5, y: 0.5 };
-  const bounds = page.getBoundingClientRect();
-  const ballRatio = Math.min(3.2, Math.max(0.6, bounds.height / Math.max(1, bounds.width)));
-  page.classList.add("is-discarded");
-
-  if (reducedMotion.matches) {
-    page.style.setProperty("--paper-opacity", "0");
-    window.setTimeout(() => window.siteNavigate?.(control.dataset.rootUrl), 80);
-    return;
-  }
-
-  createDiscardScene(bounds);
-  if (typeof page.animate === "function") {
-    try {
-      page.animate(buildKeyframes(ballRatio), {
-        duration: discardDuration,
-        easing: "linear",
-        fill: "forwards",
-      });
-    } catch (error) {
-      console.error("Unable to animate the paper with Web Animations.", error);
-      runTransformFallback(page, ballRatio);
-    }
-  } else {
-    runTransformFallback(page, ballRatio);
-  }
-
-  animateCreases(page, pointer);
-  window.setTimeout(() => window.siteNavigate?.(control.dataset.rootUrl), paperBallDuration + 80);
+  discardPaper(page, control.dataset.rootUrl, pointer);
 });

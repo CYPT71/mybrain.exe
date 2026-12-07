@@ -1,3 +1,5 @@
+import { createPageCurlRenderer } from "./reader-page-curl-webgl.js";
+
 const storageKey = "mybrain:reader-scale";
 const minimumScale = 0.9;
 const maximumScale = 1.2;
@@ -24,6 +26,7 @@ let readerExpansionBounds;
 let wheelGestureTimer;
 let wheelGestureDelta = 0;
 const originalPageNodes = new WeakMap();
+const pageTurnDuration = 760;
 
 function readScale() {
   try {
@@ -410,6 +413,96 @@ function createReaderSpreads(container, pageElements, pageHeight) {
   return spreads;
 }
 
+function capturePaginationAnchor(content, sourceNodes) {
+  const priorPages = content.querySelector(".reader-page");
+  const previousReaderPages = priorPages?.closest(".reader-pages");
+  const previousReaderBounds = previousReaderPages?.getBoundingClientRect();
+  const activeSpread = previousReaderPages?.querySelector(".reader-spread.is-active");
+  const visibleNodes = priorPages
+    ? [...(activeSpread?.querySelectorAll(".reader-page-content > *") || [])]
+    : sourceNodes.filter((node) => node instanceof Element && node.isConnected);
+  const anchor = visibleNodes.find((node) => {
+    const bounds = node.getBoundingClientRect();
+    return previousReaderBounds
+      ? bounds.bottom > previousReaderBounds.top && bounds.top < previousReaderBounds.bottom
+      : bounds.bottom > 0 && bounds.top < window.innerHeight;
+  }) || visibleNodes[0];
+  const bounds = anchor?.getBoundingClientRect();
+  return {
+    priorPages,
+    previousReaderPages,
+    sourceIndex: anchor ? readerSourceIndices.get(anchor) ?? sourceNodes.indexOf(anchor) : -1,
+    sourceOffset: anchor ? readerSourceOffsets.get(anchor) ?? 0 : 0,
+    top: bounds ? previousReaderBounds
+      ? bounds.top - (previousReaderBounds.top + previousReaderPages.clientTop)
+      : bounds.top : undefined,
+  };
+}
+
+function createReaderPages(content, pageHeight) {
+  const pages = document.createElement("div");
+  pages.className = "reader-pages";
+  pages.id = "reader-pages";
+  pages.tabIndex = 0;
+  pages.setAttribute("role", "region");
+  pages.setAttribute("aria-label", "Livre paginé. Utilisez les flèches ou le défilement pour tourner les doubles-pages.");
+  pages.style.setProperty("--reader-page-height", `${pageHeight}px`);
+  pages.addEventListener("wheel", handleReaderWheel, { passive: false });
+  content.replaceChildren(pages);
+  return pages;
+}
+
+function addReaderUnit(currentPage, unit, pages, pageHeight, sourceNodes) {
+  if (!currentPage) currentPage = createReaderPage(pages, pageHeight);
+  const previousChildren = currentPage.content.childNodes.length;
+  unit.forEach((node) => {
+    if (node instanceof Element) {
+      readerSourceIndices.set(node, sourceNodes.indexOf(node));
+      readerSourceOffsets.set(node, 0);
+    }
+  });
+  currentPage.content.append(...unit);
+  if (currentPage.content.scrollHeight <= currentPage.content.clientHeight) return currentPage;
+
+  currentPage.content.replaceChildren(...[...currentPage.content.childNodes].filter((node) => !unit.includes(node)));
+  if (previousChildren > 0) {
+    currentPage = createReaderPage(pages, pageHeight);
+    currentPage.content.append(...unit);
+    if (currentPage.content.scrollHeight <= currentPage.content.clientHeight) return currentPage;
+    currentPage.content.replaceChildren(...[...currentPage.content.childNodes].filter((node) => !unit.includes(node)));
+  }
+
+  const splitPage = paginateOversizedUnit(currentPage, unit, pages, pageHeight, sourceNodes);
+  if (splitPage) return splitPage;
+  currentPage.content.append(
+    ...(containsMermaidDiagram(unit) ? unit : [createOverflowReveal(unit, sourceNodes)]),
+  );
+  return undefined;
+}
+
+function restorePaginationAnchor(pages, spreads, anchor) {
+  const renderedAnchor = anchor.sourceIndex < 0
+    ? undefined
+    : [...pages.querySelectorAll(".reader-page-content > *")]
+      .filter((node) => readerSourceIndices.get(node) === anchor.sourceIndex)
+      .sort((left, right) => Math.abs((readerSourceOffsets.get(left) ?? 0) - anchor.sourceOffset)
+        - Math.abs((readerSourceOffsets.get(right) ?? 0) - anchor.sourceOffset))[0];
+  const anchorSpreadIndex = renderedAnchor ? spreads.indexOf(renderedAnchor.closest(".reader-spread")) : -1;
+  readerSpreadIndex = anchorSpreadIndex >= 0 ? anchorSpreadIndex : 0;
+  spreads.forEach((spread, index) => {
+    const isActive = index === readerSpreadIndex;
+    spread.classList.toggle("is-active", isActive);
+    spread.setAttribute("aria-hidden", String(!isActive));
+  });
+
+  if (!anchor.priorPages || !renderedAnchor?.isConnected || !Number.isFinite(anchor.top)) return;
+  const readerTop = anchor.previousReaderPages
+    ? pages.getBoundingClientRect().top + pages.clientTop
+    : 0;
+  const shift = renderedAnchor.getBoundingClientRect().top - (readerTop + anchor.top);
+  if (Math.abs(shift) > 1) window.scrollBy(0, shift);
+}
+
 function paginateContent(content) {
   if (!content?.isConnected) return;
   if (!content.hasAttribute("data-reader-pages")) {
@@ -424,74 +517,15 @@ function paginateContent(content) {
 
   const sourceNodes = originalPageNodes.get(content) || [...content.childNodes];
   originalPageNodes.set(content, sourceNodes);
-  const priorPages = content.querySelector(".reader-page");
-  const previousReaderPages = priorPages?.closest(".reader-pages");
-  const previousReaderBounds = previousReaderPages?.getBoundingClientRect();
-  const activeSpread = previousReaderPages?.querySelector(".reader-spread.is-active");
-  const visibleNodes = priorPages
-    ? [...(activeSpread?.querySelectorAll(".reader-page-content > *") || [])]
-    : sourceNodes.filter((node) => node instanceof Element && node.isConnected);
-  const anchor = visibleNodes.find((node) => {
-    const bounds = node.getBoundingClientRect();
-    return previousReaderBounds
-      ? bounds.bottom > previousReaderBounds.top && bounds.top < previousReaderBounds.bottom
-      : bounds.bottom > 0 && bounds.top < window.innerHeight;
-  }) || visibleNodes[0];
-  const anchorSourceIndex = anchor
-    ? readerSourceIndices.get(anchor) ?? sourceNodes.indexOf(anchor)
-    : -1;
-  const anchorSourceOffset = anchor ? readerSourceOffsets.get(anchor) ?? 0 : 0;
-  const anchorBounds = anchor?.getBoundingClientRect();
-  const anchorTop = anchorBounds
-    ? previousReaderBounds
-      ? anchorBounds.top - (previousReaderBounds.top + previousReaderPages.clientTop)
-      : anchorBounds.top
-    : undefined;
-
-  const isViewportReader = activeArticle?.classList.contains("is-reader-expanded");
-  const pageHeight = isViewportReader
+  const anchor = capturePaginationAnchor(content, sourceNodes);
+  const pageHeight = activeArticle?.classList.contains("is-reader-expanded")
     ? Math.max(420, Math.min(860, window.innerHeight - 96))
     : Math.max(420, Math.min(780, window.innerHeight - 300));
-  const pages = document.createElement("div");
-  pages.className = "reader-pages";
-  pages.id = "reader-pages";
-  pages.tabIndex = 0;
-  pages.setAttribute("role", "region");
-  pages.setAttribute("aria-label", "Livre paginé. Utilisez les flèches ou le défilement pour tourner les doubles-pages.");
-  pages.style.setProperty("--reader-page-height", `${pageHeight}px`);
-  pages.addEventListener("wheel", handleReaderWheel, { passive: false });
-  content.replaceChildren(pages);
+  const pages = createReaderPages(content, pageHeight);
 
   let currentPage;
   for (const unit of getReaderUnits(sourceNodes)) {
-    if (!currentPage) currentPage = createReaderPage(pages, pageHeight);
-    const previousChildren = currentPage.content.childNodes.length;
-    unit.forEach((node) => {
-      if (node instanceof Element) {
-        readerSourceIndices.set(node, sourceNodes.indexOf(node));
-        readerSourceOffsets.set(node, 0);
-      }
-    });
-    currentPage.content.append(...unit);
-
-    if (currentPage.content.scrollHeight <= currentPage.content.clientHeight) continue;
-
-    currentPage.content.replaceChildren(...[...currentPage.content.childNodes].filter((node) => !unit.includes(node)));
-    if (previousChildren > 0) {
-      currentPage = createReaderPage(pages, pageHeight);
-      currentPage.content.append(...unit);
-      if (currentPage.content.scrollHeight <= currentPage.content.clientHeight) continue;
-      currentPage.content.replaceChildren(...[...currentPage.content.childNodes].filter((node) => !unit.includes(node)));
-    }
-
-    const pageForOversizedUnit = currentPage;
-    currentPage = paginateOversizedUnit(pageForOversizedUnit, unit, pages, pageHeight, sourceNodes);
-    if (!currentPage) {
-      pageForOversizedUnit.content.append(
-        ...(containsMermaidDiagram(unit) ? unit : [createOverflowReveal(unit, sourceNodes)]),
-      );
-      currentPage = undefined;
-    }
+    currentPage = addReaderUnit(currentPage, unit, pages, pageHeight, sourceNodes);
   }
 
   const pageElements = [...pages.children];
@@ -517,32 +551,9 @@ function paginateContent(content) {
     });
   }
 
-  const renderedAnchor = anchorSourceIndex < 0
-    ? undefined
-    : [...pages.querySelectorAll(".reader-page-content > *")]
-      .filter((node) => readerSourceIndices.get(node) === anchorSourceIndex)
-      .sort((left, right) => Math.abs((readerSourceOffsets.get(left) ?? 0) - anchorSourceOffset)
-        - Math.abs((readerSourceOffsets.get(right) ?? 0) - anchorSourceOffset))[0];
-  const anchorSpreadIndex = renderedAnchor
-    ? spreads.indexOf(renderedAnchor.closest(".reader-spread"))
-    : -1;
-  readerSpreadIndex = anchorSpreadIndex >= 0 ? anchorSpreadIndex : 0;
-  spreads.forEach((spread, index) => {
-    const isActive = index === readerSpreadIndex;
-    spread.classList.toggle("is-active", isActive);
-    spread.setAttribute("aria-hidden", String(!isActive));
-  });
+  restorePaginationAnchor(pages, spreads, anchor);
   document.documentElement.classList.toggle("is-paged-reader", spreads.length > 0);
   updateReaderPageControls();
-
-  if (priorPages && previousReaderPages && renderedAnchor?.isConnected && Number.isFinite(anchorTop)) {
-    const readerTop = pages.getBoundingClientRect().top + pages.clientTop;
-    const shift = renderedAnchor.getBoundingClientRect().top - (readerTop + anchorTop);
-    if (Math.abs(shift) > 1) window.scrollBy(0, shift);
-  } else if (priorPages && renderedAnchor?.isConnected && Number.isFinite(anchorTop)) {
-    const shift = renderedAnchor.getBoundingClientRect().top - anchorTop;
-    if (Math.abs(shift) > 1) window.scrollBy(0, shift);
-  }
   scheduleUpdate();
 }
 
@@ -569,18 +580,21 @@ function updateFocusControl(article) {
 
 function updateReaderExpandControl(article) {
   const expanded = article.classList.contains("is-reader-expanded");
-  const button = article.querySelector("[data-reader-expand]");
-  if (!button) return;
-
-  button.textContent = expanded ? "Fermer" : "Ouvrir le lecteur";
-  button.setAttribute("aria-label", expanded ? "Fermer le lecteur et revenir à l’article" : "Ouvrir le lecteur");
-  button.setAttribute("aria-expanded", String(expanded));
+  article.querySelectorAll("[data-reader-expand]").forEach((button) => {
+    if (!button.classList.contains("reader-close-book")) {
+      button.textContent = expanded ? "Fermer" : "Ouvrir le lecteur";
+    }
+    button.setAttribute("aria-label", expanded ? "Fermer le livre et revenir à l’article" : "Ouvrir le lecteur");
+    button.setAttribute("aria-expanded", String(expanded));
+  });
 }
 
 function updateFullscreenControl(article) {
   const button = article?.querySelector("[data-reader-fullscreen]");
-  if (!button) return;
   const active = (document.fullscreenElement || document.webkitFullscreenElement) === article;
+  document.documentElement.classList.toggle("is-reader-fullscreen", active);
+  document.body.classList.toggle("is-reader-fullscreen", active);
+  if (!button) return;
   button.setAttribute("aria-pressed", String(active));
   button.textContent = active ? "Quitter le plein écran" : "Plein écran";
   button.setAttribute("aria-label", active ? "Quitter le plein écran" : "Ouvrir le livre en plein écran");
@@ -700,6 +714,40 @@ function updateReadingPosition() {
   });
 }
 
+function cloneTurnLeafNode(node) {
+  if (node instanceof Element && (node.matches(".mermaid-diagram") || node.querySelector(".mermaid-diagram"))) {
+    const placeholder = document.createElement("div");
+    placeholder.className = "reader-turn-embed-placeholder";
+    return placeholder;
+  }
+  const clone = node.cloneNode(true);
+  if (clone instanceof Element) {
+    clone.removeAttribute("id");
+    clone.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+    clone.querySelectorAll("a, button, input, select, textarea, [tabindex]").forEach((element) => {
+      element.setAttribute("tabindex", "-1");
+    });
+  }
+  return clone;
+}
+
+function createTurnLeafFace(faceClass, sourcePage) {
+  const face = document.createElement("div");
+  face.className = `reader-turn-leaf-face ${faceClass}`;
+  const sourceContent = sourcePage?.querySelector(".reader-page-content");
+  const sourceFooter = sourcePage?.querySelector(".reader-page-footer");
+  const content = document.createElement("div");
+  content.className = "reader-turn-leaf-content";
+  if (sourceContent) content.append(...[...sourceContent.childNodes].map(cloneTurnLeafNode));
+  face.append(content);
+  if (sourceFooter) {
+    const footer = sourceFooter.cloneNode(true);
+    footer.removeAttribute("id");
+    face.append(footer);
+  }
+  return face;
+}
+
 function navigateReaderSpread(direction) {
   const readerPages = activeContent?.querySelector(".reader-pages");
   if (!readerPages) return;
@@ -717,7 +765,10 @@ function navigateReaderSpread(direction) {
   const turningPage = currentSpread.querySelector(
     turnsForward ? ".reader-page--right:not(.reader-page--blank)" : ".reader-page--left:not(.reader-page--blank)",
   );
-  if (!turningPage) return;
+  const landingPage = targetSpread.querySelector(
+    turnsForward ? ".reader-page--left:not(.reader-page--blank)" : ".reader-page--right:not(.reader-page--blank)",
+  );
+  if (!turningPage || !landingPage) return;
 
   const pagesBounds = readerPages.getBoundingClientRect();
   const pageBounds = turningPage.getBoundingClientRect();
@@ -728,21 +779,9 @@ function navigateReaderSpread(direction) {
   leaf.style.top = `${pageBounds.top - pagesBounds.top}px`;
   leaf.style.width = `${pageBounds.width}px`;
   leaf.style.height = `${pageBounds.height}px`;
-  const front = turningPage.cloneNode(true);
-  front.className = "reader-turn-leaf-face reader-turn-leaf-face--front";
-  // SVG diagrams contain internal id references. Duplicating then stripping their
-  // ids breaks Mermaid; keeping a second live SVG also makes the compositor work
-  // far too hard during a turn. The leaf is a material impression, not a second
-  // interactive document, so use a quiet paper placeholder for heavy embeds.
-  front.querySelectorAll(".mermaid-diagram, .three-shader-card, canvas, video").forEach((element) => {
-    const placeholder = document.createElement("div");
-    placeholder.className = "reader-turn-embed-placeholder";
-    placeholder.setAttribute("aria-hidden", "true");
-    element.replaceWith(placeholder);
-  });
-  front.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
-  const back = document.createElement("div");
-  back.className = "reader-turn-leaf-face reader-turn-leaf-face--back";
+  leaf.style.setProperty("--reader-turn-duration", `${pageTurnDuration}ms`);
+  const front = createTurnLeafFace("reader-turn-leaf-face--front", turningPage);
+  const back = createTurnLeafFace("reader-turn-leaf-face--back", landingPage);
   leaf.append(front, back);
 
   pageTurnInProgress = true;
@@ -751,9 +790,21 @@ function navigateReaderSpread(direction) {
   targetSpread.classList.add("is-underlay");
   turningPage.classList.add("is-turn-source");
   readerPages.append(leaf);
+  const curlRenderer = createPageCurlRenderer(leaf, turnsForward);
+  const startedAt = performance.now();
+  let curlFrame;
+  const animateCurl = (now) => {
+    const progress = Math.min(1, (now - startedAt) / pageTurnDuration);
+    const eased = progress < .5 ? 2 * progress * progress : 1 - ((-2 * progress + 2) ** 2) / 2;
+    curlRenderer?.render(eased, now - startedAt);
+    if (progress < 1) curlFrame = window.requestAnimationFrame(animateCurl);
+  };
+  curlFrame = window.requestAnimationFrame(animateCurl);
 
   const finishTurn = () => {
     window.clearTimeout(pageTurnTimer);
+    window.cancelAnimationFrame(curlFrame);
+    curlRenderer?.destroy();
     leaf.remove();
     turningPage.classList.remove("is-turn-source");
     if (!readerPages.contains(targetSpread)) {
@@ -780,7 +831,7 @@ function navigateReaderSpread(direction) {
   leaf.addEventListener("animationend", (event) => {
     if (event.target === leaf) finishTurn();
   }, { once: true });
-  pageTurnTimer = window.setTimeout(finishTurn, 1080);
+  pageTurnTimer = window.setTimeout(finishTurn, pageTurnDuration + 260);
 }
 
 function updateReaderPageControls() {
@@ -827,36 +878,41 @@ function handleReaderWheel(event) {
   }, 130);
 }
 
-function handleReaderNavigation(event) {
+function closeReaderFromEscape(event) {
   if (event.key === "Escape" && activeArticle?.classList.contains("is-reader-expanded")) {
-    if (document.fullscreenElement) return;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
     if (document.querySelector("dialog[open]")) return;
     event.preventDefault();
     closeExpandedReader(activeArticle);
-    return;
+    return true;
   }
+  return false;
+}
 
-  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-  const readerPages = activeContent?.querySelector(".reader-pages");
-  if (!readerPages || window.matchMedia("(max-width: 820px)").matches) return;
+function getReaderNavigationDirection(event) {
+  if (["ArrowDown", "ArrowRight", "PageDown"].includes(event.key)) return 1;
+  if (["ArrowUp", "ArrowLeft", "PageUp"].includes(event.key)) return -1;
+  return event.key === " " ? (event.shiftKey ? -1 : 1) : 0;
+}
 
+function readerNavigationIsAvailable(event, readerPages) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return false;
+  if (window.matchMedia("(max-width: 820px)").matches) return false;
   const bounds = readerPages.getBoundingClientRect();
-  if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
-
-  const direction = event.key === "ArrowDown" || event.key === "ArrowRight" || event.key === "PageDown"
-    ? 1
-    : event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key === "PageUp"
-      ? -1
-      : event.key === " "
-        ? event.shiftKey ? -1 : 1
-        : 0;
-  if (!direction) return;
-
+  if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return false;
   const target = event.target instanceof Element ? event.target : undefined;
-  if (target?.closest("button, input, textarea, select, summary, [contenteditable='true'], [role='button'], [role='slider']")) return;
-  if (target?.closest(".reader-page-content table")) return;
-  if (target?.closest("a[href]") && !readerPages.contains(target)) return;
-  if (window.getSelection()?.isCollapsed === false) return;
+  if (target?.closest("button, input, textarea, select, summary, [contenteditable='true'], [role='button'], [role='slider']")) return false;
+  if (target?.closest(".reader-page-content table")) return false;
+  if (target?.closest("a[href]") && !readerPages.contains(target)) return false;
+  return window.getSelection()?.isCollapsed !== false;
+}
+
+function handleReaderNavigation(event) {
+  if (closeReaderFromEscape(event)) return;
+  const readerPages = activeContent?.querySelector(".reader-pages");
+  if (!readerPages || !readerNavigationIsAvailable(event, readerPages)) return;
+  const direction = getReaderNavigationDirection(event);
+  if (!direction) return;
 
   event.preventDefault();
   navigateReaderSpread(direction);
@@ -876,6 +932,8 @@ function initializeArticle() {
   window.clearTimeout(readerScrollRestoreTimer);
   activeArticle?.classList.remove("is-reader-expanded", "is-reader-opening", "is-reader-closing");
   document.body.classList.remove("is-reader-expanded");
+  document.documentElement.classList.remove("is-reader-fullscreen");
+  document.body.classList.remove("is-reader-fullscreen");
   pageResizeObserver?.disconnect();
   observedPageNodes = new WeakSet();
   pageResizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(schedulePagination) : undefined;
@@ -897,11 +955,25 @@ function initializeArticle() {
   updateFullscreenControl(activeArticle);
   paginateContent(activeContent);
   updateReadingPosition();
-  if (window.matchMedia("(min-width: 700px)").matches) toggleExpandedReader(activeArticle);
 }
 
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element) || !activeArticle?.contains(event.target)) return;
+  const closeLink = event.target.closest("[data-reader-close]");
+  if (closeLink instanceof HTMLAnchorElement) {
+    event.preventDefault();
+    const discardAndReturn = () => window.dispatchEvent(new CustomEvent("mybrain:discard-reader", {
+      detail: { page: activeArticle, href: closeLink.href },
+    }));
+    const fullscreenArticle = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fullscreenArticle) {
+      const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
+      Promise.resolve(exitFullscreen?.call(document)).finally(discardAndReturn);
+    } else {
+      discardAndReturn();
+    }
+    return;
+  }
   const button = event.target.closest("[data-reader-font], [data-reader-focus], [data-reader-expand], [data-reader-fullscreen], [data-reader-previous], [data-reader-next]");
   if (button?.matches("[data-reader-previous]")) {
     navigateReaderSpread(-1);
