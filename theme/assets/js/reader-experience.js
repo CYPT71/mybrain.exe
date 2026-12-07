@@ -846,7 +846,7 @@ function updateReaderPageControls() {
 function handleReaderWheel(event) {
   if (event.ctrlKey) return;
   const target = event.target instanceof Element ? event.target : undefined;
-  if (target?.closest(".reader-overflow-reveal")) return;
+  if (target?.closest(".reader-overflow-reveal, .mermaid-diagram, pre, table")) return;
   const table = target?.closest(".reader-page-content table");
   const horizontalTableDelta = event.deltaX || (event.shiftKey ? event.deltaY : 0);
   if (table && table.scrollWidth > table.clientWidth && horizontalTableDelta) {
@@ -902,7 +902,7 @@ function readerNavigationIsAvailable(event, readerPages) {
   if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return false;
   const target = event.target instanceof Element ? event.target : undefined;
   if (target?.closest("button, input, textarea, select, summary, [contenteditable='true'], [role='button'], [role='slider']")) return false;
-  if (target?.closest(".reader-page-content table")) return false;
+  if (target?.closest(".reader-page-content table, .mermaid-diagram, pre")) return false;
   if (target?.closest("a[href]") && !readerPages.contains(target)) return false;
   return window.getSelection()?.isCollapsed !== false;
 }

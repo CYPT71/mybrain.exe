@@ -404,6 +404,7 @@ async function documentInlineImages(file) {
       Buffer.from(await imageResponse.arrayBuffer()),
       extension,
     );
+    console.log("image", image)
     images.push({
       ...image,
       alt: markdownAltText(embeddedObject.description || embeddedObject.title),

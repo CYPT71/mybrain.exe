@@ -4,7 +4,6 @@ debug: false
 connectors:
   google-drive:
     enabled: true
-    priority: 10
     slides: true
     frontmatter-table-required: false
     code-mapping:
@@ -24,7 +23,6 @@ connectors:
 
   git:
     enabled: false
-    priority: 20
     repository: git@github.com:example/content.git
     branch: main
     source: content
@@ -32,7 +30,6 @@ connectors:
 
   github:
     enabled: false
-    priority: 30
     repository: owner/content
     branch: main
     source: content
