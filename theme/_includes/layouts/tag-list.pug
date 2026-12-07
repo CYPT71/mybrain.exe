@@ -5,9 +5,11 @@ block content
   - const tagHue = tagPage.metadata.hue
   section.archive-page.shell(class=tagHue !== undefined ? "has-tag-hue" : null style=tagHue !== undefined ? `--tag-hue: ${tagHue}` : null)
     header.page-intro
+      a.back-link(href=withBasePath("/r/")) ← Tous les articles
       p.eyebrow Le thème
       h1= tagPage.name
       p.page-description= tagPage.metadata.description || "Articles associés à ce thème."
+      a.article-filter-chip.article-filter-chip--all(href=withBasePath("/r/")) Voir tous les articles
 
     if articles.length
       .post-grid

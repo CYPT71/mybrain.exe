@@ -11,7 +11,11 @@ function updateReadingPosition() {
 function initializeReveals() {
   if (reducedMotion) return;
   document.body.classList.add("reading-ready");
-  document.querySelectorAll(revealSelector).forEach(item => { item.dataset.roomReveal = ""; });
+  document.querySelectorAll(revealSelector).forEach((item, index) => {
+    item.dataset.roomReveal = "";
+    // Keep the entrance rhythmic without making a long page wait for its last item.
+    item.style.setProperty("--scene-index", String(index % 8));
+  });
   revealObserver ??= new IntersectionObserver(entries => entries.forEach(({ target, isIntersecting }) => {
     if (isIntersecting) target.classList.add("is-in-view");
   }), { rootMargin: "0px 0px -5%", threshold: .08 });

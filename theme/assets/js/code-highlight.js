@@ -7,7 +7,7 @@ function createCodeDialog() {
   if (codeDialog) return codeDialog;
   codeDialog = document.createElement("dialog");
   codeDialog.className = "code-reader-dialog";
-  codeDialog.innerHTML = `<article class="code-reader-sheet"><header class="code-reader-header"><p class="code-reader-eyebrow">Extrait de carnet</p><span class="code-reader-language" data-code-reader-language></span><button type="button" class="code-reader-close" data-code-reader-close aria-label="Fermer le code">Fermer ×</button></header><div class="code-reader-content" data-code-reader-content></div><p class="code-reader-hint">Échap pour refermer</p></article>`;
+  codeDialog.innerHTML = `<article class="code-reader-sheet"><header class="code-reader-header"><p class="code-reader-eyebrow">Extrait de carnet</p><span class="code-reader-language" data-code-reader-language></span><button type="button" class="code-reader-close" data-code-reader-close aria-label="Fermer le code" title="Fermer (Échap)"><span aria-hidden="true">×</span></button></header><div class="code-reader-content" data-code-reader-content></div><p class="code-reader-hint">Échap pour refermer</p></article>`;
   codeDialog.addEventListener("click", (event) => {
     if (event.target === codeDialog || event.target.closest("[data-code-reader-close]")) codeDialog.close();
   });
@@ -23,11 +23,17 @@ function openCode(block, trigger) {
   const dialog = createCodeDialog();
   const content = dialog.querySelector("[data-code-reader-content]");
   const language = dialog.querySelector("[data-code-reader-language]");
-  const clone = block.cloneNode(true);
-  clone.removeAttribute("id");
-  clone.removeAttribute("data-highlighted");
-  content.replaceChildren(clone);
   const languageClass = [...block.classList].find((name) => name.startsWith("language-"));
+  // Pagination can move the original node; always build a clean, highlighted
+  // copy for the enlarged view so its syntax colours remain intact.
+  const clone = document.createElement("code");
+  clone.className = [...block.classList].filter((name) => name !== "hljs").join(" ");
+  clone.textContent = block.textContent;
+  if (languageClass) hljs.highlightElement(clone);
+  const pre = document.createElement("pre");
+  pre.className = "code-highlight";
+  pre.append(clone);
+  content.replaceChildren(pre);
   language.textContent = languageClass ? languageClass.replace("language-", "") : "texte";
   lastTrigger = trigger;
   document.body.classList.add("is-code-reader-open");

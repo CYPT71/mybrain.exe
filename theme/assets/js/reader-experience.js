@@ -731,7 +731,7 @@ function navigateReaderSpread(direction) {
   turningPage.addEventListener("animationend", (event) => {
     if (event.target === turningPage && event.animationName === animationName) finishTurn();
   }, { once: true });
-  pageTurnTimer = window.setTimeout(finishTurn, 800);
+  pageTurnTimer = window.setTimeout(finishTurn, 520);
 }
 
 function handleReaderWheel(event) {
