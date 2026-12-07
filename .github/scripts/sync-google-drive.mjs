@@ -573,6 +573,14 @@ function cleanGoogleMarkdown(markdown) {
     .replace(/[\u0000-\u0008\u000E-\u001F\u007F]/g, "");
 }
 
+function coverPictureSource(value) {
+  if (typeof value !== "string") return value;
+  // A Google Docs metadata table can contain a Markdown image. The theme's
+  // img element needs the URL itself, not the `![alt](url)` expression.
+  const markdownImage = value.trim().match(/^!\[[^\]]*\]\(\s*<?([^\s)>]+)>?(?:\s+["'][^"']*["'])?\s*\)$/);
+  return markdownImage ? markdownImage[1] : value;
+}
+
 function withFrontMatter(document, markdown, folderTags = []) {
   markdown = markdown.trimStart();
   const tableFrontMatter = extractLeadingTableFrontMatter(markdown, arrayFields);
@@ -585,7 +593,7 @@ function withFrontMatter(document, markdown, folderTags = []) {
   // A table deliberately authored in the document is authoritative. The
   // repository registry is only a fallback for documents without front matter.
   const metadata = tableFrontMatter?.metadata || contentMetadata[document.id] || {};
-  const coverPicture = metadata["cover-picture"] || metadata["cover-image"];
+  const coverPicture = coverPictureSource(metadata["cover-picture"] || metadata["cover-image"]);
   const tags = [...new Set([...(Array.isArray(metadata.tags) ? metadata.tags : []), ...folderTags])];
   const body = tableFrontMatter?.markdown || markdown;
   const date = normalizeDate(
@@ -706,7 +714,10 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceD
       const embeddedImages = isDocument
         ? await documentInlineImages(file, relativePath)
         : presentationInlineImages(file, relativePath);
-      const mappedMarkdown = replaceCodeFenceLanguages(cleanGoogleMarkdown(sourceMarkdown), codeMappings);
+      const mappedMarkdown = rewriteEmbeddedImageLinks(
+        replaceCodeFenceLanguages(cleanGoogleMarkdown(sourceMarkdown), codeMappings),
+        embeddedImages,
+      );
       const content = withFrontMatter(
         file,
         moveComponentAfterFirstHeading(mappedMarkdown, "three-shader-card"),
@@ -717,7 +728,7 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceD
       } else {
         const changed = await writeTheFile(
           insideContent(relativePath),
-          rewriteEmbeddedImageLinks(content, embeddedImages),
+          content,
         );
         console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
       }
