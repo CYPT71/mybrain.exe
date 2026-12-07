@@ -4,6 +4,7 @@ debug: false
 connectors:
   google-drive:
     enabled: true
+    documents: true
     slides: true
     frontmatter-table-required: false
     code-mapping:

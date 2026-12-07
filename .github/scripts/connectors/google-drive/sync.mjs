@@ -5,9 +5,10 @@ import {
   coerceFrontMatterArrays,
   extractLeadingTableFrontMatter,
   moveComponentAfterFirstHeading,
-} from "./google-drive-frontmatter.mjs";
+} from "./frontmatter.mjs";
 import { parseCodeMappings, replaceCodeFenceLanguages } from "./code-fence-mapping.mjs";
-import { configList, configValue, connectorConfig, yamlBlock } from "./connector-config.mjs";
+import { configList, configValue, connectorConfig, yamlBlock } from "../core/config.mjs";
+import { connectorSubmodule } from "../core/modules.mjs";
 
 const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim();
 const serviceAccountJson = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
@@ -23,8 +24,6 @@ const metadataFile = path.resolve(".github/google-drive-content-metadata.json");
 const cacheMetadataFile = path.join(googleDriveCacheDirectory, "metadata.json");
 const embeddedImagesMetadataFile = path.join(googleDriveCacheDirectory, "embedded-images.json");
 const arrayFieldsFile = path.join(googleDriveCacheDirectory, "array-fields.json");
-const googleDocumentMimeType = "application/vnd.google-apps.document";
-const googlePresentationMimeType = "application/vnd.google-apps.presentation";
 const googleFolderMimeType = "application/vnd.google-apps.folder";
 const embeddedImagesMetadataVersion = 7;
 
@@ -71,8 +70,19 @@ try {
 }
 
 const googleConfig = await connectorConfig("google-drive");
+const googleDocsModule = connectorSubmodule("google-drive", "google-docs");
+const googleSlidesModule = connectorSubmodule("google-drive", "google-slides");
 const codeMappings = parseCodeMappings(googleConfig);
-const slidesEnabled = configValue(googleConfig, "slides") === "true";
+const googleDocsEnabled = configValue(
+  googleConfig,
+  googleDocsModule.configKey,
+  String(googleDocsModule.defaultEnabled),
+) === "true";
+const slidesEnabled = configValue(
+  googleConfig,
+  googleSlidesModule.configKey,
+  String(googleSlidesModule.defaultEnabled),
+) === "true";
 const frontmatterBoardForced = configValue(googleConfig, "frontmatter-table-required") === "true";
 const flattenConfig = yamlBlock(googleConfig, "flatten");
 const cacheConfig = yamlBlock(googleConfig, "cache");
@@ -114,7 +124,7 @@ try {
 }
 const arrayFields = new Set(learnedArrayFields);
 console.log(`Loaded ${codeMappings.size} code language mapping(s).`);
-console.log(`Importing Google Slides: ${slidesEnabled}.`);
+console.log(`Importing Google Docs: ${googleDocsEnabled}; Google Slides: ${slidesEnabled}.`);
 console.log(`Requiring a leading metadata table: ${frontmatterBoardForced}.`);
 console.log(`Keeping ${excludedFlattenPaths.size} path(s) unflattened.`);
 console.log(`Caching all files: ${cacheAllFiles}; rclone folders: ${cachedFolders.size}.`);
@@ -617,6 +627,53 @@ function coverPictureSource(value) {
   return markdownImage ? markdownImage[1] : value;
 }
 
+const reservedFrontMatterFields = new Set([
+  "title",
+  "date",
+  "eyebrow",
+  "cover-picture",
+  "cover-image",
+  "tags",
+  "author",
+  "description",
+  "layout",
+  "google-drive-id",
+  "source-url",
+]);
+
+function additionalFrontMatterFields(metadata) {
+  return Object.entries(metadata)
+    .filter(([key, value]) => !reservedFrontMatterFields.has(key) && value !== undefined && value !== null && value !== "")
+    .flatMap(([key, value]) => yamlField(key, value));
+}
+
+function generatedFrontMatter(document, metadata, folderTags) {
+  const coverPicture = coverPictureSource(metadata["cover-picture"] || metadata["cover-image"]);
+  const tags = [...new Set([...(Array.isArray(metadata.tags) ? metadata.tags : []), ...folderTags])];
+  const date = normalizeDate(
+    metadata.date || document.modifiedTime?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+  );
+  const sourceUrl = document.webViewLink || `https://docs.google.com/document/d/${document.id}/edit`;
+  return [
+    "---",
+    `title: "${yamlString(metadata.title || document.name)}"`,
+    `date: "${yamlString(date)}"`,
+    ...(metadata.eyebrow ? [`eyebrow: "${yamlString(metadata.eyebrow)}"`] : []),
+    ...(coverPicture ? [`cover-picture: "${yamlString(coverPicture)}"`] : []),
+    ...(tags.length
+      ? ["tags:", ...tags.map((tag) => `  - "${yamlString(tag)}"`)]
+      : ["tags: []"]),
+    ...(metadata.author ? [`author: "${yamlString(metadata.author)}"`] : []),
+    ...(metadata.description ? [`description: "${yamlString(metadata.description)}"`] : []),
+    ...(metadata.layout ? [`layout: "${yamlString(metadata.layout)}"`] : []),
+    ...additionalFrontMatterFields(metadata),
+    `google-drive-id: "${yamlString(document.id)}"`,
+    `source-url: "${yamlString(sourceUrl)}"`,
+    "---",
+    "",
+  ].join("\n");
+}
+
 function withFrontMatter(document, markdown, folderTags = []) {
   markdown = markdown.trimStart();
   const tableFrontMatter = extractLeadingTableFrontMatter(markdown, arrayFields);
@@ -629,48 +686,8 @@ function withFrontMatter(document, markdown, folderTags = []) {
   // A table deliberately authored in the document is authoritative. The
   // repository registry is only a fallback for documents without front matter.
   const metadata = tableFrontMatter?.metadata || contentMetadata[document.id] || {};
-  const coverPicture = coverPictureSource(metadata["cover-picture"] || metadata["cover-image"]);
-  const tags = [...new Set([...(Array.isArray(metadata.tags) ? metadata.tags : []), ...folderTags])];
   const body = tableFrontMatter?.markdown || markdown;
-  const date = normalizeDate(
-    metadata.date || document.modifiedTime?.slice(0, 10) || new Date().toISOString().slice(0, 10),
-  );
-  const sourceUrl = document.webViewLink || `https://docs.google.com/document/d/${document.id}/edit`;
-  const reservedFields = new Set([
-    "title",
-    "date",
-    "eyebrow",
-    "cover-picture",
-    "cover-image",
-    "tags",
-    "author",
-    "description",
-    "layout",
-    "google-drive-id",
-    "source-url",
-  ]);
-  const additionalFields = Object.entries(metadata)
-    .filter(([key, value]) => !reservedFields.has(key) && value !== undefined && value !== null && value !== "")
-    .flatMap(([key, value]) => yamlField(key, value));
-  const frontMatter = [
-    "---",
-    `title: "${yamlString(metadata.title || document.name)}"`,
-    `date: "${yamlString(date)}"`,
-    ...(metadata.eyebrow ? [`eyebrow: "${yamlString(metadata.eyebrow)}"`] : []),
-    ...(coverPicture ? [`cover-picture: "${yamlString(coverPicture)}"`] : []),
-    ...(tags.length
-      ? ["tags:", ...tags.map((tag) => `  - "${yamlString(tag)}"`)]
-      : ["tags: []"]),
-    ...(metadata.author ? [`author: "${yamlString(metadata.author)}"`] : []),
-    ...(metadata.description ? [`description: "${yamlString(metadata.description)}"`] : []),
-    ...(metadata.layout ? [`layout: "${yamlString(metadata.layout)}"`] : []),
-    ...additionalFields,
-    `google-drive-id: "${yamlString(document.id)}"`,
-    `source-url: "${yamlString(sourceUrl)}"`,
-    "---",
-    "",
-  ].join("\n");
-  return `${frontMatter}${body.trimEnd()}`;
+  return `${generatedFrontMatter(document, metadata, folderTags)}${body.trimEnd()}`;
 }
 
 async function writeTheFile(destination, nextContent) {
@@ -720,9 +737,9 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceD
   const files = await listFolder(currentFolderId);
 
   for (const file of files) {
-    const isDocument = file.mimeType === googleDocumentMimeType;
-    const isPresentation = slidesEnabled && file.mimeType === googlePresentationMimeType;
-    const isRegularFile = ![googleFolderMimeType, googleDocumentMimeType, googlePresentationMimeType].includes(file.mimeType);
+    const isDocument = googleDocsEnabled && file.mimeType === googleDocsModule.mimeType;
+    const isPresentation = slidesEnabled && file.mimeType === googleSlidesModule.mimeType;
+    const isRegularFile = ![googleFolderMimeType, googleDocsModule.mimeType, googleSlidesModule.mimeType].includes(file.mimeType);
     const safeName = safeSegment(file.name, file.id, isRegularFile);
     if (file.mimeType === googleFolderMimeType) {
       const folderPath = path.join(relativeDirectory, safeName).split(path.sep).join("/");

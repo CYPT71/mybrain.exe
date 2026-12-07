@@ -2,7 +2,7 @@ import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
-import { configValue, connectorConfig } from "./connector-config.mjs";
+import { configValue, connectorConfig } from "../core/config.mjs";
 
 const name = process.argv[2];
 if (!new Set(["git", "github"]).has(name)) throw new Error("Expected git or github connector.");

@@ -83,6 +83,51 @@ export function coerceFrontMatterArrays(markdown, fields) {
   };
 }
 
+function leadingTableStart(lines, hasLetters) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const trimmed = lines[index].trim();
+    if (!trimmed || !hasLetters.test(trimmed)) continue;
+    return tableCells(trimmed) ? index : -1;
+  }
+  return -1;
+}
+
+function wrapperMarkerBefore(lines, start, hasLetters, wrapperPattern) {
+  return lines
+    .slice(0, start)
+    .map((line) => line.trim())
+    .find((line) => !hasLetters.test(line) && wrapperPattern.test(line));
+}
+
+function leadingTableRows(lines, start) {
+  const tableTail = lines.slice(start);
+  const nextNonRow = tableTail.findIndex((line) => !tableCells(line));
+  const end = nextNonRow < 0 ? lines.length : start + nextNonRow;
+  return { end, rows: lines.slice(start, end).map(tableCells) };
+}
+
+function tableMetadata(rows, knownArrayFields) {
+  return Object.fromEntries(
+    rows
+      .filter((row) => !isSeparatorRow(row))
+      .map(([key, value]) => {
+        const plainKey = key.trim().replace(/^\*\*(.*)\*\*$/, "$1");
+        const normalizedKey = normalizeKey(plainKey.replace(/\[\]$/, ""));
+        const isArray = /\[\]$/.test(plainKey)
+          || normalizedKey === "folders"
+          || knownArrayFields.has(normalizedKey);
+        return [normalizedKey === "titre" ? "title" : normalizedKey, isArray ? tagsFrom(value) : value];
+      })
+      .filter(([key]) => key && key !== "key" && key !== "field"),
+  );
+}
+
+function removeClosingWrapper(bodyLines, wrapperMarker) {
+  const lastContentLine = bodyLines.findLastIndex((line) => line.trim() !== "");
+  if (wrapperMarker && bodyLines[lastContentLine]?.trim() === wrapperMarker) bodyLines.splice(lastContentLine);
+  return bodyLines;
+}
+
 /**
  * Reads a leading two-column Markdown table as document front matter.
  *
@@ -95,49 +140,20 @@ export function extractLeadingTableFrontMatter(markdown, arrayFields = new Set()
   const lines = markdown.replace(/^\uFEFF/, "").split(/\r?\n/);
   const hasLetters = /\p{L}/u;
   const wrapperPattern = /^(?:###|.*---.*)$/;
-  let stoppedAtText = false;
-  const start = lines.findIndex((line) => {
-    const trimmed = line.trim();
-    if (!trimmed || !hasLetters.test(trimmed)) return false;
-    stoppedAtText = !tableCells(trimmed);
-    return true;
-  });
-  if (start < 0 || stoppedAtText) return null;
+  const start = leadingTableStart(lines, hasLetters);
+  if (start < 0) return null;
 
-  const wrapperMarker = lines
-    .slice(0, start)
-    .map((line) => line.trim())
-    .find((line) => !hasLetters.test(line) && wrapperPattern.test(line));
-  const tableTail = lines.slice(start);
-  const nextNonRow = tableTail.findIndex((line) => !tableCells(line));
-  const end = nextNonRow < 0 ? lines.length : start + nextNonRow;
-  const rows = lines.slice(start, end).map(tableCells);
+  const wrapperMarker = wrapperMarkerBefore(lines, start, hasLetters, wrapperPattern);
+  const { end, rows } = leadingTableRows(lines, start);
 
   if (rows.length < 2 || !rows.some(isSeparatorRow)) return null;
 
-  const values = Object.fromEntries(
-    rows
-      .filter((row) => !isSeparatorRow(row))
-      .map(([key, value]) => {
-        const plainKey = key.trim().replace(/^\*\*(.*)\*\*$/, "$1");
-        const keyWithoutArrayMarker = plainKey.replace(/\[\]$/, "");
-        const normalizedKey = normalizeKey(keyWithoutArrayMarker);
-        const isArray =
-          /\[\]$/.test(plainKey) ||
-          normalizedKey === "folders" ||
-          knownArrayFields.has(normalizedKey);
-        const normalizedValue = isArray ? tagsFrom(value) : value;
-        return [normalizedKey === "titre" ? "title" : normalizedKey, normalizedValue];
-      })
-      .filter(([key]) => key && key !== "key" && key !== "field"),
-  );
+  const values = tableMetadata(rows, knownArrayFields);
 
   if (Object.keys(values).length === 0) return null;
   if (typeof values.tags === "string") values.tags = tagsFrom(values.tags);
 
-  const bodyLines = lines.slice(end);
-  const lastContentLine = bodyLines.findLastIndex((line) => line.trim() !== "");
-  if (wrapperMarker && bodyLines[lastContentLine]?.trim() === wrapperMarker) bodyLines.splice(lastContentLine);
+  const bodyLines = removeClosingWrapper(lines.slice(end), wrapperMarker);
 
   return {
     metadata: values,

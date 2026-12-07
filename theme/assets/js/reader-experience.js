@@ -959,11 +959,8 @@ function initializeArticle() {
   updateReadingPosition();
 }
 
-document.addEventListener("click", (event) => {
-  if (!(event.target instanceof Element) || !activeArticle?.contains(event.target)) return;
-  const closeLink = event.target.closest("[data-reader-close]");
+function closeReaderLink(closeLink) {
   if (closeLink instanceof HTMLAnchorElement) {
-    event.preventDefault();
     const discardAndReturn = () => window.dispatchEvent(new CustomEvent("mybrain:discard-reader", {
       detail: { page: activeArticle, href: closeLink.href },
     }));
@@ -974,40 +971,39 @@ document.addEventListener("click", (event) => {
     } else {
       discardAndReturn();
     }
-    return;
+    return true;
   }
-  const button = event.target.closest("[data-reader-font], [data-reader-focus], [data-reader-expand], [data-reader-fullscreen], [data-reader-previous], [data-reader-next]");
-  if (button?.matches("[data-reader-previous]")) {
-    navigateReaderSpread(-1);
-    return;
-  }
+  return false;
+}
 
-  if (button?.matches("[data-reader-next]")) {
-    navigateReaderSpread(1);
-    return;
-  }
+function handleReaderButton(button) {
+  if (button?.matches("[data-reader-previous]")) return navigateReaderSpread(-1);
+  if (button?.matches("[data-reader-next]")) return navigateReaderSpread(1);
   if (button?.matches("[data-reader-font]")) {
     const delta = button.dataset.readerFont === "increase" ? scaleStep : -scaleStep;
     readerScale = Math.min(maximumScale, Math.max(minimumScale, Number((readerScale + delta).toFixed(2))));
     saveScale();
     updateFontControls(activeArticle);
     schedulePagination();
-    scheduleUpdate();
-    return;
+    return scheduleUpdate();
   }
-
   if (button?.matches("[data-reader-focus]")) {
     document.body.classList.toggle("is-focus-reading");
-    updateFocusControl(activeArticle);
+    return updateFocusControl(activeArticle);
   }
+  if (button?.matches("[data-reader-expand]")) return toggleExpandedReader(activeArticle);
+  if (button?.matches("[data-reader-fullscreen]")) return toggleReaderFullscreen(activeArticle);
+}
 
-  if (button?.matches("[data-reader-expand]")) {
-    toggleExpandedReader(activeArticle);
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || !activeArticle?.contains(event.target)) return;
+  const closeLink = event.target.closest("[data-reader-close]");
+  if (closeReaderLink(closeLink)) {
+    event.preventDefault();
+    return;
   }
-
-  if (button?.matches("[data-reader-fullscreen]")) {
-    toggleReaderFullscreen(activeArticle);
-  }
+  const button = event.target.closest("[data-reader-font], [data-reader-focus], [data-reader-expand], [data-reader-fullscreen], [data-reader-previous], [data-reader-next]");
+  if (button) return handleReaderButton(button);
 
   if (event.target.closest("[data-reader-toc] a")) {
     activeArticle.querySelector("[data-reader-outline]").open = false;

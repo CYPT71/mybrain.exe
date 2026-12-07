@@ -24,7 +24,7 @@ jobs:
 
       - name: Read connector settings
         id: connectors
-        run: node .github/scripts/connector-settings.mjs >> "$GITHUB_OUTPUT"
+        run: node .github/scripts/connectors/core/settings.mjs >> "$GITHUB_OUTPUT"
 
       - name: Check Google Drive credentials
         if: steps.connectors.outputs.google_drive == 'true'
@@ -60,7 +60,7 @@ jobs:
           RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_CONTENT_FOLDER_ID }}
           RCLONE_CONFIG_GDRIVE_SERVICE_ACCOUNT_CREDENTIALS: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
         run: |
-          node .github/scripts/sync-google-drive-cache.mjs
+          node .github/scripts/connectors/google-drive/cache.mjs
 
       - name: Load Git SSH key
         if: steps.connectors.outputs.git == 'true'
@@ -75,7 +75,7 @@ jobs:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           GOOGLE_DRIVE_REPLACE_CONTENT: "true"
           GITHUB_CONNECTOR_TOKEN: ${{ secrets.GITHUB_CONNECTOR_TOKEN || github.token }}
-        run: node .github/scripts/sync-connectors.mjs
+        run: node .github/scripts/connectors/core/sync.mjs
 
       - name: Save Google Drive content cache
         if: steps.connectors.outputs.google_drive == 'true'
@@ -83,6 +83,9 @@ jobs:
         with:
           path: .cache/google-drive
           key: google-drive-content-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Verify theme scripts and GLSL assets
+        run: node .github/scripts/verify-theme-assets.mjs
 
       - name: Configure GitHub Pages
         id: pages
@@ -124,7 +127,7 @@ jobs:
         run: |
           test -f _site/index.html
           test -f _site/assets/theme/css/style.css
-          node .github/scripts/verify-google-drive-images.mjs .cache/google-drive-build-content _site
+          node .github/scripts/connectors/google-drive/verify-images.mjs .cache/google-drive-build-content _site
 
       - name: Upload Pages artifact
         id: pages-artifact
