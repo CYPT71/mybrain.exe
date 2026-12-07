@@ -36,7 +36,12 @@ html(lang="fr")
   body
     canvas#ink-grain(aria-hidden="true")
     if main && main.debug === true
-      button.shader-debug-toggle(type="button" data-shader-debug aria-pressed="true" aria-label="Désactiver les shaders") Shaders : ON
+      aside.shader-debug-panel(aria-label="Outils de débogage visuel")
+        button.shader-debug-toggle(type="button" data-shader-debug aria-pressed="true" aria-label="Désactiver les shaders") Shaders : ON
+        label.shader-debug-hour(for="shader-debug-hour") Cycle de lumière
+        input#shader-debug-hour(type="range" min="0" max="24" step="0.25" value="12" data-room-hour aria-describedby="shader-debug-hour-output")
+        output#shader-debug-hour-output(data-room-hour-output) Heure locale
+        button.shader-debug-clock(type="button" data-room-clock) Heure réelle
     .reading-progress(aria-hidden="true")
     #precache-loader.site-loader(hidden aria-hidden="true")
       .site-loader-panel

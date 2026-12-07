@@ -12,7 +12,9 @@ let ambientY = 18;
 
 function updateRoomLight() {
   const now = new Date();
-  const hour = now.getHours() + now.getMinutes() / 60;
+  const hour = Number.isFinite(window.mybrainDebugHour)
+    ? window.mybrainDebugHour
+    : now.getHours() + now.getMinutes() / 60;
   const day = Math.max(0, Math.min(1, (hour - 5.5) / 2.5)) * (1 - Math.max(0, Math.min(1, (hour - 17) / 3)));
   const angle = (hour - 6) / 14 * 1.8 - .9;
   ambientX = 50 + Math.sin(angle) * 36;
@@ -24,4 +26,5 @@ function updateRoomLight() {
 }
 
 updateRoomLight();
+window.addEventListener("mybrain:room-hour", updateRoomLight);
 window.setInterval(updateRoomLight, 60_000);

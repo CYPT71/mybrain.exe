@@ -63,6 +63,7 @@ function activateLivingRoomShader() {
       vec2 uv = (gl_FragCoord.xy * 2.0 - resolution) / resolution.y;
       float aspect = resolution.x / resolution.y;
       float daylight = smoothstep(5.5, 8.0, hour) * (1.0 - smoothstep(17.0, 20.0, hour));
+      float night = 1.0 - daylight;
 
       float boardCoordinate = (uv.x + aspect) / 1.4;
       float boardIndex = floor(boardCoordinate);
@@ -145,13 +146,14 @@ function activateLivingRoomShader() {
         leaves += exp(-(leafAxes.x * leafAxes.x * 42.0 + leafAxes.y * leafAxes.y * 145.0));
       }
       float plantReflection = clamp(pot * .62 + potRim * .42 + leaves * .24, 0.0, 1.0);
-      colour = mix(colour, colour * vec3(.72, .91, .65), plantReflection * .09);
+      // At night the nearby bulb reveals the objects more clearly in the varnish.
+      colour = mix(colour, colour * vec3(.72, .91, .65), plantReflection * (.09 + night * .15));
 
       vec2 bookReflectionPoint = uv - vec2(aspect * .47, -.70);
       float bookOne = softBox(bookReflectionPoint, vec2(.24, .026), .012, .032);
       float bookTwo = softBox(bookReflectionPoint - vec2(.035, -.065), vec2(.20, .024), .012, .032);
       float bookReflection = clamp(bookOne + bookTwo, 0.0, 1.0);
-      colour += vec3(.70, .38, .14) * bookReflection * .065;
+      colour += vec3(.70, .38, .14) * bookReflection * (.065 + night * .11);
 
       // A daylight beam moves at the pace of the room, not the visitor.
       float windowBeam = exp(-abs((uv.x + aspect * .18) * .29 + uv.y - .10) * 7.5);
@@ -217,7 +219,9 @@ function activateLivingRoomShader() {
         gl.viewport(0, 0, width, height);
       }
       const date = new Date();
-      const hour = date.getHours() + date.getMinutes() / 60;
+      const hour = Number.isFinite(window.mybrainDebugHour)
+        ? window.mybrainDebugHour
+        : date.getHours() + date.getMinutes() / 60;
       gl.uniform2f(uniforms.resolution, width, height);
       gl.uniform1f(uniforms.hour, hour);
       gl.uniform1f(uniforms.time, now * .001);
