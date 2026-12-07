@@ -8,7 +8,6 @@ block content
     .paper-actions(aria-label="Actions sur la feuille")
       button.paper-corner(type="button" data-paper-back aria-label="Refermer la feuille et revenir à la page précédente")
       button.paper-sound(type="button" data-paper-sound aria-label="Activer le son du froissement" aria-pressed="false" title="Son du papier") ♫
-      button.paper-pin(type="button" data-paper-discard data-root-url=withBasePath("/r/") aria-label="Froisser cette feuille et revenir au journal")
     header.article-header.shell--narrow
       a.back-link(href=withBasePath("/r/")) ← Retour au journal
       p.eyebrow Le carnet
@@ -24,6 +23,8 @@ block content
         if published
           time(datetime=published.toISOString().slice(0, 10))= published.toLocaleDateString("fr-FR", { year: "numeric", month: "long", day: "numeric" })
     .reader-toolbar(role="group" data-reader-toolbar aria-label="Outils de lecture")
+      a.reader-return(href=withBasePath("/r/") aria-label="Revenir au journal") Journal
+      span.reader-article-title(title=articleTitle)= articleTitle
       .reader-reading-state
         span.reader-status-light(aria-hidden="true")
         span(aria-live="off" data-reader-status) Préparation de votre espace de lecture…
@@ -36,13 +37,14 @@ block content
         data-reader-progress
       )
         span(data-reader-progress-fill)
-      span.reader-navigation-hint Flèches ← → · trackpad
+      .reader-page-controls(role="group" aria-label="Tourner les pages")
+        button.reader-tool-button.reader-page-button(type="button" data-reader-previous aria-label="Double-page précédente" title="Double-page précédente") ←
+        button.reader-tool-button.reader-page-button(type="button" data-reader-next aria-label="Double-page suivante" title="Double-page suivante") →
+      span.reader-navigation-hint ← → pour tourner
       .reader-tool-controls
         button.reader-tool-button(type="button" data-reader-font="decrease" aria-label="Réduire la taille du texte" title="Texte plus petit") A−
         button.reader-tool-button(type="button" data-reader-font="increase" aria-label="Augmenter la taille du texte" title="Texte plus grand") A+
-        button.reader-tool-button.reader-focus-button(type="button" data-reader-focus aria-pressed="false" aria-label="Activer ou désactiver la lecture sans distraction") Focus
-        button.reader-tool-button.reader-expand-button(type="button" data-reader-expand aria-expanded="false" aria-controls="reader-pages" aria-label="Agrandir le livre") Agrandir le livre
-        button.reader-tool-button.reader-fullscreen-button(type="button" data-reader-fullscreen aria-pressed="false" aria-label="Ouvrir le livre en plein écran") Plein écran
+        button.reader-tool-button.reader-expand-button(type="button" data-reader-expand aria-expanded="false" aria-controls="reader-pages" aria-label="Ouvrir ou fermer le lecteur") Ouvrir le lecteur
         details.reader-outline(data-reader-outline hidden)
           summary.reader-tool-button(aria-controls="reader-outline-list") Sommaire
           nav(aria-label="Dans cet article")

@@ -218,12 +218,12 @@
 }
 
 .mermaid-lightbox[open] {
-  animation: mermaid-dialog-in 280ms cubic-bezier(.2,.8,.2,1) both;
+  animation: mermaid-dialog-in 420ms cubic-bezier(.18,.82,.2,1) both;
 }
 
 .mermaid-lightbox.is-closing {
   pointer-events: none;
-  animation: mermaid-dialog-out 180ms ease-in both;
+  animation: mermaid-dialog-out 260ms cubic-bezier(.45,0,.8,.25) both;
 }
 
 .mermaid-lightbox::backdrop {
@@ -352,12 +352,14 @@
 }
 
 @keyframes mermaid-dialog-in {
-  from { opacity: 0; transform: translateY(10px) scale(.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; filter: brightness(.72); transform: perspective(1600px) translateY(30px) rotateX(-4deg) scale(.94); }
+  68% { opacity: 1; filter: brightness(1.04); transform: perspective(1600px) translateY(-2px) rotateX(.4deg) scale(1.006); }
+  to { opacity: 1; filter: brightness(1); transform: perspective(1600px) translateY(0) rotateX(0) scale(1); }
 }
 
 @keyframes mermaid-dialog-out {
-  to { opacity: 0; transform: translateY(8px) scale(.99); }
+  from { opacity: 1; filter: brightness(1); transform: perspective(1600px) translateY(0) scale(1); }
+  to { opacity: 0; filter: brightness(.72); transform: perspective(1600px) translateY(22px) scale(.965); }
 }
 
 @media (max-width: 640px) {

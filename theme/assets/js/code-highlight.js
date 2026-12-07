@@ -2,16 +2,33 @@ import hljs from "https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.11.1/bu
 
 let codeDialog;
 let lastTrigger;
+let closeTimer;
+
+function closeCodeDialog() {
+  if (!codeDialog?.open || codeDialog.classList.contains("is-closing")) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    codeDialog.close();
+    return;
+  }
+  codeDialog.classList.add("is-closing");
+  closeTimer = window.setTimeout(() => codeDialog.close(), 260);
+}
 
 function createCodeDialog() {
   if (codeDialog) return codeDialog;
   codeDialog = document.createElement("dialog");
   codeDialog.className = "code-reader-dialog";
-  codeDialog.innerHTML = `<article class="code-reader-sheet"><header class="code-reader-header"><p class="code-reader-eyebrow">Extrait de carnet</p><span class="code-reader-language" data-code-reader-language></span><button type="button" class="code-reader-close" data-code-reader-close aria-label="Fermer le code" title="Fermer (Échap)"><span aria-hidden="true">×</span></button></header><div class="code-reader-content" data-code-reader-content></div><p class="code-reader-hint">Échap pour refermer</p></article>`;
+  codeDialog.innerHTML = `<article class="code-reader-sheet"><header class="code-reader-header"><p class="code-reader-eyebrow">Extrait de carnet</p><span class="code-reader-language" data-code-reader-language></span><button type="button" class="code-reader-close" data-code-reader-close aria-label="Fermer le code" title="Fermer (Échap)"><span aria-hidden="true">×</span><span>Fermer</span></button></header><div class="code-reader-content" data-code-reader-content></div><p class="code-reader-hint">Échap pour refermer</p></article>`;
   codeDialog.addEventListener("click", (event) => {
-    if (event.target === codeDialog || event.target.closest("[data-code-reader-close]")) codeDialog.close();
+    if (event.target === codeDialog || event.target.closest("[data-code-reader-close]")) closeCodeDialog();
+  });
+  codeDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeCodeDialog();
   });
   codeDialog.addEventListener("close", () => {
+    window.clearTimeout(closeTimer);
+    codeDialog.classList.remove("is-closing");
     document.body.classList.remove("is-code-reader-open");
     lastTrigger?.focus();
   });
@@ -28,8 +45,11 @@ function openCode(block, trigger) {
   // copy for the enlarged view so its syntax colours remain intact.
   const clone = document.createElement("code");
   clone.className = [...block.classList].filter((name) => name !== "hljs").join(" ");
-  clone.textContent = block.textContent;
-  if (languageClass) hljs.highlightElement(clone);
+  clone.innerHTML = block.innerHTML;
+  if (languageClass && !clone.querySelector(".hljs-keyword, .hljs-string, .hljs-comment")) {
+    clone.textContent = block.textContent;
+    hljs.highlightElement(clone);
+  }
   const pre = document.createElement("pre");
   pre.className = "code-highlight";
   pre.append(clone);
@@ -37,6 +57,8 @@ function openCode(block, trigger) {
   language.textContent = languageClass ? languageClass.replace("language-", "") : "texte";
   lastTrigger = trigger;
   document.body.classList.add("is-code-reader-open");
+  window.clearTimeout(closeTimer);
+  dialog.classList.remove("is-closing");
   if (typeof dialog.showModal === "function") dialog.showModal();
   else dialog.setAttribute("open", "");
 }

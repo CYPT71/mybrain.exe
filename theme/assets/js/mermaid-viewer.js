@@ -49,7 +49,11 @@ function fitView() {
 function closeDialog() {
   if (!dialog?.open || dialog.classList.contains("is-closing")) return;
   dialog.classList.add("is-closing");
-  closeTimer = window.setTimeout(() => dialog.close(), 180);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    dialog.close();
+    return;
+  }
+  closeTimer = window.setTimeout(() => dialog.close(), 260);
 }
 
 function createDialog() {

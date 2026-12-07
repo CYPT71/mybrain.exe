@@ -20,6 +20,7 @@ let pageTurnTimer;
 let readerExpansionTimer;
 let readerScrollRestoreTimer;
 let readerExpansionScrollY = 0;
+let readerExpansionBounds;
 let wheelGestureTimer;
 let wheelGestureDelta = 0;
 const originalPageNodes = new WeakMap();
@@ -447,7 +448,10 @@ function paginateContent(content) {
       : anchorBounds.top
     : undefined;
 
-  const pageHeight = Math.max(420, Math.min(780, window.innerHeight - 300));
+  const isViewportReader = activeArticle?.classList.contains("is-reader-expanded");
+  const pageHeight = isViewportReader
+    ? Math.max(420, Math.min(860, window.innerHeight - 96))
+    : Math.max(420, Math.min(780, window.innerHeight - 300));
   const pages = document.createElement("div");
   pages.className = "reader-pages";
   pages.id = "reader-pages";
@@ -529,6 +533,7 @@ function paginateContent(content) {
     spread.setAttribute("aria-hidden", String(!isActive));
   });
   document.documentElement.classList.toggle("is-paged-reader", spreads.length > 0);
+  updateReaderPageControls();
 
   if (priorPages && previousReaderPages && renderedAnchor?.isConnected && Number.isFinite(anchorTop)) {
     const readerTop = pages.getBoundingClientRect().top + pages.clientTop;
@@ -567,8 +572,8 @@ function updateReaderExpandControl(article) {
   const button = article.querySelector("[data-reader-expand]");
   if (!button) return;
 
-  button.textContent = expanded ? "Replier le livre" : "Agrandir le livre";
-  button.setAttribute("aria-label", expanded ? "Replier le livre et revenir à la page" : "Agrandir le livre pour la lecture");
+  button.textContent = expanded ? "Fermer" : "Ouvrir le lecteur";
+  button.setAttribute("aria-label", expanded ? "Fermer le lecteur et revenir à l’article" : "Ouvrir le lecteur");
   button.setAttribute("aria-expanded", String(expanded));
 }
 
@@ -608,13 +613,14 @@ function closeExpandedReader(article) {
     window.clearTimeout(readerScrollRestoreTimer);
     readerScrollRestoreTimer = window.setTimeout(() => {
       window.scrollTo({ top: readerExpansionScrollY, behavior: "instant" });
-    }, 180);
+      readerExpansionBounds = undefined;
+    }, 240);
   };
 
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     finishClosing();
   } else {
-    readerExpansionTimer = window.setTimeout(finishClosing, 420);
+    readerExpansionTimer = window.setTimeout(finishClosing, 360);
   }
 }
 
@@ -626,13 +632,21 @@ function toggleExpandedReader(article) {
   }
 
   readerExpansionScrollY = window.scrollY;
+  readerExpansionBounds = article.getBoundingClientRect();
   article.classList.add("is-reader-expanded", "is-reader-opening");
+  const expandedBounds = article.getBoundingClientRect();
+  const scaleX = readerExpansionBounds.width / Math.max(expandedBounds.width, 1);
+  const scaleY = readerExpansionBounds.height / Math.max(expandedBounds.height, 1);
+  article.style.setProperty("--reader-origin-x", `${readerExpansionBounds.left - expandedBounds.left}px`);
+  article.style.setProperty("--reader-origin-y", `${readerExpansionBounds.top - expandedBounds.top}px`);
+  article.style.setProperty("--reader-origin-scale-x", String(Math.max(.06, scaleX)));
+  article.style.setProperty("--reader-origin-scale-y", String(Math.max(.06, scaleY)));
   document.body.classList.add("is-reader-expanded");
   updateReaderExpandControl(article);
   readerExpansionTimer = window.setTimeout(() => {
     article.classList.remove("is-reader-opening");
     schedulePagination();
-  }, 520);
+  }, 560);
 }
 
 function updateReadingPosition() {
@@ -700,14 +714,43 @@ function navigateReaderSpread(direction) {
   );
   if (!turningPage) return;
 
+  const pagesBounds = readerPages.getBoundingClientRect();
+  const pageBounds = turningPage.getBoundingClientRect();
+  const leaf = document.createElement("div");
+  leaf.className = `reader-turn-leaf reader-turn-leaf--${turnsForward ? "forward" : "backward"}`;
+  leaf.setAttribute("aria-hidden", "true");
+  leaf.style.left = `${pageBounds.left - pagesBounds.left}px`;
+  leaf.style.top = `${pageBounds.top - pagesBounds.top}px`;
+  leaf.style.width = `${pageBounds.width}px`;
+  leaf.style.height = `${pageBounds.height}px`;
+  const front = turningPage.cloneNode(true);
+  front.className = "reader-turn-leaf-face reader-turn-leaf-face--front";
+  // SVG diagrams contain internal id references. Duplicating then stripping their
+  // ids breaks Mermaid; keeping a second live SVG also makes the compositor work
+  // far too hard during a turn. The leaf is a material impression, not a second
+  // interactive document, so use a quiet paper placeholder for heavy embeds.
+  front.querySelectorAll(".mermaid-diagram, .three-shader-card, canvas, video").forEach((element) => {
+    const placeholder = document.createElement("div");
+    placeholder.className = "reader-turn-embed-placeholder";
+    placeholder.setAttribute("aria-hidden", "true");
+    element.replaceWith(placeholder);
+  });
+  front.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+  const back = document.createElement("div");
+  back.className = "reader-turn-leaf-face reader-turn-leaf-face--back";
+  leaf.append(front, back);
+
   pageTurnInProgress = true;
   currentSpread.classList.remove("is-active");
   currentSpread.classList.add(turnsForward ? "is-turning-forward" : "is-turning-backward");
   targetSpread.classList.add("is-underlay");
+  turningPage.classList.add("is-turn-source");
+  readerPages.append(leaf);
 
-  const animationName = turnsForward ? "reader-page-turn-forward" : "reader-page-turn-backward";
   const finishTurn = () => {
     window.clearTimeout(pageTurnTimer);
+    leaf.remove();
+    turningPage.classList.remove("is-turn-source");
     if (!readerPages.contains(targetSpread)) {
       pageTurnInProgress = false;
       return;
@@ -720,6 +763,7 @@ function navigateReaderSpread(direction) {
     targetSpread.setAttribute("aria-hidden", "false");
     readerSpreadIndex = targetIndex;
     pageTurnInProgress = false;
+    updateReaderPageControls();
     scheduleUpdate();
   };
 
@@ -728,10 +772,19 @@ function navigateReaderSpread(direction) {
     return;
   }
 
-  turningPage.addEventListener("animationend", (event) => {
-    if (event.target === turningPage && event.animationName === animationName) finishTurn();
+  leaf.addEventListener("animationend", (event) => {
+    if (event.target === leaf) finishTurn();
   }, { once: true });
-  pageTurnTimer = window.setTimeout(finishTurn, 520);
+  pageTurnTimer = window.setTimeout(finishTurn, 1080);
+}
+
+function updateReaderPageControls() {
+  const pages = activeContent?.querySelector(".reader-pages");
+  const total = pages?.querySelectorAll(":scope > .reader-spread").length || 0;
+  const previous = activeArticle?.querySelector("[data-reader-previous]");
+  const next = activeArticle?.querySelector("[data-reader-next]");
+  if (previous) previous.disabled = readerSpreadIndex <= 0;
+  if (next) next.disabled = total < 2 || readerSpreadIndex >= total - 1;
 }
 
 function handleReaderWheel(event) {
@@ -839,11 +892,21 @@ function initializeArticle() {
   updateFullscreenControl(activeArticle);
   paginateContent(activeContent);
   updateReadingPosition();
+  if (window.matchMedia("(min-width: 700px)").matches) toggleExpandedReader(activeArticle);
 }
 
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element) || !activeArticle?.contains(event.target)) return;
-  const button = event.target.closest("[data-reader-font], [data-reader-focus], [data-reader-expand], [data-reader-fullscreen]");
+  const button = event.target.closest("[data-reader-font], [data-reader-focus], [data-reader-expand], [data-reader-fullscreen], [data-reader-previous], [data-reader-next]");
+  if (button?.matches("[data-reader-previous]")) {
+    navigateReaderSpread(-1);
+    return;
+  }
+
+  if (button?.matches("[data-reader-next]")) {
+    navigateReaderSpread(1);
+    return;
+  }
   if (button?.matches("[data-reader-font]")) {
     const delta = button.dataset.readerFont === "increase" ? scaleStep : -scaleStep;
     readerScale = Math.min(maximumScale, Math.max(minimumScale, Number((readerScale + delta).toFixed(2))));

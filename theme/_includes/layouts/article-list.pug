@@ -16,25 +16,21 @@ block content
             a.article-filter-chip(href=withBasePath(tag.url))= tag.name
 
     if articles.length
-      .post-grid
-        each article in articles
+      .post-grid.bookcase(role="list" aria-label="Livres du journal")
+        each article, index in articles
           - const articleTitle = article.data.title || article.fileSlug.replace(/-/g, " ")
           - const published = article.data.date ? new Date(article.data.date) : null
-          - const coverPicture = article.data["cover-picture"]
           - const articleUrl = article.data["external-url"] || article.url
           - const externalTarget = article.data["external-url"] ? "_blank" : null
           - const articleHref = externalTarget ? articleUrl : withBasePath(articleUrl)
-          article.post-card
-            if coverPicture
-              a.post-card-image(href=articleHref target=externalTarget rel=externalTarget ? "noopener noreferrer" : null tabindex="-1" aria-hidden="true")
-                img(src=withBasePath(coverPicture) alt="" loading="lazy")
-            .post-card-body
+          article.post-card.book-spine(role="listitem" style=`--book-order: ${index}`)
+            a.book-spine-link(href=articleHref target=externalTarget rel=externalTarget ? "noopener noreferrer" : null aria-label=`Ouvrir ${articleTitle}`)
+              span.book-spine-cap(aria-hidden="true")
+              span.book-spine-title= articleTitle
               if published
-                time.post-date(datetime=published.toISOString().slice(0, 10))= published.toLocaleDateString("fr-FR", { year: "numeric", month: "long", day: "numeric" })
-              h2
-                a(href=articleHref target=externalTarget rel=externalTarget ? "noopener noreferrer" : null)= articleTitle
-              p.post-author= article.data.author || "MyBrain"
-              a.text-link(href=articleHref target=externalTarget rel=externalTarget ? "noopener noreferrer" : null aria-label=`Lire ${articleTitle}`) Lire l’article <span aria-hidden="true">↗</span>
+                time.book-spine-date(datetime=published.toISOString().slice(0, 10))= published.getFullYear()
+              span.book-spine-rule(aria-hidden="true")
+              span.book-spine-author= article.data.author || "MyBrain"
     else
       p.empty-state Aucun article pour le moment. Revenez bientôt.
 
