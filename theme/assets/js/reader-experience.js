@@ -580,7 +580,7 @@ function updateReaderExpandControl(article) {
 function updateFullscreenControl(article) {
   const button = article?.querySelector("[data-reader-fullscreen]");
   if (!button) return;
-  const active = document.fullscreenElement === article;
+  const active = (document.fullscreenElement || document.webkitFullscreenElement) === article;
   button.setAttribute("aria-pressed", String(active));
   button.textContent = active ? "Quitter le plein écran" : "Plein écran";
   button.setAttribute("aria-label", active ? "Quitter le plein écran" : "Ouvrir le livre en plein écran");
@@ -588,12 +588,14 @@ function updateFullscreenControl(article) {
 
 async function toggleReaderFullscreen(article) {
   try {
-    if (document.fullscreenElement === article) {
-      await document.exitFullscreen();
+    if ((document.fullscreenElement || document.webkitFullscreenElement) === article) {
+      const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exitFullscreen) await exitFullscreen.call(document);
       return;
     }
     if (!article.classList.contains("is-reader-expanded")) toggleExpandedReader(article);
-    await article.requestFullscreen();
+    const requestFullscreen = article.requestFullscreen || article.webkitRequestFullscreen;
+    if (requestFullscreen) await requestFullscreen.call(article);
   } catch {
     // Fullscreen is optional: the expanded reader remains fully usable.
   }
@@ -601,7 +603,10 @@ async function toggleReaderFullscreen(article) {
 
 function closeExpandedReader(article) {
   window.clearTimeout(readerExpansionTimer);
-  if (document.fullscreenElement === article) document.exitFullscreen();
+  if ((document.fullscreenElement || document.webkitFullscreenElement) === article) {
+    const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
+    exitFullscreen?.call(document);
+  }
   article.classList.remove("is-reader-opening");
   article.classList.add("is-reader-closing");
 
@@ -937,6 +942,10 @@ document.addEventListener("click", (event) => {
 
 document.addEventListener("site:navigation", initializeArticle);
 document.addEventListener("fullscreenchange", () => {
+  updateFullscreenControl(activeArticle);
+  schedulePagination();
+});
+document.addEventListener("webkitfullscreenchange", () => {
   updateFullscreenControl(activeArticle);
   schedulePagination();
 });

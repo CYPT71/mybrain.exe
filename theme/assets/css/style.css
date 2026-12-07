@@ -3238,6 +3238,30 @@ body.is-focus-reading .article-page:not(.is-discarded)::before {
   height: min(900px, 100dvh - 132px);
 }
 
+/* Safari uses its own fullscreen selector/API. The reading controls are useful
+ * in the windowed reader but should not steal a strip from the actual book. */
+.article-page:fullscreen > .reader-toolbar,
+.article-page:-webkit-full-screen > .reader-toolbar {
+  display: none;
+}
+
+.article-page:fullscreen,
+.article-page:-webkit-full-screen {
+  padding: 0 !important;
+}
+
+.article-page:fullscreen > .article-content,
+.article-page:-webkit-full-screen > .article-content {
+  width: 100%;
+  height: 100%;
+}
+
+.article-page:fullscreen .reader-pages,
+.article-page:-webkit-full-screen .reader-pages {
+  height: 100%;
+  border-radius: 0;
+}
+
 .article-page.is-reader-opening {
   transform-origin: 0 0;
   animation: reader-book-open 560ms cubic-bezier(0.18, 0.82, 0.2, 1) both;
