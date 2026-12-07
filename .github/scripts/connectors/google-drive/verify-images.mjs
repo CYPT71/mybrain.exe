@@ -5,9 +5,10 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
-const [contentArgument, siteArgument] = process.argv.slice(2);
+const [contentArgument, siteArgument, basePathArgument] = process.argv.slice(2);
 const contentDirectory = path.resolve(contentArgument || ".cache/google-drive-build-content");
 const siteDirectory = path.resolve(siteArgument || "_site");
+const basePath = (basePathArgument || "").replace(/\/+$/, "");
 const embeddedAssetPattern = /\/assets\/images\/([a-z0-9-]+-[a-f0-9]{64}\.(?:avif|gif|jpe?g|png|svg|webp))/gi;
 
 async function filesIn(directory) {
@@ -44,6 +45,21 @@ for (const imageName of referencedImages) {
     ["published site", path.join(siteDirectory, "assets", "images", imageName)],
   ]) {
     if (!await exists(file)) missing.push(`${location}: ${file}`);
+  }
+}
+
+if (basePath && referencedImages.size) {
+  const imageNames = [...referencedImages].map((name) => name.replace(/[.*+?^$()|[\]\\]/g, "\\$&"));
+  const rootImageUrl = new RegExp(
+    `\\b(?:src|href)=["']\\/assets\\/images\\/(?:${imageNames.join("|")})["']`,
+    "gi",
+  );
+  const htmlFiles = (await filesIn(siteDirectory)).filter((file) => file.endsWith(".html"));
+  for (const htmlFile of htmlFiles) {
+    const html = await readFile(htmlFile, "utf8");
+    if (rootImageUrl.test(html)) {
+      missing.push(`site base path missing from embedded image URL: ${htmlFile}`);
+    }
   }
 }
 

@@ -29,7 +29,7 @@ const cacheMetadataFile = path.join(googleDriveCacheDirectory, "metadata.json");
 const embeddedImagesMetadataFile = path.join(googleDriveCacheDirectory, "embedded-images.json");
 const arrayFieldsFile = path.join(googleDriveCacheDirectory, "array-fields.json");
 const googleFolderMimeType = "application/vnd.google-apps.folder";
-const embeddedImagesMetadataVersion = 8;
+const embeddedImagesMetadataVersion = 9;
 
 if (!folderId || !serviceAccountJson) {
   throw new Error("GOOGLE_DRIVE_FOLDER_ID and GOOGLE_SERVICE_ACCOUNT_JSON are required.");
@@ -355,6 +355,45 @@ function markdownAltText(value) {
     .trim();
 }
 
+function imageDimensions(content, extension) {
+  if (extension === "png" && content.subarray(1, 4).toString() === "PNG" && content.length >= 24) {
+    return { width: content.readUInt32BE(16), height: content.readUInt32BE(20) };
+  }
+  if (extension === "gif" && content.subarray(0, 3).toString() === "GIF" && content.length >= 10) {
+    return { width: content.readUInt16LE(6), height: content.readUInt16LE(8) };
+  }
+  if (extension === "jpg") {
+    for (let offset = 2; offset + 9 < content.length;) {
+      if (content[offset] !== 0xff) {
+        offset += 1;
+        continue;
+      }
+      const marker = content[offset + 1];
+      const length = content.readUInt16BE(offset + 2);
+      if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker)) {
+        return { height: content.readUInt16BE(offset + 5), width: content.readUInt16BE(offset + 7) };
+      }
+      offset += length + 2;
+    }
+  }
+  return {};
+}
+
+function htmlAttribute(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function embeddedImageMarkup({ relativePath, width, height }, alt) {
+  const dimensions = Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0
+    ? ` width="${width}" height="${height}"`
+    : "";
+  return `<img src="/assets/${relativePath}" alt="${htmlAttribute(alt || "Illustration")}"${dimensions} loading="lazy" decoding="async">`;
+}
+
 async function cacheEmbeddedImage(content, extension, documentPath) {
   const image = embeddedImagePath(content, extension, documentPath);
   const destination = insideEmbeddedImagesCache(image.relativePath);
@@ -364,7 +403,7 @@ async function cacheEmbeddedImage(content, extension, documentPath) {
     if (error.code !== "ENOENT") throw error;
     await writeTheFile(destination, content);
   }
-  return image;
+  return { ...image, ...imageDimensions(content, extension) };
 }
 
 function inlineObjectIds(content = []) {
@@ -471,7 +510,7 @@ async function slideThumbnail(slide, presentationId) {
 
 function presentationSlideMarkdown(images) {
   return images
-    .map(({ relativePath, alt }) => "![" + alt + "](/assets/" + relativePath + ")")
+    .map((image) => embeddedImageMarkup(image, image.alt))
     .join("\n\n");
 }
 
@@ -517,7 +556,7 @@ function rewriteEmbeddedImageLinks(markdown, images) {
   const imageMarkdown = (image, alt, sourceImage) => {
     if (!sourceImage) return image;
     usedImagePaths.add(sourceImage.relativePath);
-    return `![${markdownAltText(alt) || sourceImage.alt || "Illustration"}](/assets/${sourceImage.relativePath})`;
+    return embeddedImageMarkup(sourceImage, markdownAltText(alt) || sourceImage.alt);
   };
 
   // Docs' Markdown export uses reference images (`![][image1]`) rather than
@@ -543,7 +582,7 @@ function rewriteEmbeddedImageLinks(markdown, images) {
   if (!unreferencedImages.length) return rewritten;
 
   const fallbackImages = unreferencedImages
-    .map(({ relativePath, alt }) => `![${alt || "Illustration"}](/assets/${relativePath})`)
+    .map((image) => embeddedImageMarkup(image, image.alt))
     .join("\n\n");
   return `${rewritten.trimEnd()}\n\n${fallbackImages}\n`;
 }
@@ -609,7 +648,8 @@ function generatedFrontMatter(document, metadata, folderTags) {
   const date = normalizeDate(
     metadata.date || document.modifiedTime?.slice(0, 10) || new Date().toISOString().slice(0, 10),
   );
-  const sourceUrl = document.webViewLink || `https://docs.google.com/document/d/${document.id}/edit`;
+  const workspaceType = document.mimeType === googleSlidesModule.mimeType ? "presentation" : "document";
+  const sourceUrl = document.webViewLink || `https://docs.google.com/${workspaceType}/d/${document.id}/edit`;
   return [
     "---",
     `title: "${yamlString(metadata.title || document.name)}"`,
