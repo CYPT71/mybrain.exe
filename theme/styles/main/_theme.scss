@@ -2664,6 +2664,46 @@ body.is-focus-reading .article-page:not(.is-discarded)::before { opacity: .68; }
     radial-gradient(ellipse at 50% 0, rgba(255, 190, 103, .14), transparent 44rem),
     linear-gradient(128deg, #211008, #472311 50%, #2c1309);
   box-shadow: none;
+  isolation: isolate;
+}
+
+/* The open book is lit by the room: window in daytime, a low lamp after dark. */
+@media (min-width: 900px) {
+  .article-page.is-reader-expanded::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background:
+      linear-gradient(112deg, transparent 0 19%, rgba(255, 218, 151, .08) 30%, transparent 47%),
+      radial-gradient(ellipse at 14% 5%, rgba(255, 235, 192, .15), transparent 32rem),
+      radial-gradient(ellipse at 88% 88%, rgba(123, 46, 16, .24), transparent 42rem);
+    content: "";
+    opacity: .9;
+    pointer-events: none;
+    animation: reader-room-breathe 16s ease-in-out infinite alternate;
+  }
+
+  .article-page.is-reader-expanded .reader-pages {
+    box-shadow:
+      0 34px 80px rgba(7, 2, 0, .48),
+      0 8px 18px rgba(255, 226, 174, .10),
+      inset 0 1px rgba(255,255,255,.66);
+  }
+
+  .article-page.is-reader-expanded .reader-page::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(112deg, rgba(255,255,255,.12), transparent 22%, transparent 78%, rgba(114,60,26,.06));
+    content: "";
+    mix-blend-mode: soft-light;
+    pointer-events: none;
+  }
+}
+
+@keyframes reader-room-breathe {
+  from { opacity: .68; transform: scale(1); }
+  to { opacity: 1; transform: scale(1.025); }
 }
 
 .article-page.is-reader-expanded > .article-header,
@@ -2753,6 +2793,10 @@ body.is-focus-reading .article-page:not(.is-discarded)::before { opacity: .68; }
 
 @keyframes reader-book-close {
   to { opacity: 0; filter: brightness(.82); transform: perspective(1400px) rotateY(10deg) scale(.92); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .article-page.is-reader-expanded::before { animation: none; }
 }
 
 body.is-reader-expanded { overflow: hidden; }

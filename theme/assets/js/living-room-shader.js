@@ -1,6 +1,8 @@
 let roomShaderActivated = false;
 let roomShaderContext;
 let roomShaderRender;
+let roomShaderFrame;
+const roomShaderReducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function activateLivingRoomShader() {
   if (roomShaderActivated) return;
@@ -22,6 +24,7 @@ function activateLivingRoomShader() {
     precision mediump float;
     uniform vec2 resolution;
     uniform float hour;
+    uniform float time;
 
     float hash(vec2 point) {
       return fract(sin(dot(point, vec2(41.17, 289.31))) * 43758.54);
@@ -99,8 +102,9 @@ function activateLivingRoomShader() {
       vec2 reflectionVector = (uv - lamp) * vec2(0.62, 1.2);
       float softReflection = exp(-dot(reflectionVector, reflectionVector) * 2.0) * 0.27;
       float varnishRibbon = pow(max(0.0, 1.0 - abs(uv.x * 0.15 + uv.y * 0.92 - 0.27)), 30.0) * 0.08;
+      float breathingSheen = sin(time * 0.22 + uv.x * 4.0 - uv.y * 2.4) * 0.5 + 0.5;
       vec3 warmLight = mix(vec3(1.0, 0.57, 0.32), vec3(1.0, 0.86, 0.68), daylight);
-      vec3 colour = wood * (0.88 + daylight * 0.08) + warmLight * (softReflection + varnishRibbon);
+      vec3 colour = wood * (0.88 + daylight * 0.08) + warmLight * (softReflection + varnishRibbon * (.82 + breathingSheen * .18));
 
       vec2 windowPoint = uv - vec2(-aspect * 0.48, 0.42);
       vec2 windowSize = vec2(min(0.42, aspect * 0.31), 0.27);
@@ -126,6 +130,15 @@ function activateLivingRoomShader() {
       float lampGlow = exp(-dot(lampPoint * vec2(1.0, 0.88), lampPoint * vec2(1.0, 0.88)) * 4.0);
       float reflectedLamp = (lampShade * 0.09 + lampStem * 0.04 + lampBase * 0.055 + lampGlow * 0.12) * (1.0 - daylight * 0.55);
       colour += vec3(1.0, 0.69, 0.39) * reflectedLamp;
+
+      // A few slow motes keep the room alive. They are intentionally tied to time,
+      // never to the pointer: the light belongs to the room, not to the cursor.
+      vec2 dustCell = floor(uv * vec2(26.0, 15.0));
+      float dustSeed = hash(dustCell);
+      vec2 dustOffset = fract(vec2(dustSeed * 31.7, dustSeed * 79.1) + vec2(time * .007, -time * .012));
+      vec2 dustPoint = fract(uv * vec2(26.0, 15.0)) - dustOffset;
+      float dust = (1.0 - smoothstep(0.0, .055, length(dustPoint))) * smoothstep(.62, .92, dustSeed);
+      colour += mix(vec3(.30, .15, .06), vec3(1.0, .78, .48), daylight) * dust * (.035 + daylight * .06);
 
       vec2 bookPoint = uv - vec2(aspect * 0.94, -0.57);
       float bookTop = softBox(bookPoint - vec2(0.0, 0.055), vec2(0.25, 0.026), 0.012, 0.04);
@@ -164,9 +177,9 @@ function activateLivingRoomShader() {
     gl.enableVertexAttribArray(position);
     gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
     const uniforms = Object.fromEntries(
-      ["resolution", "hour"].map((name) => [name, gl.getUniformLocation(program, name)]),
+      ["resolution", "hour", "time"].map((name) => [name, gl.getUniformLocation(program, name)]),
     );
-    const render = () => {
+    const render = (now = performance.now()) => {
       if (document.documentElement.dataset.shadersActive !== "true") return;
       const scale = Math.min(devicePixelRatio || 1, 1.25);
       const width = Math.max(1, Math.round(innerWidth * scale));
@@ -180,13 +193,32 @@ function activateLivingRoomShader() {
       const hour = date.getHours() + date.getMinutes() / 60;
       gl.uniform2f(uniforms.resolution, width, height);
       gl.uniform1f(uniforms.hour, hour);
+      gl.uniform1f(uniforms.time, now * .001);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    };
+    const animate = (now) => {
+      render(now);
+      if (!roomShaderReducedMotion && !document.hidden && document.documentElement.dataset.shadersActive === "true") {
+        roomShaderFrame = requestAnimationFrame(animate);
+      }
+    };
+    const startAnimation = () => {
+      cancelAnimationFrame(roomShaderFrame);
+      render();
+      if (!roomShaderReducedMotion && !document.hidden) roomShaderFrame = requestAnimationFrame(animate);
     };
     roomShaderRender = render;
     roomShaderActivated = true;
     document.documentElement.classList.add("ink-experience-ready");
-    render();
+    startAnimation();
     addEventListener("resize", render, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        cancelAnimationFrame(roomShaderFrame);
+      } else if (document.documentElement.dataset.shadersActive === "true") {
+        startAnimation();
+      }
+    });
   } catch (error) {
     gl.deleteProgram(program);
     console.error("The room shader could not be activated.", error);
@@ -195,6 +227,7 @@ function activateLivingRoomShader() {
 
 function setLivingRoomShaderEnabled(enabled) {
   if (!enabled) {
+    cancelAnimationFrame(roomShaderFrame);
     document.documentElement.classList.remove("ink-experience-ready");
     if (roomShaderContext) {
       roomShaderContext.clearColor(0, 0, 0, 0);
@@ -210,6 +243,15 @@ function setLivingRoomShaderEnabled(enabled) {
 
   document.documentElement.classList.add("ink-experience-ready");
   roomShaderRender?.();
+  if (!roomShaderReducedMotion && !document.hidden) {
+    cancelAnimationFrame(roomShaderFrame);
+    roomShaderFrame = requestAnimationFrame(function animate(now) {
+      roomShaderRender?.(now);
+      if (!document.hidden && document.documentElement.dataset.shadersActive === "true") {
+        roomShaderFrame = requestAnimationFrame(animate);
+      }
+    });
+  }
 }
 
 window.addEventListener("mybrain:shaders-change", (event) => {

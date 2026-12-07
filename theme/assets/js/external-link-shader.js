@@ -2,7 +2,6 @@ const vertex = `attribute vec2 position; void main() { gl_Position = vec4(positi
 const fragment = `
   precision mediump float;
   uniform vec2 resolution;
-  uniform vec2 pointer;
   uniform float time;
   void main() {
     vec2 uv = gl_FragCoord.xy / resolution;
@@ -42,7 +41,6 @@ function decorate(anchor) {
   let gl;
   let program;
   let frame;
-  const pointer = [0.5, 0.5];
 
   function paint(now = 0) {
     if (!gl || document.documentElement.dataset.shadersActive !== "true") return;
@@ -56,7 +54,6 @@ function decorate(anchor) {
       gl.viewport(0, 0, width, height);
     }
     gl.uniform2f(gl.getUniformLocation(program, "resolution"), width, height);
-    gl.uniform2f(gl.getUniformLocation(program, "pointer"), pointer[0], pointer[1]);
     gl.uniform1f(gl.getUniformLocation(program, "time"), now * .001);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (!reducedMotion && anchor.matches(":hover")) frame = requestAnimationFrame(paint);

@@ -2753,8 +2753,44 @@ body.is-focus-reading .article-page:not(.is-discarded)::before {
   border-radius: 0;
   background: radial-gradient(ellipse at 50% 0, rgba(255, 190, 103, 0.14), transparent 44rem), linear-gradient(128deg, #211008, #472311 50%, #2c1309);
   box-shadow: none;
+  isolation: isolate;
 }
 
+/* The open book is lit by the room: window in daytime, a low lamp after dark. */
+@media (min-width: 900px) {
+  .article-page.is-reader-expanded::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(112deg, transparent 0 19%, rgba(255, 218, 151, 0.08) 30%, transparent 47%), radial-gradient(ellipse at 14% 5%, rgba(255, 235, 192, 0.15), transparent 32rem), radial-gradient(ellipse at 88% 88%, rgba(123, 46, 16, 0.24), transparent 42rem);
+    content: "";
+    opacity: 0.9;
+    pointer-events: none;
+    animation: reader-room-breathe 16s ease-in-out infinite alternate;
+  }
+  .article-page.is-reader-expanded .reader-pages {
+    box-shadow: 0 34px 80px rgba(7, 2, 0, 0.48), 0 8px 18px rgba(255, 226, 174, 0.1), inset 0 1px rgba(255, 255, 255, 0.66);
+  }
+  .article-page.is-reader-expanded .reader-page::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(112deg, rgba(255, 255, 255, 0.12), transparent 22%, transparent 78%, rgba(114, 60, 26, 0.06));
+    content: "";
+    mix-blend-mode: soft-light;
+    pointer-events: none;
+  }
+}
+@keyframes reader-room-breathe {
+  from {
+    opacity: 0.68;
+    transform: scale(1);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.025);
+  }
+}
 .article-page.is-reader-expanded > .article-header,
 .article-page.is-reader-expanded > .article-cover,
 .article-page.is-reader-expanded > .article-footer,
@@ -2854,6 +2890,11 @@ body.is-focus-reading .article-page:not(.is-discarded)::before {
     opacity: 0;
     filter: brightness(0.82);
     transform: perspective(1400px) rotateY(10deg) scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .article-page.is-reader-expanded::before {
+    animation: none;
   }
 }
 body.is-reader-expanded {
