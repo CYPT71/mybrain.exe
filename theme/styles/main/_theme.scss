@@ -528,6 +528,33 @@ body.reading-ready [data-room-reveal].is-in-view {
     0 14px 26px rgba(35,13,4,.18);
 }
 
+.three-shader-card-retry {
+  margin-left: .4rem;
+  padding: .3rem .55rem;
+  border: 1px solid rgba(176,225,255,.48);
+  border-radius: 999px;
+  background: rgba(4,18,38,.72);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.three-shader-card--fallback::before {
+  position: absolute;
+  z-index: 0;
+  inset: -30%;
+  background:
+    radial-gradient(circle at 30% 34%, rgba(112,225,255,.34), transparent 18%),
+    radial-gradient(circle at 72% 62%, rgba(78,113,255,.3), transparent 24%),
+    conic-gradient(from 120deg at 52% 50%, #06101f, #12396b, #07172c, #06101f);
+  content: "";
+  filter: blur(14px);
+  opacity: .82;
+  animation: three-fallback-drift 12s linear infinite;
+}
+
+@keyframes three-fallback-drift { to { transform: rotate(1turn) scale(1.08); } }
+
 .article-cover::after,
 .course-playlist::after,
 .mermaid-diagram::before {

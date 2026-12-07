@@ -12,6 +12,7 @@ section.three-shader-card(data-three-shader-card data-shader-state="loading" dat
     .three-shader-card-status(role="status" aria-live="polite")
       span.three-shader-card-status-dot(aria-hidden="true")
       span(data-shader-status) Initialisation du shader 3D…
+      button.three-shader-card-retry(type="button" data-shader-retry hidden) Réessayer
     if cardVariant === "neural-network"
       label.three-shader-card-control
         span Rotation de la forme cérébrale

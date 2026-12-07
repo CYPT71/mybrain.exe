@@ -268,8 +268,18 @@ function failCard(root, error) {
   failedCards.add(root);
   root.dataset.shaderState = "unavailable";
   root.classList.add("three-shader-card--fallback");
-  setCardStatus(root, "Le mode 3D est indisponible sur cet appareil.");
+  const retry = root.querySelector("[data-shader-retry]");
+  if (retry) retry.hidden = false;
+  setCardStatus(root, "L’aperçu 3D est en pause.");
   console.error("Unable to initialize the Three.js card.", error);
+}
+
+function retryCard(root) {
+  failedCards.delete(root);
+  root.classList.remove("three-shader-card--fallback");
+  const retry = root.querySelector("[data-shader-retry]");
+  if (retry) retry.hidden = true;
+  initializeCards();
 }
 
 function initializeCards() {
@@ -293,7 +303,13 @@ function initializeCards() {
     setCardStatus(root, "Chargement du shader 3D…");
   });
 
-  threeModulePromise ??= import("https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js");
+  // A blocked CDN must not be mistaken for missing 3D support. Safari on macOS
+  // commonly reaches the fallback provider when a privacy extension blocks one.
+  const providers = [
+    import("https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js"),
+    import("https://unpkg.com/three@0.181.0/build/three.module.js"),
+  ];
+  threeModulePromise ??= typeof Promise.any === "function" ? Promise.any(providers) : providers[0];
   threeModulePromise.then((THREE) => {
     roots.forEach((root) => {
       pendingCards.delete(root);
@@ -342,5 +358,11 @@ function synchronizeShaderState(event) {
 }
 
 window.addEventListener("mybrain:shaders-change", synchronizeShaderState);
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element)) return;
+  const retry = event.target.closest("[data-shader-retry]");
+  const root = retry?.closest("[data-three-shader-card]");
+  if (root) retryCard(root);
+});
 document.addEventListener("site:navigation", initializeCards);
 if (document.documentElement.dataset.shadersActive === "true") initializeCards();
