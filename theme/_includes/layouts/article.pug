@@ -48,7 +48,7 @@ block content
     if coverPicture
       figure.article-cover.shell
         img(src=withBasePath(coverPicture) alt=articleTitle)
-    .article-content.shell--narrow.prose
+    .article-content.shell--narrow.prose(data-reader-pages)
       != content
     if folderData.length
       section.course-playlist.shell--narrow(data-folder-playlist data-storage-key="fieldnotes:last-folder")
