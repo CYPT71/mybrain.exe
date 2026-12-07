@@ -26,7 +26,7 @@ const arrayFieldsFile = path.join(googleDriveCacheDirectory, "array-fields.json"
 const googleDocumentMimeType = "application/vnd.google-apps.document";
 const googlePresentationMimeType = "application/vnd.google-apps.presentation";
 const googleFolderMimeType = "application/vnd.google-apps.folder";
-const embeddedImagesMetadataVersion = 4;
+const embeddedImagesMetadataVersion = 5;
 
 if (!folderId || !serviceAccountJson) {
   throw new Error("GOOGLE_DRIVE_FOLDER_ID and GOOGLE_SERVICE_ACCOUNT_JSON are required.");
@@ -321,13 +321,17 @@ function embeddedImageExtension(contentType) {
   }[mimeType] || "png";
 }
 
-function embeddedImagePath(content, extension) {
+function embeddedImagePath(content, extension, documentPath) {
   const digest = createHash("sha256").update(content).digest("hex");
+  const flattenedDocumentPath = documentPath
+    .replace(/\\/g, "/")
+    .replace(/\.[^.]+$/, "")
+    .split("/")
+    .filter(Boolean)
+    .join("-");
   return {
     digest,
-    // Keep all 64 hexadecimal characters. A prefix is useful for display but
-    // cannot provide the collision guarantee of a content-addressed filename.
-    relativePath: path.posix.join("images", "embedded", `${digest}.${extension}`),
+    relativePath: path.posix.join("images", `${flattenedDocumentPath}-${digest}.${extension}`),
   };
 }
 
@@ -339,8 +343,8 @@ function markdownAltText(value) {
     .trim();
 }
 
-async function cacheEmbeddedImage(content, extension) {
-  const image = embeddedImagePath(content, extension);
+async function cacheEmbeddedImage(content, extension, documentPath) {
+  const image = embeddedImagePath(content, extension, documentPath);
   const destination = insideEmbeddedImagesCache(image.relativePath);
   try {
     await stat(destination);
@@ -365,7 +369,7 @@ function inlineObjectIds(content = []) {
   return ids;
 }
 
-async function documentInlineImages(file) {
+async function documentInlineImages(file, documentPath) {
   const existing = previousEmbeddedImages[file.id];
   if (existing?.version === embeddedImagesMetadataVersion && existing.modifiedTime === file.modifiedTime) {
     const available = await Promise.all(existing.images.map(async ({ relativePath }) => {
@@ -399,6 +403,7 @@ async function documentInlineImages(file) {
     const image = await cacheEmbeddedImage(
       Buffer.from(await imageResponse.arrayBuffer()),
       extension,
+      documentPath,
     );
     images.push({
       ...image,
@@ -487,7 +492,7 @@ async function presentationMarkdown(fileId) {
   return slides.filter(Boolean).join("\n\n---\n\n");
 }
 
-async function presentationInlineImages(file) {
+async function presentationInlineImages(file, documentPath) {
   const existing = previousEmbeddedImages[file.id];
   if (existing?.version === embeddedImagesMetadataVersion && existing.modifiedTime === file.modifiedTime) {
     const available = await Promise.all(existing.images.map(async ({ relativePath }) => {
@@ -508,6 +513,7 @@ async function presentationInlineImages(file) {
     const image = await cacheEmbeddedImage(
       Buffer.from(await response.arrayBuffer()),
       extension,
+      documentPath,
     );
     images.push({ ...image, alt: markdownAltText(element.title || element.description) });
   }
@@ -517,11 +523,27 @@ async function presentationInlineImages(file) {
 
 function rewriteEmbeddedImageLinks(markdown, images) {
   let imageIndex = 0;
-  return markdown.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)(?:\s+"[^"]*")?\)/g, (image, alt, url) => {
-    if (!/(googleusercontent\.com|slides-image\.invalid)/i.test(url) || imageIndex >= images.length) return image;
-    const { relativePath, alt: sourceAlt } = images[imageIndex++];
-    return `![${markdownAltText(alt) || sourceAlt || "Illustration"}](/assets/${relativePath})`;
+  const imageMarkdown = (image, alt, sourceImage) => {
+    if (!sourceImage) return image;
+    return `![${markdownAltText(alt) || sourceImage.alt || "Illustration"}](/assets/${sourceImage.relativePath})`;
+  };
+
+  // Docs' Markdown export uses reference images (`![][image1]`) rather than
+  // inline URLs. Resolve the numbered label directly against the same ordered
+  // inline-object list obtained from the Docs API.
+  let rewritten = markdown.replace(/!\[([^\]]*)\]\[([^\]]+)\]/g, (image, alt, reference) => {
+    const match = reference.trim().match(/^image(\d+)$/i);
+    return imageMarkdown(image, alt, match ? images[Number(match[1]) - 1] : null);
   });
+
+  rewritten = rewritten.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)(?:\s+"[^"]*")?\)/g, (image, alt, url) => {
+    if (!/(googleusercontent\.com|slides-image\.invalid)/i.test(url) || imageIndex >= images.length) return image;
+    return imageMarkdown(image, alt, images[imageIndex++]);
+  });
+
+  // The definitions are no longer needed after their image references have
+  // been made inline. Remove only Docs' generated image definitions.
+  return rewritten.replace(/^\s*\[image\d+\]:\s*<?https?:\/\/[^\s>]+>?\s*$/gim, "");
 }
 
 async function removeUnusedEmbeddedImages(directory, activePaths) {
@@ -563,6 +585,7 @@ function withFrontMatter(document, markdown, folderTags = []) {
   // A table deliberately authored in the document is authoritative. The
   // repository registry is only a fallback for documents without front matter.
   const metadata = tableFrontMatter?.metadata || contentMetadata[document.id] || {};
+  const coverPicture = metadata["cover-picture"] || metadata["cover-image"];
   const tags = [...new Set([...(Array.isArray(metadata.tags) ? metadata.tags : []), ...folderTags])];
   const body = tableFrontMatter?.markdown || markdown;
   const date = normalizeDate(
@@ -574,6 +597,7 @@ function withFrontMatter(document, markdown, folderTags = []) {
     "date",
     "eyebrow",
     "cover-picture",
+    "cover-image",
     "tags",
     "author",
     "description",
@@ -589,7 +613,7 @@ function withFrontMatter(document, markdown, folderTags = []) {
     `title: "${yamlString(metadata.title || document.name)}"`,
     `date: "${yamlString(date)}"`,
     ...(metadata.eyebrow ? [`eyebrow: "${yamlString(metadata.eyebrow)}"`] : []),
-    ...(metadata["cover-picture"] ? [`cover-picture: "${yamlString(metadata["cover-picture"])}"`] : []),
+    ...(coverPicture ? [`cover-picture: "${yamlString(coverPicture)}"`] : []),
     ...(tags.length
       ? ["tags:", ...tags.map((tag) => `  - "${yamlString(tag)}"`)]
       : ["tags: []"]),
@@ -680,8 +704,8 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceD
         () => isDocument ? exportMarkdown(file.id) : presentationMarkdown(file.id),
       );
       const embeddedImages = isDocument
-        ? await documentInlineImages({ ...file, sourcePath: sourceRelativePath })
-        : presentationInlineImages({ ...file, sourcePath: sourceRelativePath });
+        ? await documentInlineImages(file, relativePath)
+        : presentationInlineImages(file, relativePath);
       const mappedMarkdown = replaceCodeFenceLanguages(cleanGoogleMarkdown(sourceMarkdown), codeMappings);
       const content = withFrontMatter(
         file,

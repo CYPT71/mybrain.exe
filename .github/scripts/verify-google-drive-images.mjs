@@ -4,7 +4,7 @@ import path from "node:path";
 const [contentArgument, siteArgument] = process.argv.slice(2);
 const contentDirectory = path.resolve(contentArgument || ".cache/google-drive-build-content");
 const siteDirectory = path.resolve(siteArgument || "_site");
-const embeddedAssetPattern = /\/assets\/images\/embedded\/([a-f0-9]{64}\.(?:avif|gif|jpe?g|png|svg|webp))/gi;
+const embeddedAssetPattern = /\/assets\/images\/([a-z0-9-]+-[a-f0-9]{64}\.(?:avif|gif|jpe?g|png|svg|webp))/gi;
 
 async function filesIn(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -36,8 +36,8 @@ for (const markdownFile of markdownFiles) {
 const missing = [];
 for (const imageName of referencedImages) {
   for (const [location, file] of [
-    ["build content", path.join(contentDirectory, "images", "embedded", imageName)],
-    ["published site", path.join(siteDirectory, "assets", "images", "embedded", imageName)],
+    ["build content", path.join(contentDirectory, "images", imageName)],
+    ["published site", path.join(siteDirectory, "assets", "images", imageName)],
   ]) {
     if (!await exists(file)) missing.push(`${location}: ${file}`);
   }
