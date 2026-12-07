@@ -78,11 +78,13 @@ block content
       a.reader-close-book(href=withBasePath("/r/") data-reader-close aria-label="Fermer le livre et revenir au journal")
         span.reader-close-book-mark(aria-hidden="true") ×
         span Fermer le livre
-      - const coverPicture = locals["cover-picture"]
-      if coverPicture
-        figure.article-cover.shell
-          img(src=withBasePath(coverPicture) alt=articleTitle)
+      - const coverPicture = locals["cover-picture"] || locals["cover-image"]
+      - const googleDriveCoverMatch = typeof coverPicture === "string" ? coverPicture.match(/^https?:\/\/drive\.google\.com\/file\/d\/([^/?#]+)/i) : null
+      - const coverSource = googleDriveCoverMatch ? `https://drive.google.com/thumbnail?id=${googleDriveCoverMatch[1]}&sz=w2000` : withBasePath(coverPicture)
       .article-content.shell--narrow.prose(data-reader-pages)
+        if coverPicture
+          figure.article-cover.reader-cover-page
+            img(src=coverSource alt=articleTitle)
         != content
       if folderData.length
         section.course-playlist.shell--narrow(data-folder-playlist data-storage-key="fieldnotes:last-folder")

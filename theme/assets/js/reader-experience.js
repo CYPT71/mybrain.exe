@@ -530,15 +530,17 @@ function paginateContent(content) {
 
   const pageElements = [...pages.children];
   pageElements.forEach((page, index) => {
-    const pageLabel = `Page ${index + 1} sur ${pageElements.length}`;
+    const isCover = Boolean(page.querySelector(".reader-cover-page"));
+    const pageLabel = isCover ? "Couverture" : `Page ${index + 1} sur ${pageElements.length}`;
     const isRightPage = index % 2 === 0;
     page.querySelectorAll("table").forEach((table) => {
       if (!table.hasAttribute("tabindex")) table.tabIndex = 0;
     });
     page.classList.toggle("reader-page--left", !isRightPage);
     page.classList.toggle("reader-page--right", isRightPage);
+    page.classList.toggle("reader-page--cover", isCover);
     page.setAttribute("aria-label", pageLabel);
-    page.querySelector(".reader-page-footer").textContent = pageLabel.toLocaleUpperCase("fr-FR");
+    page.querySelector(".reader-page-footer").textContent = isCover ? "" : pageLabel.toLocaleUpperCase("fr-FR");
   });
   const spreads = createReaderSpreads(pages, pageElements, pageHeight);
 
