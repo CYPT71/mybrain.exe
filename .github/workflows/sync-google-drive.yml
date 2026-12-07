@@ -24,8 +24,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Install GLSL validator
-        run: sudo apt-get update && sudo apt-get install --yes glslang-tools
+      - name: Install asset validators and image encoder
+        run: sudo apt-get update && sudo apt-get install --yes glslang-tools webp
 
       - name: Read connector settings
         id: connectors

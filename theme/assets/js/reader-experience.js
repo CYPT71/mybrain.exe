@@ -750,28 +750,19 @@ function createTurnLeafFace(faceClass, sourcePage) {
   return face;
 }
 
-function navigateReaderSpread(direction) {
-  const readerPages = activeContent?.querySelector(".reader-pages");
-  if (!readerPages) return;
-
-  if (pageTurnInProgress) return;
+function turnPages(readerPages, direction) {
   const spreads = [...readerPages.querySelectorAll(":scope > .reader-spread")];
-  if (!spreads.length) return;
   const targetIndex = Math.max(0, Math.min(spreads.length - 1, readerSpreadIndex + direction));
-  if (targetIndex === readerSpreadIndex) return;
-
   const currentSpread = spreads[readerSpreadIndex];
   const targetSpread = spreads[targetIndex];
-  if (!currentSpread || !targetSpread) return;
+  if (!spreads.length || targetIndex === readerSpreadIndex || !currentSpread || !targetSpread) return null;
   const turnsForward = direction > 0;
-  const turningPage = currentSpread.querySelector(
-    turnsForward ? ".reader-page--right:not(.reader-page--blank)" : ".reader-page--left:not(.reader-page--blank)",
-  );
-  const landingPage = targetSpread.querySelector(
-    turnsForward ? ".reader-page--left:not(.reader-page--blank)" : ".reader-page--right:not(.reader-page--blank)",
-  );
-  if (!turningPage || !landingPage) return;
+  const turningPage = currentSpread.querySelector(turnsForward ? ".reader-page--right:not(.reader-page--blank)" : ".reader-page--left:not(.reader-page--blank)");
+  const landingPage = targetSpread.querySelector(turnsForward ? ".reader-page--left:not(.reader-page--blank)" : ".reader-page--right:not(.reader-page--blank)");
+  return turningPage && landingPage ? { currentSpread, targetSpread, targetIndex, turnsForward, turningPage, landingPage } : null;
+}
 
+function createTurnLeaf(readerPages, turningPage, landingPage, turnsForward) {
   const pagesBounds = readerPages.getBoundingClientRect();
   const pageBounds = turningPage.getBoundingClientRect();
   const leaf = document.createElement("div");
@@ -782,9 +773,17 @@ function navigateReaderSpread(direction) {
   leaf.style.width = `${pageBounds.width}px`;
   leaf.style.height = `${pageBounds.height}px`;
   leaf.style.setProperty("--reader-turn-duration", `${pageTurnDuration}ms`);
-  const front = createTurnLeafFace("reader-turn-leaf-face--front", turningPage);
-  const back = createTurnLeafFace("reader-turn-leaf-face--back", landingPage);
-  leaf.append(front, back);
+  leaf.append(createTurnLeafFace("reader-turn-leaf-face--front", turningPage), createTurnLeafFace("reader-turn-leaf-face--back", landingPage));
+  return leaf;
+}
+
+function navigateReaderSpread(direction) {
+  const readerPages = activeContent?.querySelector(".reader-pages");
+  if (!readerPages || pageTurnInProgress) return;
+  const turn = turnPages(readerPages, direction);
+  if (!turn) return;
+  const { currentSpread, targetSpread, targetIndex, turnsForward, turningPage, landingPage } = turn;
+  const leaf = createTurnLeaf(readerPages, turningPage, landingPage, turnsForward);
 
   pageTurnInProgress = true;
   currentSpread.classList.remove("is-active");

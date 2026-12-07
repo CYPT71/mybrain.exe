@@ -3,7 +3,9 @@
  * Imports Drive entries, converts Workspace content, and prepares build content.
  */
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { execFile as executeFile } from "node:child_process";
 import { createHash, createSign } from "node:crypto";
+import { promisify } from "node:util";
 import path from "node:path";
 import {
   coerceFrontMatterArrays,
@@ -29,7 +31,10 @@ const cacheMetadataFile = path.join(googleDriveCacheDirectory, "metadata.json");
 const embeddedImagesMetadataFile = path.join(googleDriveCacheDirectory, "embedded-images.json");
 const arrayFieldsFile = path.join(googleDriveCacheDirectory, "array-fields.json");
 const googleFolderMimeType = "application/vnd.google-apps.folder";
-const embeddedImagesMetadataVersion = 9;
+const embeddedImagesMetadataVersion = 10;
+const createProcess = promisify(executeFile);
+const responsiveImageWidths = Object.freeze([768, 1280]);
+const responsiveImageExtensions = new Set(["jpg", "png"]);
 
 if (!folderId || !serviceAccountJson) {
   throw new Error("GOOGLE_DRIVE_FOLDER_ID and GOOGLE_SERVICE_ACCOUNT_JSON are required.");
@@ -387,11 +392,46 @@ function htmlAttribute(value) {
     .replace(/>/g, "&gt;");
 }
 
-function embeddedImageMarkup({ relativePath, width, height }, alt) {
+function responsiveImageMarkup(variants = []) {
+  if (!variants.length) return "";
+  const sources = variants
+    .toSorted((left, right) => left.width - right.width)
+    .map(({ relativePath, width }) => `/assets/${relativePath} ${width}w`)
+    .join(", ");
+  return `<source type="image/webp" srcset="${sources}" sizes="(max-width: 768px) 100vw, 1280px">`;
+}
+
+function embeddedImageMarkup({ relativePath, width, height, variants }, alt) {
   const dimensions = Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0
     ? ` width="${width}" height="${height}"`
     : "";
-  return `<img src="/assets/${relativePath}" alt="${htmlAttribute(alt || "Illustration")}"${dimensions} loading="lazy" decoding="async">`;
+  const image = `<img src="/assets/${relativePath}" alt="${htmlAttribute(alt || "Illustration")}"${dimensions} loading="lazy" decoding="async">`;
+  const source = responsiveImageMarkup(variants);
+  return source ? `<picture>${source}${image}</picture>` : image;
+}
+
+function responsiveImagePath(relativePath, width) {
+  return relativePath.replace(/\.(?:jpe?g|png)$/i, `-${width}w.webp`);
+}
+
+async function cacheResponsiveImages(image) {
+  if (!responsiveImageExtensions.has(image.extension) || !Number.isInteger(image.width)) return [];
+  const source = insideEmbeddedImagesCache(image.relativePath);
+  const widths = responsiveImageWidths.filter((width) => width < image.width);
+  const variants = [];
+  for (const width of widths) {
+    const relativePath = responsiveImagePath(image.relativePath, width);
+    const destination = insideEmbeddedImagesCache(relativePath);
+    try {
+      await stat(destination);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      await mkdir(path.dirname(destination), { recursive: true });
+      await createProcess("cwebp", ["-quiet", "-resize", String(width), "0", source, "-o", destination]);
+    }
+    variants.push({ relativePath, width });
+  }
+  return variants;
 }
 
 async function cacheEmbeddedImage(content, extension, documentPath) {
@@ -403,7 +443,25 @@ async function cacheEmbeddedImage(content, extension, documentPath) {
     if (error.code !== "ENOENT") throw error;
     await writeTheFile(destination, content);
   }
-  return { ...image, ...imageDimensions(content, extension) };
+  const imageWithDimensions = { ...image, extension, ...imageDimensions(content, extension) };
+  return { ...imageWithDimensions, variants: await cacheResponsiveImages(imageWithDimensions) };
+}
+
+function imageCachePaths(image) {
+  return [image.relativePath, ...(image.variants || []).map(({ relativePath }) => relativePath)];
+}
+
+async function cachedImagesAreAvailable(images) {
+  const available = await Promise.all(images.flatMap(image => imageCachePaths(image)).map(async (relativePath) => {
+    try {
+      await stat(insideEmbeddedImagesCache(relativePath));
+      return true;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      return false;
+    }
+  }));
+  return available.every(Boolean);
 }
 
 function inlineObjectIds(content = []) {
@@ -436,16 +494,7 @@ async function documentInlineImages(file, documentPath) {
     && existing.modifiedTime === file.modifiedTime
     && Array.isArray(existing.images)
   ) {
-    const available = await Promise.all(existing.images.map(async ({ relativePath }) => {
-      try {
-        await stat(insideEmbeddedImagesCache(relativePath));
-        return true;
-      } catch (error) {
-        if (error.code !== "ENOENT") throw error;
-        return false;
-      }
-    }));
-    if (available.every(Boolean)) {
+    if (await cachedImagesAreAvailable(existing.images)) {
       nextEmbeddedImages[file.id] = existing;
       return existing.images;
     }
@@ -521,11 +570,7 @@ async function presentationSlideImages(file, documentPath) {
     && existing.modifiedTime === file.modifiedTime
     && Array.isArray(existing.images)
   ) {
-    const available = await Promise.all(existing.images.map(async ({ relativePath }) => {
-      try { await stat(insideEmbeddedImagesCache(relativePath)); return true; }
-      catch (error) { if (error.code !== "ENOENT") throw error; return false; }
-    }));
-    if (available.every(Boolean)) {
+    if (await cachedImagesAreAvailable(existing.images)) {
       nextEmbeddedImages[file.id] = existing;
       return existing.images;
     }
@@ -844,7 +889,7 @@ if (cacheAllFiles || Object.keys(previousCachedFiles).length > 0) {
 await mkdir(embeddedImagesDirectory, { recursive: true });
 await removeUnusedEmbeddedImages(
   embeddedImagesDirectory,
-  new Set(Object.values(nextEmbeddedImages).flatMap(({ images = [] }) => images.map(({ relativePath }) => relativePath))),
+  new Set(Object.values(nextEmbeddedImages).flatMap(({ images = [] }) => images.flatMap(imageCachePaths))),
 );
 await writeFile(embeddedImagesMetadataFile, JSON.stringify(nextEmbeddedImages, null, 2));
 

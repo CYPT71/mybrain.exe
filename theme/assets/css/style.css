@@ -4437,6 +4437,22 @@ body.is-reader-fullscreen .site-footer {
   border: 0;
 }
 
+.presentation-screen--images {
+  display: grid;
+  gap: clamp(12px, 2vw, 24px);
+  aspect-ratio: auto;
+  padding: clamp(8px, 1vw, 14px);
+}
+
+.presentation-screen--images img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 1px;
+}
+
 .presentation-book-page-edges {
   position: absolute;
   z-index: -1;
@@ -4527,6 +4543,14 @@ body.is-reader-fullscreen .site-footer {
   width: min(100%, 177.7dvh);
   margin: auto;
   border-width: clamp(3px, 0.5vw, 8px);
+}
+
+.presentation-book:fullscreen .presentation-screen--images,
+.presentation-book:-webkit-full-screen .presentation-screen--images {
+  align-self: start;
+  width: min(100%, 1200px);
+  max-height: 100%;
+  overflow: auto;
 }
 
 .presentation-book:fullscreen .presentation-book-page-edges,

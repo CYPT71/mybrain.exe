@@ -1,51 +1,112 @@
+/**
+ * Domain: WebGL orchestration.
+ * Owns scene lifecycle, visibility, priority arbitration, and context loss.
+ */
 const scenes = new Map();
 const maximumContexts = 4;
+const sceneMethods = ["mount", "render", "pause", "resume", "resize", "destroy", "onContextLost"];
 let frameBudgetNoticeSent = false;
 
-export function registerWebGlScene(id, scene, options = {}) {
-  if (!id || !scene) throw new TypeError("A WebGL scene needs an id and a scene contract.");
-  const previous = scenes.get(id);
-  previous?.destroy?.();
+export const webGlScenePriority = Object.freeze({
+  interaction: 10,
+  reader: 20,
+  card: 30,
+  ambient: 40,
+  reflection: 50,
+});
 
-  scenes.set(id, {
+function assertSceneContract(scene) {
+  const missing = sceneMethods.filter((method) => typeof scene?.[method] !== "function");
+  if (missing.length) throw new TypeError("WebGL scene contract is incomplete: " + missing.join(", ") + ".");
+}
+
+function activeEntries() {
+  return [...scenes.values()].filter(({ paused, visible }) => !paused && visible);
+}
+
+function leastImportant(entries) {
+  return [...entries].sort((left, right) => right.priority - left.priority)[0];
+}
+
+function enforceContextBudget() {
+  const active = activeEntries();
+  if (active.length <= maximumContexts) return;
+  active
+    .sort((left, right) => left.priority - right.priority)
+    .slice(maximumContexts)
+    .forEach(({ id }) => pauseWebGlScene(id));
+}
+
+function bindContextLoss(entry, canvas) {
+  if (!canvas) return;
+  const onContextLost = (event) => {
+    event.preventDefault();
+    entry.paused = true;
+    entry.scene.onContextLost(event);
+  };
+  canvas.addEventListener("webglcontextlost", onContextLost);
+  entry.detachContextLoss = () => canvas.removeEventListener("webglcontextlost", onContextLost);
+}
+
+export function registerWebGlScene(id, scene, options = {}) {
+  if (!id) throw new TypeError("A WebGL scene needs an id.");
+  assertSceneContract(scene);
+  unregisterWebGlScene(id);
+
+  const entry = {
     id,
     scene,
-    priority: options.priority ?? 50,
+    priority: options.priority ?? webGlScenePriority.reflection,
     visible: options.visible !== false,
     paused: options.paused === true,
-  });
-
-  const activeCount = [...scenes.values()].filter(({ paused, visible }) => !paused && visible).length;
-  if (activeCount > maximumContexts) {
-    const candidates = [...scenes.values()]
-      .filter(({ paused, visible }) => !paused && visible)
-      .sort((left, right) => right.priority - left.priority);
-    candidates.slice(maximumContexts).forEach(({ id: inactiveId }) => pauseWebGlScene(inactiveId));
-  }
+    detachContextLoss: undefined,
+  };
+  scenes.set(id, entry);
+  bindContextLoss(entry, options.canvas);
+  scene.mount();
+  scene.resize();
+  if (!entry.paused && entry.visible) scene.resume();
+  enforceContextBudget();
   return () => unregisterWebGlScene(id);
 }
 
 export function unregisterWebGlScene(id) {
   const entry = scenes.get(id);
   if (!entry) return;
-  entry.scene.destroy?.();
+  pauseWebGlScene(id);
+  entry.detachContextLoss?.();
+  entry.scene.destroy();
   scenes.delete(id);
 }
 
 export function pauseWebGlScene(id) {
   const entry = scenes.get(id);
-  if (!entry) return;
+  if (!entry || entry.paused) return;
   entry.paused = true;
-  entry.scene.pause?.();
+  entry.scene.pause();
 }
 
 export function resumeWebGlScene(id) {
   const entry = scenes.get(id);
-  if (!entry || !entry.visible) return;
-  const activeCount = [...scenes.values()].filter(({ paused, visible }) => !paused && visible).length;
-  if (activeCount >= maximumContexts) return;
+  if (!entry || !entry.visible || !entry.paused) return;
+  const active = activeEntries();
+  if (active.length >= maximumContexts) {
+    const candidate = leastImportant(active);
+    if (!candidate || candidate.priority <= entry.priority) return;
+    pauseWebGlScene(candidate.id);
+  }
   entry.paused = false;
-  entry.scene.resume?.();
+  entry.scene.resume();
+}
+
+export function renderWebGlScene(id, timestamp) {
+  const entry = scenes.get(id);
+  if (!entry || entry.paused || !entry.visible) return;
+  entry.scene.render(timestamp);
+}
+
+export function resizeWebGlScene(id) {
+  scenes.get(id)?.scene.resize();
 }
 
 export function setWebGlSceneVisible(id, visible) {
@@ -53,13 +114,13 @@ export function setWebGlSceneVisible(id, visible) {
   if (!entry) return;
   entry.visible = visible;
   if (visible) resumeWebGlScene(id);
-  else entry.scene.pause?.();
+  else pauseWebGlScene(id);
 }
 
 export function webGlSceneDebugSnapshot() {
   return {
     registered: scenes.size,
-    active: [...scenes.values()].filter(({ paused, visible }) => !paused && visible).length,
+    active: activeEntries().length,
     maximumContexts,
   };
 }
@@ -80,9 +141,8 @@ export function observeWebGlScene(id, element, scene, options = {}) {
     setWebGlSceneVisible(id, entry.isIntersecting);
   }, { rootMargin: options.rootMargin ?? "80px" });
   observer.observe(element);
-  const unregisterObserver = unregister;
   return () => {
     observer.disconnect();
-    unregisterObserver();
+    unregister();
   };
 }

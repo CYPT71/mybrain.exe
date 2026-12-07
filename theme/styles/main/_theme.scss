@@ -3957,6 +3957,20 @@ body.is-reader-fullscreen .site-footer {
 }
 
 .presentation-screen iframe { display: block; width: 100%; height: 100%; border: 0; }
+.presentation-screen--images {
+  display: grid;
+  gap: clamp(12px, 2vw, 24px);
+  aspect-ratio: auto;
+  padding: clamp(8px, 1vw, 14px);
+}
+.presentation-screen--images img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 1px;
+}
 
 .presentation-book-page-edges {
   position: absolute;
@@ -4015,6 +4029,13 @@ body.is-reader-fullscreen .site-footer {
 .presentation-book:-webkit-full-screen .presentation-book-running-head { display: none; }
 .presentation-book:fullscreen .presentation-screen,
 .presentation-book:-webkit-full-screen .presentation-screen { align-self: center; width: min(100%, calc(100dvh * 1.777)); margin: auto; border-width: clamp(3px, .5vw, 8px); }
+.presentation-book:fullscreen .presentation-screen--images,
+.presentation-book:-webkit-full-screen .presentation-screen--images {
+  align-self: start;
+  width: min(100%, 1200px);
+  max-height: 100%;
+  overflow: auto;
+}
 .presentation-book:fullscreen .presentation-book-page-edges,
 .presentation-book:-webkit-full-screen .presentation-book-page-edges { display: none; }
 .presentation-book:fullscreen .presentation-book-actions,
