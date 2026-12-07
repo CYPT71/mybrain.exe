@@ -1,3 +1,5 @@
+# Domain: publishing.
+# Imports enabled content connectors, builds the static site, then deploys Pages.
 name: Publish Google Drive content to GitHub Pages
 
 on:
@@ -85,7 +87,7 @@ jobs:
           key: google-drive-content-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Verify theme scripts and GLSL assets
-        run: node .github/scripts/verify-theme-assets.mjs
+        run: node .github/scripts/quality/verify-theme-assets.mjs
 
       - name: Configure GitHub Pages
         id: pages
