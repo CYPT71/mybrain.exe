@@ -371,7 +371,11 @@ function inlineObjectIds(content = []) {
 
 async function documentInlineImages(file, documentPath) {
   const existing = previousEmbeddedImages[file.id];
-  if (existing?.version === embeddedImagesMetadataVersion && existing.modifiedTime === file.modifiedTime) {
+  if (
+    existing?.version === embeddedImagesMetadataVersion
+    && existing.modifiedTime === file.modifiedTime
+    && Array.isArray(existing.images)
+  ) {
     const available = await Promise.all(existing.images.map(async ({ relativePath }) => {
       try {
         await stat(insideEmbeddedImagesCache(relativePath));
@@ -498,7 +502,11 @@ async function presentationMarkdown(fileId) {
 
 async function presentationInlineImages(file, documentPath) {
   const existing = previousEmbeddedImages[file.id];
-  if (existing?.version === embeddedImagesMetadataVersion && existing.modifiedTime === file.modifiedTime) {
+  if (
+    existing?.version === embeddedImagesMetadataVersion
+    && existing.modifiedTime === file.modifiedTime
+    && Array.isArray(existing.images)
+  ) {
     const available = await Promise.all(existing.images.map(async ({ relativePath }) => {
       try { await stat(insideEmbeddedImagesCache(relativePath)); return true; }
       catch (error) { if (error.code !== "ENOENT") throw error; return false; }
@@ -526,6 +534,9 @@ async function presentationInlineImages(file, documentPath) {
 }
 
 function rewriteEmbeddedImageLinks(markdown, images) {
+  // A previous cache may predate the array-backed image metadata. The caller
+  // normally refreshes it, but never let a malformed cache abort publication.
+  images = Array.isArray(images) ? images : [];
   let imageIndex = 0;
   const usedImagePaths = new Set();
   const imageMarkdown = (image, alt, sourceImage) => {
