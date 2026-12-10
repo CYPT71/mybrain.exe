@@ -1,11 +1,26 @@
-base-path: /mybrain.exe
-debug: false
+base-path: "/mybrain.exe/"
+site-url: "https://cypt71.github.io/"
+
+front-caching: 
+  # Cache prefix for all cached URLs. 
+  cache-prefix: mybrainexe-
+
+  # Cache all pages in these configured collections in addition to sitemap pages.
+  # Example: [articles, events]
+  collections:
+    - pages
+
+  # Maximum number of URLs taken from the sitemap for precaching.
+  sitemap-page-limit: 108
+
+  expiry:
+    default-seconds: 3600
+    images-seconds: 432000
 
 connectors:
   google-drive:
     enabled: true
     documents: true
-    slides: true
     frontmatter-table-required: false
     code-mapping:
       - source: textproto
@@ -21,17 +36,3 @@ connectors:
     cache:
       folders:
         - images/
-
-  git:
-    enabled: false
-    repository: git@github.com:example/content.git
-    branch: main
-    source: content
-    destination: content
-
-  github:
-    enabled: false
-    repository: owner/content
-    branch: main
-    source: content
-    destination: content

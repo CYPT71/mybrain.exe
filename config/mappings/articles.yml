@@ -1,0 +1,43 @@
+collection: articles
+source: articles
+output: true
+permalink: /r/:slug
+layout: article
+date-prefixed: true
+sortBy: date
+sortOrder: desc
+tag-listing:
+  path: t
+  layout: tag-list
+  tags:
+    ressource:
+      description: Des repères, des récits et des outils partagés par le collectif.
+    actualité:
+      description: Les nouvelles et les évolutions du Mallouestan.
+    chantiers:
+      description: Les chantiers menés au fil des saisons au Mallouestan.
+    visite:
+      description: Les informations utiles pour préparer une visite.
+    newsletters:
+      description: Les lettres d'information du collectif.
+    philosophie:
+      title: Nos idées
+      description: Nos réflexion politiques et philosophiques
+folder-listing:
+  path: f
+  layout: folder-list
+  folders:
+    cadre-theorique:
+      title: Cadre théorique
+      description: Le cadre théorique du Mallouestan.
+    objectifs:
+      title: Objectifs
+      description: Les objectifs du Mallouestan.
+    charpente-4j-debutant-e:
+      title: "Formation 4J: Charpente débutant·e"
+      description: Le chantier de charpente 4J pour les débutant·e·s.
+listing:
+  path: ressources
+  layout: article-list
+  pagination:
+    size: 12
