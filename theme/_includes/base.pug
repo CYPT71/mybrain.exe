@@ -20,6 +20,7 @@ html(lang="fr")
     script(type="module" src=withBasePath("/assets/theme/js/paper-actions.js"))
     script(type="module" src=withBasePath("/assets/theme/js/webgl-materials.js"))
     script(type="module" src=withBasePath("/assets/theme/js/reader-experience.js"))
+    script(src=withBasePath("/assets/theme/js/image-viewer.js") defer)
     script(type="module" src=withBasePath("/assets/theme/js/presentation-experience.js"))
     if !basePath
       script(src=withBasePath("/assets/theme/js/service-worker-loader.js") defer)
@@ -44,6 +45,7 @@ html(lang="fr")
         input#shader-debug-hour(type="range" min="0" max="24" step="0.25" value="12" data-room-hour aria-describedby="shader-debug-hour-output")
         output#shader-debug-hour-output(data-room-hour-output) Heure locale
         button.shader-debug-clock(type="button" data-room-clock) Heure réelle
+        p.webgl-debug-stats(data-webgl-debug-stats aria-live="polite") WebGL 0/4 · 0.0 ms
     .reading-progress(aria-hidden="true")
     #precache-loader.site-loader(hidden aria-hidden="true")
       .site-loader-panel

@@ -3,6 +3,23 @@
 Le comportement des connecteurs est défini dans `config/main.yml`, sous
 `connectors`. Les secrets restent exclusivement dans GitHub Actions.
 
+## Ajouter ou retirer un connecteur
+
+Le dictionnaire des modules est
+`.github/scripts/connector-modules.mjs`. Chaque entrée indique son nom de
+configuration, la sortie GitHub Actions et le script de synchronisation. Pour
+retirer un connecteur, supprimez son entrée ; pour en ajouter un, créez une
+entrée avec un identifiant identique à `connectors.<identifiant>` dans
+`config/main.yml`. Les scripts `connector-settings.mjs` et
+`sync-connectors.mjs` utilisent automatiquement ce dictionnaire : aucune
+seconde liste n'est à maintenir.
+
+Les sous-modules Google Workspace sont définis dans
+`.github/scripts/connectors/google-drive/modules.mjs`. `google-docs` et
+`google-slides` disposent chacun de leur clé d'activation, de leur type MIME
+et de leur scope API. Les activer dans `config/main.yml` avec respectivement
+`documents: true` et `slides: true`.
+
 | Connecteur | Activation | Secret GitHub Actions | Usage |
 | --- | --- | --- | --- |
 | Google Drive/Docs | `connectors.google-drive.enabled` | `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_DRIVE_CONTENT_FOLDER_ID` | Compte de service partagé en lecture sur le dossier Drive. |
@@ -13,10 +30,9 @@ Le connecteur GitHub attend `repository` sous la forme `owner/repository`. Les
 connecteurs Git et GitHub utilisent le même importeur et copient `source` vers
 `destination`. Ils sont désactivés par défaut.
 
-`priority` est un nombre : les connecteurs actifs sont exécutés du plus petit
-au plus grand. Cela permet par exemple d'importer `source: content/event` vers
-`destination: content/event` avant le contenu général. En cas d'écriture sur
-le même fichier, le connecteur avec la priorité la plus élevée l'emporte.
-
 Ne placez jamais de valeurs de secrets, clés privées ou tokens dans
 `config/main.yml`.
+
+Si le dépôt Benchpress est privé, ajouter `BENCHPRESS_REPOSITORY_TOKEN` dans
+les secrets du dépôt du site : un fine-grained PAT avec **Contents: Read** sur
+`Association-Mallouestan/benchpress` suffit pour le cloner pendant le build.

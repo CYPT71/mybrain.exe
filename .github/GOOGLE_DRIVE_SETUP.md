@@ -3,9 +3,9 @@
 Le workflow **Publish Google Drive content to GitHub Pages** récupère
 temporairement le contenu depuis Google Drive, construit le site avec l'image
 `ghcr.io/association-mallouestan/benchpress:latest`, puis le publie sur GitHub
-Pages. Les fichiers Markdown générés sont commités dans `content/` sur `main`,
-à l'exception de ceux des dossiers définis dans `cache.folders`. Le dossier
-Drive fourni doit reproduire l'arborescence attendue, par exemple :
+Pages. Les fichiers Markdown générés ne sont pas commités dans `content/` ; le
+contenu de publication est construit dans le cache temporaire. Le dossier Drive
+fourni doit reproduire l'arborescence attendue, par exemple :
 
 ```text
 content/
@@ -20,16 +20,28 @@ désactivée par défaut. Si elle vaut `true`, seuls les Google Docs qui commenc
 par un tableau de métadonnées sont importés ; les autres sont ignorés et ne
 sont ni commités dans `content/`, ni publiés.
 
-L'action exporte les Google Docs en Markdown, télécharge les fichiers ordinaires
-(WebP, PNG, PDF, etc.) et crée un commit seulement si un fichier a changé.
+`connectors.google-drive.documents` active les Google Docs (par défaut). Le
+sous-module `google-slides` est piloté par `connectors.google-drive.slides`,
+désactivé par défaut. Lorsqu'il vaut `true`, chaque présentation Google Slides devient une page Markdown : le texte
+et les éléments de la présentation sont soumis aux mêmes options de front
+matter, métadonnées, flatten, tags et cache qu'un Google Doc. Les titres,
+paragraphes, listes, gras, italique, liens, tableaux et images sont convertis.
+Les images suivent la même arborescence cache que les images intégrées aux
+Google Docs. La mise en page absolue, les animations et les transitions ne
+peuvent pas être représentées en Markdown.
+
+L'action exporte les Google Docs en Markdown et télécharge les fichiers
+ordinaires (WebP, PNG, PDF, etc.) dans l'espace de travail temporaire du build.
+Elle ne crée aucun commit dans le dépôt.
 
 ## Connexion sécurisée
 
 GitHub Actions ne peut pas ouvrir une fenêtre « Connect to Google » pendant une
 exécution. Le connecteur utilise donc un compte de service en lecture seule :
 
-1. Dans Google Cloud, activer la **Google Drive API** et créer un compte de
-   service.
+1. Dans Google Cloud, activer les **Google Drive API**, **Google Docs API** et
+   **Google Slides API**
+   et créer un compte de service.
 2. Créer une clé JSON pour ce compte de service.
 3. Partager le dossier Google Drive avec l'adresse e-mail du compte de service,
    avec le rôle **Lecteur**.
@@ -41,6 +53,10 @@ exécution. Le connecteur utilise donc un compte de service en lecture seule :
 6. Ouvrir **Actions → Publish Google Drive content to GitHub Pages → Run
    workflow** pour lancer la publication.
 
+Le connecteur utilise directement cette clé JSON pour demander un jeton OAuth
+temporaire : aucun secret `GOOGLE_ACCESS_TOKEN` ni rôle IAM Token Creator n'est
+nécessaire.
+
 La clé JSON est un secret : ne jamais la mettre dans un fichier du dépôt ou
 dans une page publiée. Une fédération d'identité GitHub/Google est préférable
 pour supprimer cette clé longue durée, mais demande une configuration Google
@@ -48,9 +64,10 @@ Cloud supplémentaire.
 
 ## Build GitHub Pages
 
-Le workflow de déploiement télécharge le contenu Drive dans son runner et le
-monte en lecture seule dans une image construite à partir du `Dockerfile` de
-[`Association-Mallouestan/benchpress`](https://github.com/Association-Mallouestan/benchpress).
+Le workflow de déploiement clone
+[`Association-Mallouestan/benchpress`](https://github.com/Association-Mallouestan/benchpress),
+construit l'image localement avec le cache Docker GitHub Actions, puis y monte
+le contenu Drive en lecture seule.
 Le thème et la configuration restent ceux du dépôt GitHub et sont montés dans
 le conteneur ; l'image sert uniquement d'environnement de construction et exécute
 `npm run build`. Le répertoire `_site` généré est ensuite publié. Cette
@@ -66,8 +83,27 @@ La liste complète des secrets est documentée dans
   Markdown. Un front matter est créé si le document n'en contient pas déjà.
   Un tableau à deux colonnes placé tout au début d'un Google Doc est interprété
   comme son front matter : la première colonne contient les clés (`title`,
-  `tags`, `cover-picture`…), la seconde leurs valeurs. Pour les tags, séparer
-  les valeurs par des virgules, des points-virgules ou des retours à la ligne.
+  `tags`, `cover-picture`, `author`, `description`, `date`, `layout`), la
+  seconde leurs valeurs. Pour les tags, séparer les valeurs par des virgules,
+  des points-virgules ou des retours à la ligne. Les champs sont publiés dans
+  cet ordre : `title`, `date`, `cover-picture`, `tags`, `author`,
+  `description`, `layout`. Une table doit donc comporter deux colonnes :
+
+  ```text
+  | title | Mon article |
+  | --- | --- |
+  | tags | webgl, journal |
+  | author | Cyprien |
+  | description | Une introduction courte. |
+  | layout | article |
+  ```
+
+  `cover-picture` est la clé canonique. `cover-image` est accepté à l'import
+  pour compatibilité et est réécrit sous `cover-picture`.
+  Sa valeur peut être un chemin d'image publié (`/assets/images/...`), une URL
+  d'image HTTPS ou un lien de partage Google Drive vers un fichier image
+  (`https://drive.google.com/file/d/<id>/view`). Ce dernier est converti en
+  URL d'aperçu pour devenir la première page du livre.
   Pour créer une liste dans le front matter, ajouter `[]` à la clé, par exemple
   `files[]` avec les valeurs séparées par des virgules. Le champ `folders` est
   également interprété comme une liste. Le tableau est retiré du contenu publié.
@@ -110,16 +146,33 @@ La liste complète des secrets est documentée dans
   (par exemple `images` vers `/assets/images`) continuent de fonctionner.
   Rclone compare les checksums pour éviter de retélécharger les fichiers
   inchangés et supprime du cache les fichiers retirés de Drive. Les autres
-  fichiers restent synchronisés dans `content/`.
+  fichiers restent synchronisés dans `content/`. Les exports Markdown de tous
+  les articles et les fichiers Drive sont aussi mis en cache par défaut ; ils
+  ne sont re-téléchargés que si leur checksum ou leur date de modification
+  change.
 - Chaque publication repart d'un dossier `content/` temporaire et vide : un
   élément supprimé de Drive disparaît donc de la publication suivante, sans
   modifier l'historique Git.
-- Les images intégrées dans un Google Doc sont téléchargées dans le cache
-  GitHub sous une arborescence miroir : une image du document
-  `articles/philosophie/vegan.md` devient par exemple
-  `images/articles/philosophie/vegan/image-1.png`. Le Markdown est réécrit
-  vers `/assets/images/...`. La Google Docs API doit être activée dans le
-  projet Google Cloud, en plus de la Google Drive API.
+- Les images intégrées dans un Google Doc sont téléchargées sous un nom qui
+  associe le chemin aplati de son document et son SHA-256 complet (64
+  caractères) : une image de `articles/kubernetes/etcd.md` devient par exemple
+  `images/articles-kubernetes-etcd-<sha256-complet>.png`. Les références
+  Markdown de Google Docs, y compris `![][image1]`, sont réécrites vers
+  `/assets/images/articles-kubernetes-etcd-<sha256-complet>.png`. Le build
+  vérifie ensuite que chaque image référencée existe dans le site final. La
+  Google Docs API doit être activée dans le projet Google Cloud, en plus de la
+  Google Drive API. Le connecteur extrait également les dimensions PNG, GIF et
+  JPEG et les ajoute aux balises `img` publiées afin de réserver l'espace de
+  l'illustration avant son chargement.
+  Les PNG et JPEG dont la largeur dépasse 768 px reçoivent aussi des variantes
+  WebP à 768 px puis 1280 px, servies par l'attribut `srcset` de l'image tout
+  en conservant le fichier d'origine comme repli.
+  Les images positionnées, fixes, avec habillage de texte ou situées dans un
+  en-tête/pied de page, que l'export Markdown de Google peut omettre, sont
+  ajoutées à la fin de l'article afin de ne pas être perdues.
+- Chaque Google Slides activé est rendu sous forme d'images PNG locales, une
+  par diapositive, avec le même nom haché et le même contrôle de présence au
+  build. La page publiée ne dépend donc pas d'une iframe Google externe.
 
 ## Connecteur Git SSH
 

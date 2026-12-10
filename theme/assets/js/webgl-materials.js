@@ -1,5 +1,20 @@
 import { loadGlsl } from "./glsl-loader.js";
 import { webglBudget, webglPixelRatio } from "./webgl-budget.js";
+import {
+  bindPositionAttribute,
+  createStaticBuffer,
+  createWebGlProgram,
+  destroyWebGlResources,
+  releaseWebGlContext,
+  resizeWebGlCanvas,
+} from "./webgl-utils.js";
+import {
+  pauseWebGlScene,
+  registerWebGlScene,
+  renderWebGlScene,
+  resumeWebGlScene,
+  webGlScenePriority,
+} from "./webgl-registry.js";
 
 const [vertexSource, fragmentSource, ballVertexSource, ballFragmentSource, discardFragmentSource] = await Promise.all([
   loadGlsl("../glsl/material-surface.vert.glsl", import.meta.url),
@@ -14,43 +29,24 @@ let materialFrame;
 let shadersEnabled = document.documentElement.dataset.shadersActive !== "false";
 let roomDaylight = Number(getComputedStyle(document.documentElement).getPropertyValue("--room-daylight")) || 0;
 let materialStage;
+const materialSceneId = "material-stage";
+let materialSceneUnregister;
 const stageLight = { x: .54, y: .28 };
 const stageLightTarget = { ...stageLight };
 const quadVertices = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]);
+let transientSceneNumber = 0;
 
 function renderMaterials(now) {
   materialFrame = undefined;
   if (!shadersEnabled || document.hidden || !materialStage) return;
-  if (materialStage.render(now)) scheduleMaterialFrame();
+  renderWebGlScene(materialSceneId, now);
+  if (materialStage.needsAnotherFrame) scheduleMaterialFrame();
 }
 
 function scheduleMaterialFrame() {
   if (!materialFrame && shadersEnabled && !document.hidden) {
     materialFrame = requestAnimationFrame(renderMaterials);
   }
-}
-
-function compile(gl, type, source) {
-  const shader = gl.createShader(type);
-  if (!shader) throw new Error("Shader allocation failed.");
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) || "Shader compilation failed.");
-  return shader;
-}
-
-function programFor(gl, vertex, fragment) {
-  const program = gl.createProgram();
-  if (!program) throw new Error("Program allocation failed.");
-  const vertexShader = compile(gl, gl.VERTEX_SHADER, vertex);
-  const fragmentShader = compile(gl, gl.FRAGMENT_SHADER, fragment);
-  gl.attachShader(program, vertexShader);
-  gl.attachShader(program, fragmentShader);
-  gl.linkProgram(program);
-  gl.deleteShader(vertexShader);
-  gl.deleteShader(fragmentShader);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || "Program link failed.");
-  return program;
 }
 
 function gridMesh(columns = 16, rows = 10) {
@@ -65,19 +61,7 @@ function gridMesh(columns = 16, rows = 10) {
 }
 
 function createQuadBuffer(gl) {
-  const buffer = gl.createBuffer();
-  if (!buffer) throw new Error("WebGL buffer allocation failed.");
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.bufferData(gl.ARRAY_BUFFER, quadVertices, gl.STATIC_DRAW);
-  return buffer;
-}
-
-function bindPosition(gl, program, buffer) {
-  const position = gl.getAttribLocation(program, "aPosition");
-  if (position < 0) throw new Error("WebGL position attribute is missing.");
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.enableVertexAttribArray(position);
-  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+  return createStaticBuffer(gl, gl.ARRAY_BUFFER, quadVertices);
 }
 
 function toneFor(element) {
@@ -102,23 +86,32 @@ function createMaterialStage() {
   let program;
   let vertexBuffer;
   let indexBuffer;
-  try {
-    program = programFor(gl, vertexSource, fragmentSource);
+  let contextLost = false;
+  let paused = false;
+  const mesh = gridMesh(28, 18);
+  const disposeResources = () => {
+    destroyWebGlResources(gl, { buffers: [vertexBuffer, indexBuffer], program });
+    vertexBuffer = undefined;
+    indexBuffer = undefined;
+    program = undefined;
+  };
+  const initializeResources = () => {
+    program = createWebGlProgram(gl, vertexSource, fragmentSource, "WebGL material");
     // A denser mesh keeps the material's shallow contour continuous without
     // spending the fragment budget of a full-resolution post-process.
-    const mesh = gridMesh(28, 18);
-    vertexBuffer = gl.createBuffer();
-    indexBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+    vertexBuffer = createStaticBuffer(gl, gl.ARRAY_BUFFER, mesh.vertices, "WebGL material");
+    indexBuffer = createStaticBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, mesh.indices, "WebGL material");
     gl.useProgram(program);
-    bindPosition(gl, program, vertexBuffer);
+    bindPositionAttribute(gl, program, vertexBuffer);
     program.uniforms = { hover: gl.getUniformLocation(program, "uHover"), time: gl.getUniformLocation(program, "uTime"), tone: gl.getUniformLocation(program, "uTone"), daylight: gl.getUniformLocation(program, "uDaylight"), light: gl.getUniformLocation(program, "uLight") };
     program.count = mesh.indices.length;
+  };
+  try {
+    initializeResources();
   } catch (error) {
     console.warn("WebGL material unavailable.", error);
+    disposeResources();
+    releaseWebGlContext(gl);
     canvas.remove();
     return null;
   }
@@ -127,12 +120,13 @@ function createMaterialStage() {
     const ratio = webglPixelRatio("material");
     const width = Math.max(1, Math.round(innerWidth * ratio));
     const height = Math.max(1, Math.round(innerHeight * ratio));
-    if (canvas.width === width && canvas.height === height) return;
-    canvas.width = width; canvas.height = height; gl.viewport(0, 0, width, height);
+    resizeWebGlCanvas(gl, canvas, width, height);
   };
 
   materialStage = {
+    needsAnotherFrame: false,
     render(now) {
+      if (contextLost || paused || !program) return;
       resize();
       stageLight.x += (stageLightTarget.x - stageLight.x) * .12;
       stageLight.y += (stageLightTarget.y - stageLight.y) * .12;
@@ -158,9 +152,44 @@ function createMaterialStage() {
         gl.drawElements(gl.TRIANGLES, program.count, gl.UNSIGNED_SHORT, 0);
       });
       gl.disable(gl.SCISSOR_TEST);
-      return needsAnotherFrame;
+      this.needsAnotherFrame = needsAnotherFrame;
     },
   };
+  materialSceneUnregister = registerWebGlScene(materialSceneId, {
+    mount() {},
+    render: (now) => materialStage?.render(now),
+    pause() {
+      paused = true;
+      materialStage.needsAnotherFrame = false;
+      cancelAnimationFrame(materialFrame);
+      materialFrame = undefined;
+    },
+    resume() {
+      paused = false;
+      scheduleMaterialFrame();
+    },
+    resize,
+    destroy() {
+      cancelAnimationFrame(materialFrame);
+      materialFrame = undefined;
+      disposeResources();
+      releaseWebGlContext(gl);
+      canvas.remove();
+      materialStage = undefined;
+      materialSceneUnregister = undefined;
+    },
+    onContextLost() { contextLost = true; },
+    onContextRestored() {
+      try {
+        disposeResources();
+        initializeResources();
+        contextLost = false;
+        resize();
+      } catch (error) {
+        console.warn("WebGL material could not be restored.", error);
+      }
+    },
+  }, { canvas, priority: webGlScenePriority.reflection });
   return materialStage;
 }
 
@@ -184,28 +213,60 @@ export function createCrumpledBallRenderer(root, duration = 1700) {
   if (!gl) { canvas.remove(); return null; }
   let program;
   let buffer;
-  try {
-    program = programFor(gl, ballVertexSource, ballFragmentSource);
+  let contextLost = false;
+  let paused = false;
+  let frame;
+  let unregister;
+  const started = performance.now();
+  const sceneId = `paper-ball-${transientSceneNumber += 1}`;
+  const disposeResources = () => {
+    destroyWebGlResources(gl, { buffers: [buffer], program });
+    buffer = undefined;
+    program = undefined;
+  };
+  const initializeResources = () => {
+    program = createWebGlProgram(gl, ballVertexSource, ballFragmentSource, "Paper ball");
     buffer = createQuadBuffer(gl);
     gl.useProgram(program);
-    bindPosition(gl, program, buffer);
+    bindPositionAttribute(gl, program, buffer);
     program.time = gl.getUniformLocation(program, "uTime");
-  } catch (error) { canvas.remove(); return null; }
+  };
+  try {
+    initializeResources();
+  } catch (error) { disposeResources(); releaseWebGlContext(gl); canvas.remove(); return null; }
   const resize = () => {
     const ratio = webglPixelRatio("interaction");
     const side = Math.max(1, Math.round(root.clientWidth * ratio));
-    if (canvas.width === side) return;
-    canvas.width = side; canvas.height = side; gl.viewport(0, 0, side, side);
+    resizeWebGlCanvas(gl, canvas, side, side);
   };
-  const started = performance.now();
   const render = (now) => {
-    if (!root.isConnected || now - started > duration + 120) return;
+    if (contextLost || paused || !root.isConnected || !program) return;
     resize(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(program);
     gl.uniform1f(program.time, now - started); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    requestAnimationFrame(render);
   };
-  requestAnimationFrame(render);
-  return { destroy: () => { gl.deleteBuffer(buffer); gl.deleteProgram(program); canvas.remove(); } };
+  const schedule = () => {
+    if (frame || paused || contextLost) return;
+    frame = requestAnimationFrame((now) => {
+      frame = undefined;
+      if (!root.isConnected || now - started > duration + 120) return unregister?.();
+      renderWebGlScene(sceneId, now);
+      schedule();
+    });
+  };
+  unregister = registerWebGlScene(sceneId, {
+    mount() {},
+    render,
+    pause() { paused = true; cancelAnimationFrame(frame); frame = undefined; },
+    resume() { paused = false; schedule(); },
+    resize,
+    destroy() { cancelAnimationFrame(frame); disposeResources(); releaseWebGlContext(gl); canvas.remove(); },
+    onContextLost() { contextLost = true; },
+    onContextRestored() {
+      try { disposeResources(); initializeResources(); contextLost = false; resize(); }
+      catch (error) { console.warn("Paper ball WebGL effect could not be restored.", error); }
+    },
+  }, { canvas, priority: webGlScenePriority.interaction });
+  return { destroy: unregister };
 }
 
 export function createDiscardSceneRenderer(scene, track, trashPoint, duration = 1740) {
@@ -217,15 +278,28 @@ export function createDiscardSceneRenderer(scene, track, trashPoint, duration = 
   if (!gl) { canvas.remove(); return null; }
   let program;
   let buffer;
-  try {
-    program = programFor(gl, ballVertexSource, discardFragmentSource);
+  let contextLost = false;
+  let paused = false;
+  let frame;
+  let unregister;
+  const start = performance.now();
+  const sceneId = `paper-discard-${transientSceneNumber += 1}`;
+  const disposeResources = () => {
+    destroyWebGlResources(gl, { buffers: [buffer], program });
+    buffer = undefined;
+    program = undefined;
+  };
+  const initializeResources = () => {
+    program = createWebGlProgram(gl, ballVertexSource, discardFragmentSource, "Discard scene");
     buffer = createQuadBuffer(gl);
     gl.useProgram(program);
-    bindPosition(gl, program, buffer);
+    bindPositionAttribute(gl, program, buffer);
     program.uniforms = ["uResolution", "uBall", "uTrash"].map((name) => gl.getUniformLocation(program, name));
-  } catch (error) { canvas.remove(); return null; }
+  };
+  try {
+    initializeResources();
+  } catch (error) { disposeResources(); releaseWebGlContext(gl); canvas.remove(); return null; }
   scene.classList.add("has-webgl-trash");
-  const start = performance.now();
   const sample = (progress) => {
     const scaled = progress * (track.length - 1);
     const first = Math.floor(scaled);
@@ -237,20 +311,41 @@ export function createDiscardSceneRenderer(scene, track, trashPoint, duration = 
     };
   };
   const render = (now) => {
-    if (!scene.isConnected || now - start > duration + 80) return;
+    if (contextLost || paused || !scene.isConnected || !program) return;
     const ratio = webglPixelRatio("ambient");
     const width = Math.max(1, Math.round(innerWidth * ratio));
     const height = Math.max(1, Math.round(innerHeight * ratio));
-    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; gl.viewport(0, 0, width, height); }
+    resizeWebGlCanvas(gl, canvas, width, height);
     const point = sample(Math.min(1, (now - start) / duration));
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(program);
     gl.uniform2f(program.uniforms[0], width, height); gl.uniform2f(program.uniforms[1], point.x / innerWidth, point.y / innerHeight);
     gl.uniform2f(program.uniforms[2], trashPoint.x / innerWidth, trashPoint.y / innerHeight);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    requestAnimationFrame(render);
   };
-  requestAnimationFrame(render);
-  return { destroy: () => { gl.deleteBuffer(buffer); gl.deleteProgram(program); canvas.remove(); } };
+  const resize = () => render(performance.now());
+  const schedule = () => {
+    if (frame || paused || contextLost) return;
+    frame = requestAnimationFrame((now) => {
+      frame = undefined;
+      if (!scene.isConnected || now - start > duration + 80) return unregister?.();
+      renderWebGlScene(sceneId, now);
+      schedule();
+    });
+  };
+  unregister = registerWebGlScene(sceneId, {
+    mount() {},
+    render,
+    pause() { paused = true; cancelAnimationFrame(frame); frame = undefined; },
+    resume() { paused = false; schedule(); },
+    resize,
+    destroy() { cancelAnimationFrame(frame); disposeResources(); releaseWebGlContext(gl); canvas.remove(); },
+    onContextLost() { contextLost = true; },
+    onContextRestored() {
+      try { disposeResources(); initializeResources(); contextLost = false; resize(); }
+      catch (error) { console.warn("Paper discard WebGL effect could not be restored.", error); }
+    },
+  }, { canvas, priority: webGlScenePriority.interaction });
+  return { destroy: unregister };
 }
 
 function initializeMaterials() {
@@ -268,10 +363,10 @@ window.addEventListener("mybrain:shaders-change", (event) => {
   shadersEnabled = event.detail?.active !== false;
   if (shadersEnabled) {
     initializeMaterials();
+    resumeWebGlScene(materialSceneId);
     scheduleMaterialFrame();
   } else {
-    cancelAnimationFrame(materialFrame);
-    materialFrame = undefined;
+    pauseWebGlScene(materialSceneId);
   }
 });
 window.addEventListener("roomlightchange", (event) => {
@@ -286,5 +381,9 @@ window.addEventListener("pointermove", (event) => {
 window.addEventListener("scroll", scheduleMaterialFrame, { passive: true });
 window.addEventListener("resize", scheduleMaterialFrame, { passive: true });
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) scheduleMaterialFrame();
+  if (document.hidden) pauseWebGlScene(materialSceneId);
+  else {
+    resumeWebGlScene(materialSceneId);
+    scheduleMaterialFrame();
+  }
 });

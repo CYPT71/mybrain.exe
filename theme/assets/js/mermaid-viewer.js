@@ -10,6 +10,9 @@ let panY = 0;
 let activePointer;
 let lastPointer;
 let closeTimer;
+let fitFrame;
+let lastTrigger;
+let cloneNumber = 0;
 
 function activeSvg() {
   return canvas?.querySelector("svg");
@@ -34,10 +37,11 @@ function setZoom(nextZoom, anchorX = canvas.clientWidth / 2, anchorY = canvas.cl
 
 function fitView() {
   const svg = activeSvg();
-  if (!svg) return;
+  if (!svg || !dialog?.open) return;
 
   svg.style.transform = "none";
   const bounds = svg.getBoundingClientRect();
+  if (bounds.width <= 0 || bounds.height <= 0) return;
   const availableWidth = Math.max(1, canvas.clientWidth - 64);
   const availableHeight = Math.max(1, canvas.clientHeight - 64);
   zoom = Math.max(minZoom, Math.min(1, availableWidth / bounds.width, availableHeight / bounds.height));
@@ -46,14 +50,63 @@ function fitView() {
   applyTransform();
 }
 
-function closeDialog() {
-  if (!dialog?.open || dialog.classList.contains("is-closing")) return;
-  dialog.classList.add("is-closing");
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+function cloneDiagramSvg(original) {
+  const svg = original.cloneNode(true);
+  const prefix = `mermaid-viewer-${++cloneNumber}-`;
+  const ids = new Map();
+  const elements = [svg, ...svg.querySelectorAll("*")];
+  elements.forEach((element) => {
+    if (element.id) ids.set(element.id, prefix + element.id);
+  });
+  // SVG paint servers, markers, accessibility references and Mermaid's scoped
+  // CSS must all follow the cloned IDs, without colliding with the article.
+  const alternatives = [...ids.keys()]
+    .sort((left, right) => right.length - left.length)
+    .map(id => id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const references = alternatives.length ? new RegExp(`#(${alternatives.join("|")})(?![\\w-])`, "g") : undefined;
+  const rewrite = value => references ? value.replace(references, (_, id) => `#${ids.get(id)}`) : value;
+  elements.forEach((element) => {
+    for (const attribute of [...element.attributes]) {
+      if (attribute.name === "id") attribute.value = ids.get(attribute.value);
+      else if (["aria-labelledby", "aria-describedby"].includes(attribute.name)) {
+        attribute.value = attribute.value.split(/\s+/).map(id => ids.get(id) || id).join(" ");
+      } else {
+        attribute.value = rewrite(attribute.value);
+      }
+    }
+    if (element.localName === "style") element.textContent = rewrite(element.textContent);
+  });
+  return svg;
+}
+
+function resetDialog(restoreFocus = true) {
+  window.clearTimeout(closeTimer);
+  window.cancelAnimationFrame(fitFrame);
+  if (activePointer !== undefined && canvas?.hasPointerCapture(activePointer)) canvas.releasePointerCapture(activePointer);
+  activePointer = undefined;
+  lastPointer = undefined;
+  canvas?.classList.remove("is-panning");
+  canvas?.replaceChildren();
+  dialog?.classList.remove("is-closing");
+  document.body.classList.remove("is-mermaid-open");
+  const trigger = lastTrigger;
+  lastTrigger = undefined;
+  if (restoreFocus && trigger?.isConnected) trigger.focus({ preventScroll: true });
+}
+
+function closeDialog({ immediate = false, restoreFocus = true } = {}) {
+  if (!dialog?.open) return;
+  const finish = () => {
     dialog.close();
+    resetDialog(restoreFocus);
+  };
+  if (immediate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    finish();
     return;
   }
-  closeTimer = window.setTimeout(() => dialog.close(), 260);
+  if (dialog.classList.contains("is-closing")) return;
+  dialog.classList.add("is-closing");
+  closeTimer = window.setTimeout(finish, 180);
 }
 
 function createDialog() {
@@ -92,8 +145,7 @@ function createDialog() {
     closeDialog();
   });
   dialog.addEventListener("close", () => {
-    window.clearTimeout(closeTimer);
-    dialog.classList.remove("is-closing");
+    if (!dialog.open) resetDialog();
   });
   dialog.addEventListener("keydown", (event) => {
     if (event.key === "+" || event.key === "=") {
@@ -149,33 +201,43 @@ function openDiagram(figure) {
   if (!dialog) createDialog();
   window.clearTimeout(closeTimer);
   dialog.classList.remove("is-closing");
-  const svg = original.cloneNode(true);
+  window.cancelAnimationFrame(fitFrame);
+  lastTrigger = figure;
+  const svg = cloneDiagramSvg(original);
   const viewBox = svg.viewBox?.baseVal;
   if (viewBox?.width > 0 && viewBox?.height > 0) {
     svg.style.width = `${viewBox.width}px`;
     svg.style.height = `${viewBox.height}px`;
   }
   canvas.replaceChildren(svg);
-  dialog.showModal();
-  requestAnimationFrame(fitView);
+  document.body.classList.add("is-mermaid-open");
+  if (!dialog.open) dialog.showModal();
+  fitFrame = requestAnimationFrame(fitView);
 }
 
 document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || event.defaultPrevented) return;
+  if (event.target.closest("a, button, input, textarea, select, summary")) return;
+  if (window.getSelection()?.isCollapsed === false) return;
   const figure = event.target.closest(diagramSelector);
-  if (figure) openDiagram(figure);
+  if (figure?.dataset.renderState === "ready") openDiagram(figure);
 });
 
 document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key !== "Enter" && event.key !== " ") return;
-  const figure = event.target.closest(diagramSelector);
-  if (!figure) return;
-
+  if (!(event.target instanceof Element) || !event.target.matches(diagramSelector)) return;
+  if (event.target.dataset.renderState !== "ready") return;
   event.preventDefault();
-  openDiagram(figure);
+  openDiagram(event.target);
 });
 
 document.addEventListener("site:navigation", () => {
-  window.clearTimeout(closeTimer);
-  if (dialog?.open) dialog.close();
-  dialog?.classList.remove("is-closing");
+  closeDialog({ immediate: true, restoreFocus: false });
+  if (!dialog?.open) resetDialog(false);
+});
+window.addEventListener("resize", () => {
+  if (!dialog?.open) return;
+  window.cancelAnimationFrame(fitFrame);
+  fitFrame = requestAnimationFrame(fitView);
 });

@@ -10,8 +10,10 @@ void main() {
   vec2 light = (uPointer - .5) * 2.0;
   float radial = max(0.0, 1.0 - dot(uv - .5, uv - .5) * 3.15);
   float broadBend = radial * .115;
-  float fineBend = sin(uv.x * 11.0 + uTime * .34 + light.x * 2.2)
-    * sin(uv.y * 8.0 - uTime * .21 + light.y * 1.7) * .018;
+  // Keep a quiet living surface: a high-frequency bend reads as jitter when
+  // browser frames are not perfectly regular.
+  float fineBend = sin(uv.x * 3.6 + uTime * .08 + light.x * .8)
+    * sin(uv.y * 2.4 - uTime * .05 + light.y * .6) * .005;
   surface.z = broadBend + fineBend;
   surface.x += (uv.x - .5) * broadBend * .075;
   surface.y += (uv.y - .5) * broadBend * .045;

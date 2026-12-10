@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const scriptsDirectory = resolve(repositoryRoot, ".github/scripts");
 const themeScriptsDirectory = resolve(repositoryRoot, "theme/assets/js");
+const themeStylesFile = resolve(repositoryRoot, "theme/styles/main/_theme.scss");
 
 function filesRecursively(directory, predicate) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -21,7 +22,10 @@ function filesRecursively(directory, predicate) {
 }
 
 function checkJavaScriptSyntax(file) {
-  const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
+  const result = spawnSync(process.execPath, ["--input-type=module", "--check"], {
+    encoding: "utf8",
+    input: readFileSync(file, "utf8"),
+  });
   if (result.status === 0) return;
   throw new Error(`${file}\n${result.stderr || result.stdout}`);
 }
@@ -31,6 +35,14 @@ const javaScriptFiles = [
   ...filesRecursively(themeScriptsDirectory, (file) => extname(file) === ".js"),
 ];
 javaScriptFiles.forEach(checkJavaScriptSyntax);
+
+const themeStyles = readFileSync(themeStylesFile, "utf8");
+if (!/body\s*\{[^}]*background:[^}]*linear-gradient/s.test(themeStyles)) {
+  throw new Error("The permanent CSS desk fallback is missing from the theme.");
+}
+if (!/html\[data-shaders-active="false"\][^}]*#ink-grain/.test(themeStyles)) {
+  throw new Error("The theme does not disable the WebGL desk layer when shaders are inactive.");
+}
 
 const glslReferences = [];
 for (const script of filesRecursively(themeScriptsDirectory, (file) => extname(file) === ".js")) {
@@ -66,6 +78,46 @@ function validateStandaloneShader({ file }) {
 
 const standaloneShaders = glslReferences.filter((reference) => !isThreeManagedShader(reference));
 standaloneShaders.forEach(validateStandaloneShader);
+
+function validateLinkedShaderPair(vertex, fragment) {
+  const result = spawnSync("glslangValidator", ["--glsl-version", "100", "-l", vertex, fragment], {
+    encoding: "utf8",
+  });
+  if (result.error) throw new Error(`Unable to start glslangValidator: ${result.error.message}`);
+  if (result.status !== 0) throw new Error(`${vertex} + ${fragment}\n${result.stderr || result.stdout}`);
+}
+
+function sharedUniforms(source) {
+  const uniforms = new Map();
+  const declaration = /^\s*uniform\s+(?:(lowp|mediump|highp)\s+)?(float|vec[234]|mat[234]|int|bool|sampler2D|samplerCube)\s+(\w+)\s*;/gm;
+  for (const match of source.matchAll(declaration)) {
+    uniforms.set(match[3], { precision: match[1] || "default", type: match[2] });
+  }
+  return uniforms;
+}
+
+function validateSharedUniforms(vertex, fragment) {
+  const vertexUniforms = sharedUniforms(readFileSync(vertex, "utf8"));
+  const fragmentUniforms = sharedUniforms(readFileSync(fragment, "utf8"));
+  for (const [name, vertexDeclaration] of vertexUniforms) {
+    const fragmentDeclaration = fragmentUniforms.get(name);
+    if (!fragmentDeclaration) continue;
+    if (vertexDeclaration.type !== fragmentDeclaration.type || vertexDeclaration.precision !== fragmentDeclaration.precision) {
+      throw new Error(`${vertex} + ${fragment}: uniform ${name} must use the same type and precision in both stages.`);
+    }
+  }
+}
+
+const shaderPairs = standaloneShaders
+  .filter(({ file }) => file.endsWith(".vert.glsl"))
+  .flatMap(({ file }) => {
+    const fragment = file.replace(/\.vert\.glsl$/, ".frag.glsl");
+    return existsSync(fragment) ? [[file, fragment]] : [];
+  });
+shaderPairs.forEach(([vertex, fragment]) => {
+  validateSharedUniforms(vertex, fragment);
+  validateLinkedShaderPair(vertex, fragment);
+});
 
 function localShaderPath(file) {
   return `/${relative(repositoryRoot, file).split("\\").join("/")}`;
@@ -111,5 +163,5 @@ async function verifyShadersLoadFromServer(references) {
 await verifyShadersLoadFromServer(glslReferences);
 
 console.log(
-  `Verified ${javaScriptFiles.length} JavaScript files, ${glslReferences.length} GLSL references, ${standaloneShaders.length} standalone GLSL shaders, and their local HTTP loading.`,
+  `Verified ${javaScriptFiles.length} JavaScript files, ${glslReferences.length} GLSL references, ${standaloneShaders.length} standalone GLSL shaders, ${shaderPairs.length} linked shader pair(s), and their local HTTP loading.`,
 );

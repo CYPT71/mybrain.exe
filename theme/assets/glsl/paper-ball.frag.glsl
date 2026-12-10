@@ -1,5 +1,5 @@
 precision mediump float;
-uniform float uTime;
+uniform mediump float uTime;
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
 void main() {

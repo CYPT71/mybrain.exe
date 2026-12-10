@@ -18,7 +18,8 @@
   transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
 }
 
-.mermaid-diagram[data-render-state="pending"] {
+.mermaid-diagram[data-render-state="pending"],
+.mermaid-diagram[data-render-state="rendering"] {
   min-height: 176px;
   cursor: progress;
 }
@@ -139,12 +140,6 @@
   max-height: calc(var(--reader-page-height, 560px) - 240px);
 }
 
-.mermaid-diagram .node rect,
-.mermaid-diagram .node polygon,
-.mermaid-diagram .node circle {
-  filter: drop-shadow(0 2px 2px rgba(47, 57, 34, .1));
-}
-
 .mermaid-diagram .edgePath .path {
   stroke-width: 1.8px;
 }
@@ -218,12 +213,12 @@
 }
 
 .mermaid-lightbox[open] {
-  animation: mermaid-dialog-in 420ms cubic-bezier(.18,.82,.2,1) both;
+  animation: mermaid-dialog-in 160ms ease both;
 }
 
 .mermaid-lightbox.is-closing {
   pointer-events: none;
-  animation: mermaid-dialog-out 260ms cubic-bezier(.45,0,.8,.25) both;
+  animation: mermaid-dialog-out 160ms ease both;
 }
 
 .mermaid-lightbox::backdrop {
@@ -352,15 +347,16 @@
 }
 
 @keyframes mermaid-dialog-in {
-  from { opacity: 0; filter: brightness(.72); transform: perspective(1600px) translateY(30px) rotateX(-4deg) scale(.94); }
-  68% { opacity: 1; filter: brightness(1.04); transform: perspective(1600px) translateY(-2px) rotateX(.4deg) scale(1.006); }
-  to { opacity: 1; filter: brightness(1); transform: perspective(1600px) translateY(0) rotateX(0) scale(1); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes mermaid-dialog-out {
-  from { opacity: 1; filter: brightness(1); transform: perspective(1600px) translateY(0) scale(1); }
-  to { opacity: 0; filter: brightness(.72); transform: perspective(1600px) translateY(22px) scale(.965); }
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
+
+body.is-mermaid-open { overflow: hidden; }
 
 @media (max-width: 640px) {
   .mermaid-diagram {

@@ -4,8 +4,9 @@
  */
 const scenes = new Map();
 const maximumContexts = 4;
-const sceneMethods = ["mount", "render", "pause", "resume", "resize", "destroy", "onContextLost"];
+const sceneMethods = ["mount", "render", "pause", "resume", "resize", "destroy", "onContextLost", "onContextRestored"];
 let frameBudgetNoticeSent = false;
+const frameStats = { count: 0, total: 0, longest: 0, last: 0 };
 
 export const webGlScenePriority = Object.freeze({
   interaction: 10,
@@ -21,7 +22,7 @@ function assertSceneContract(scene) {
 }
 
 function activeEntries() {
-  return [...scenes.values()].filter(({ paused, visible }) => !paused && visible);
+  return [...scenes.values()].filter(({ contextLost, paused, visible }) => !contextLost && !paused && visible);
 }
 
 function leastImportant(entries) {
@@ -41,11 +42,24 @@ function bindContextLoss(entry, canvas) {
   if (!canvas) return;
   const onContextLost = (event) => {
     event.preventDefault();
+    entry.wasPausedBeforeContextLoss = entry.paused;
+    entry.contextLost = true;
     entry.paused = true;
     entry.scene.onContextLost(event);
   };
+  const onContextRestored = (event) => {
+    entry.contextLost = false;
+    entry.scene.onContextRestored(event);
+    entry.scene.resize();
+    if (entry.visible && !entry.wasPausedBeforeContextLoss) resumeWebGlScene(entry.id);
+    entry.wasPausedBeforeContextLoss = false;
+  };
   canvas.addEventListener("webglcontextlost", onContextLost);
-  entry.detachContextLoss = () => canvas.removeEventListener("webglcontextlost", onContextLost);
+  canvas.addEventListener("webglcontextrestored", onContextRestored);
+  entry.detachContextListeners = () => {
+    canvas.removeEventListener("webglcontextlost", onContextLost);
+    canvas.removeEventListener("webglcontextrestored", onContextRestored);
+  };
 }
 
 export function registerWebGlScene(id, scene, options = {}) {
@@ -58,14 +72,18 @@ export function registerWebGlScene(id, scene, options = {}) {
     scene,
     priority: options.priority ?? webGlScenePriority.reflection,
     visible: options.visible !== false,
-    paused: options.paused === true,
-    detachContextLoss: undefined,
+    // A scene registered off screen must enter the same paused state as one
+    // hidden later by IntersectionObserver, otherwise its first resume is lost.
+    paused: options.paused === true || options.visible === false,
+    contextLost: false,
+    wasPausedBeforeContextLoss: false,
+    detachContextListeners: undefined,
   };
   scenes.set(id, entry);
   bindContextLoss(entry, options.canvas);
   scene.mount();
   scene.resize();
-  if (!entry.paused && entry.visible) scene.resume();
+  if (!entry.contextLost && !entry.paused && entry.visible) scene.resume();
   enforceContextBudget();
   return () => unregisterWebGlScene(id);
 }
@@ -74,7 +92,7 @@ export function unregisterWebGlScene(id) {
   const entry = scenes.get(id);
   if (!entry) return;
   pauseWebGlScene(id);
-  entry.detachContextLoss?.();
+  entry.detachContextListeners?.();
   entry.scene.destroy();
   scenes.delete(id);
 }
@@ -88,7 +106,7 @@ export function pauseWebGlScene(id) {
 
 export function resumeWebGlScene(id) {
   const entry = scenes.get(id);
-  if (!entry || !entry.visible || !entry.paused) return;
+  if (!entry || entry.contextLost || !entry.visible || !entry.paused) return;
   const active = activeEntries();
   if (active.length >= maximumContexts) {
     const candidate = leastImportant(active);
@@ -101,8 +119,10 @@ export function resumeWebGlScene(id) {
 
 export function renderWebGlScene(id, timestamp) {
   const entry = scenes.get(id);
-  if (!entry || entry.paused || !entry.visible) return;
+  if (!entry || entry.contextLost || entry.paused || !entry.visible) return;
+  const startedAt = performance.now();
   entry.scene.render(timestamp);
+  reportWebGlFrameTime(performance.now() - startedAt);
 }
 
 export function resizeWebGlScene(id) {
@@ -122,11 +142,30 @@ export function webGlSceneDebugSnapshot() {
     registered: scenes.size,
     active: activeEntries().length,
     maximumContexts,
+    frameTime: {
+      last: frameStats.last,
+      average: frameStats.count ? frameStats.total / frameStats.count : 0,
+      longest: frameStats.longest,
+      samples: frameStats.count,
+    },
   };
 }
 
+function updateWebGlDebugPanel() {
+  if (typeof document === "undefined") return;
+  const panel = document.querySelector("[data-webgl-debug-stats]");
+  if (!panel) return;
+  const { active, maximumContexts, frameTime } = webGlSceneDebugSnapshot();
+  panel.textContent = `WebGL ${active}/${maximumContexts} · ${frameTime.last.toFixed(1)} ms · moy. ${frameTime.average.toFixed(1)} ms`;
+}
+
 export function reportWebGlFrameTime(duration) {
-  if (duration < 24 || frameBudgetNoticeSent) return;
+  frameStats.count += 1;
+  frameStats.total += duration;
+  frameStats.longest = Math.max(frameStats.longest, duration);
+  frameStats.last = duration;
+  updateWebGlDebugPanel();
+  if (duration < 24 || frameBudgetNoticeSent || typeof document === "undefined") return;
   frameBudgetNoticeSent = true;
   document.documentElement.dataset.webglDegraded = "true";
   window.dispatchEvent(new CustomEvent("mybrain:webgl-frame-budget", {

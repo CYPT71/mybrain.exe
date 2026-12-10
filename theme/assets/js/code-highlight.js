@@ -30,7 +30,7 @@ function createCodeDialog() {
     window.clearTimeout(closeTimer);
     codeDialog.classList.remove("is-closing");
     document.body.classList.remove("is-code-reader-open");
-    lastTrigger?.focus();
+    if (lastTrigger?.isConnected) lastTrigger.focus();
   });
   document.body.append(codeDialog);
   return codeDialog;
@@ -43,9 +43,9 @@ function openCode(block, trigger) {
   const languageClass = [...block.classList].find((name) => name.startsWith("language-"));
   // Pagination can move the original node; always build a clean, highlighted
   // copy for the enlarged view so its syntax colours remain intact.
-  const clone = document.createElement("code");
-  clone.className = [...block.classList].filter((name) => name !== "hljs").join(" ");
-  clone.innerHTML = block.innerHTML;
+  const clone = block.cloneNode(true);
+  clone.removeAttribute("id");
+  clone.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
   if (languageClass && !clone.querySelector(".hljs-keyword, .hljs-string, .hljs-comment")) {
     clone.textContent = block.textContent;
     hljs.highlightElement(clone);
@@ -93,6 +93,7 @@ function decorateCodeBlock(block) {
 
 function enhanceCodeBlocks() {
   document.querySelectorAll("pre > code").forEach((block) => {
+    if (block.matches(".language-mermaid") || block.closest(".mermaid-diagram")) return;
     if ([...block.classList].some((name) => name.startsWith("language-")) && !block.dataset.highlighted) hljs.highlightElement(block);
     decorateCodeBlock(block);
   });
@@ -100,4 +101,13 @@ function enhanceCodeBlocks() {
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", enhanceCodeBlocks, { once: true });
 else enhanceCodeBlocks();
-document.addEventListener("site:navigation", enhanceCodeBlocks);
+document.addEventListener("site:navigation", () => {
+  // A soft navigation may replace the original trigger. Close immediately so
+  // the modal never outlives the article it belongs to.
+  if (codeDialog?.open) {
+    window.clearTimeout(closeTimer);
+    codeDialog.classList.remove("is-closing");
+    codeDialog.close();
+  }
+  enhanceCodeBlocks();
+});

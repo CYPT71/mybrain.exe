@@ -31,7 +31,7 @@ const cacheMetadataFile = path.join(googleDriveCacheDirectory, "metadata.json");
 const embeddedImagesMetadataFile = path.join(googleDriveCacheDirectory, "embedded-images.json");
 const arrayFieldsFile = path.join(googleDriveCacheDirectory, "array-fields.json");
 const googleFolderMimeType = "application/vnd.google-apps.folder";
-const embeddedImagesMetadataVersion = 10;
+const embeddedImagesMetadataVersion = 13;
 const createProcess = promisify(executeFile);
 const responsiveImageWidths = Object.freeze([768, 1280]);
 const responsiveImageExtensions = new Set(["jpg", "png"]);
@@ -376,12 +376,48 @@ function imageDimensions(content, extension) {
       const marker = content[offset + 1];
       const length = content.readUInt16BE(offset + 2);
       if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker)) {
-        return { height: content.readUInt16BE(offset + 5), width: content.readUInt16BE(offset + 7) };
+        const height = content.readUInt16BE(offset + 5);
+        const width = content.readUInt16BE(offset + 7);
+        const orientation = jpegExifOrientation(content);
+        // Browsers honour EXIF orientation for the original JPEG. Mirror that
+        // geometry in markup so a portrait photo never reserves a landscape box.
+        return orientation >= 5 && orientation <= 8
+          ? { width: height, height: width, orientation }
+          : { width, height, orientation };
       }
       offset += length + 2;
     }
   }
   return {};
+}
+
+function jpegExifOrientation(content) {
+  if (content.length < 12 || content.readUInt16BE(0) !== 0xffd8) return 1;
+  for (let offset = 2; offset + 10 < content.length;) {
+    if (content[offset] !== 0xff) { offset += 1; continue; }
+    const marker = content[offset + 1];
+    const length = content.readUInt16BE(offset + 2);
+    if (length < 2 || offset + length + 2 > content.length) break;
+    if (marker === 0xe1 && content.subarray(offset + 4, offset + 10).toString() === "Exif\0\0") {
+      const tiff = offset + 10;
+      const littleEndian = content.subarray(tiff, tiff + 2).toString() === "II";
+      const read16 = (position) => littleEndian ? content.readUInt16LE(position) : content.readUInt16BE(position);
+      const read32 = (position) => littleEndian ? content.readUInt32LE(position) : content.readUInt32BE(position);
+      const ifd = tiff + read32(tiff + 4);
+      if (ifd + 2 > content.length) return 1;
+      const entries = read16(ifd);
+      for (let index = 0; index < entries; index += 1) {
+        const entry = ifd + 2 + index * 12;
+        if (entry + 12 > content.length) return 1;
+        if (read16(entry) === 0x0112 && read16(entry + 2) === 3 && read32(entry + 4) === 1) {
+          const orientation = read16(entry + 8);
+          return orientation >= 1 && orientation <= 8 ? orientation : 1;
+        }
+      }
+    }
+    offset += length + 2;
+  }
+  return 1;
 }
 
 function htmlAttribute(value) {
@@ -392,22 +428,30 @@ function htmlAttribute(value) {
     .replace(/>/g, "&gt;");
 }
 
-function responsiveImageMarkup(variants = []) {
+function responsiveImageAttributes(variants = []) {
   if (!variants.length) return "";
   const sources = variants
     .toSorted((left, right) => left.width - right.width)
     .map(({ relativePath, width }) => `/assets/${relativePath} ${width}w`)
     .join(", ");
-  return `<source type="image/webp" srcset="${sources}" sizes="(max-width: 768px) 100vw, 1280px">`;
+  return ` srcset="${sources}" sizes="(max-width: 768px) 100vw, 1280px"`;
 }
 
 function embeddedImageMarkup({ relativePath, width, height, variants }, alt) {
+  const caption = htmlAttribute(alt || "Illustration");
+  const source = `/assets/${relativePath}`;
   const dimensions = Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0
     ? ` width="${width}" height="${height}"`
     : "";
-  const image = `<img src="/assets/${relativePath}" alt="${htmlAttribute(alt || "Illustration")}"${dimensions} loading="lazy" decoding="async">`;
-  const source = responsiveImageMarkup(variants);
-  return source ? `<picture>${source}${image}</picture>` : image;
+  const responsive = responsiveImageAttributes(variants);
+  return [
+    `<figure class="article-figure">`,
+    `<button class="article-figure-zoom" type="button" data-image-zoom data-image-caption="${caption}" data-image-source="${source}" aria-label="Agrandir l’illustration : ${caption}">`,
+    `<img src="${source}" alt="${caption}"${dimensions}${responsive} loading="lazy" decoding="async">`,
+    `</button>`,
+    `<figcaption>${caption}<a href="${source}" target="_blank" rel="noopener noreferrer">Ouvrir l’original</a></figcaption>`,
+    `</figure>`,
+  ].join("");
 }
 
 function responsiveImagePath(relativePath, width) {
@@ -416,6 +460,9 @@ function responsiveImagePath(relativePath, width) {
 
 async function cacheResponsiveImages(image) {
   if (!responsiveImageExtensions.has(image.extension) || !Number.isInteger(image.width)) return [];
+  // cwebp has no portable auto-orient option in the CI image. Keep the original
+  // JPEG for rotated captures instead of generating a visually incorrect WebP.
+  if (image.orientation && image.orientation !== 1) return [];
   const source = insideEmbeddedImagesCache(image.relativePath);
   const widths = responsiveImageWidths.filter((width) => width < image.width);
   const variants = [];
@@ -487,6 +534,16 @@ function documentTabs(document) {
   return tabs.length ? tabs : [document];
 }
 
+function uniqueEmbeddedObjects(...groups) {
+  const seenObjects = new Set();
+  return groups.flat().filter((embeddedObject) => {
+    const contentUri = embeddedObject?.imageProperties?.contentUri;
+    if (!contentUri || seenObjects.has(embeddedObject)) return false;
+    seenObjects.add(embeddedObject);
+    return true;
+  });
+}
+
 async function documentInlineImages(file, documentPath) {
   const existing = previousEmbeddedImages[file.id];
   if (
@@ -511,10 +568,15 @@ async function documentInlineImages(file, documentPath) {
   // inline objects. Google Markdown can omit their reference entirely.
   const positionedObjects = tabs.flatMap((tab) => Object.values(tab.positionedObjects || {})
     .map((object) => object.positionedObjectProperties?.embeddedObject));
-  console.log(`Found ${inlineObjects.length} inline and ${positionedObjects.length} positioned image object(s) in ${file.name}.`);
+  // Header/footer images are not part of body.content. Keep them as a final
+  // fallback too, so fixed or anchored images can never disappear from export.
+  const auxiliaryInlineObjects = tabs.flatMap((tab) => Object.values(tab.inlineObjects || {})
+    .map((object) => object.inlineObjectProperties?.embeddedObject));
+  const embeddedObjects = uniqueEmbeddedObjects(inlineObjects, positionedObjects, auxiliaryInlineObjects);
+  console.log(`Found ${inlineObjects.length} inline, ${positionedObjects.length} positioned, and ${auxiliaryInlineObjects.length} auxiliary image object(s) in ${file.name}.`);
   const images = [];
 
-  for (const embeddedObject of [...inlineObjects, ...positionedObjects]) {
+  for (const embeddedObject of embeddedObjects) {
     const contentUri = embeddedObject?.imageProperties?.contentUri;
     if (!contentUri) continue;
     const imageResponse = await driveRequest(contentUri);
@@ -687,7 +749,25 @@ function additionalFrontMatterFields(metadata) {
     .flatMap(([key, value]) => yamlField(key, value));
 }
 
-function generatedFrontMatter(document, metadata, folderTags) {
+function isEventContent(relativePath) {
+  return relativePath.replace(/\\/g, "/").startsWith("events/");
+}
+
+function dateOnly(value) {
+  const match = String(value || "").trim().match(/^(\d{4}-\d{2}-\d{2})(?:$|[T\s])/);
+  return match?.[1];
+}
+
+function eventStartDate(metadata, date, relativePath) {
+  if (!isEventContent(relativePath)) return [];
+  const startDate = dateOnly(metadata.startDate) || dateOnly(date);
+  if (!startDate) {
+    throw new Error(`${relativePath} is an event and must define a valid YYYY-MM-DD startDate or date.`);
+  }
+  return [`startDate: "${startDate}"`];
+}
+
+function generatedFrontMatter(document, metadata, folderTags, relativePath) {
   const coverPicture = coverPictureSource(metadata["cover-picture"] || metadata["cover-image"]);
   const tags = [...new Set([...(Array.isArray(metadata.tags) ? metadata.tags : []), ...folderTags])];
   const date = normalizeDate(
@@ -699,6 +779,7 @@ function generatedFrontMatter(document, metadata, folderTags) {
     "---",
     `title: "${yamlString(metadata.title || document.name)}"`,
     `date: "${yamlString(date)}"`,
+    ...eventStartDate(metadata, date, relativePath),
     ...(metadata.eyebrow ? [`eyebrow: "${yamlString(metadata.eyebrow)}"`] : []),
     ...(coverPicture ? [`cover-picture: "${yamlString(coverPicture)}"`] : []),
     ...(tags.length
@@ -715,20 +796,49 @@ function generatedFrontMatter(document, metadata, folderTags) {
   ].join("\n");
 }
 
-function withFrontMatter(document, markdown, folderTags = []) {
+function yamlFrontMatterValue(markdown, field) {
+  const match = markdown.match(new RegExp(`^${field}:\\s*["']?([^\\n"']+)["']?\\s*$`, "mi"));
+  return match?.[1]?.trim();
+}
+
+function ensureExistingEventStartDate(markdown, document, relativePath) {
+  if (!isEventContent(relativePath)) return markdown;
+  const frontMatterEnd = markdown.split(/\r?\n/).findIndex((line, index) => index > 0 && line.trim() === "---");
+  if (frontMatterEnd < 0) return markdown;
+  const lines = markdown.split(/\r?\n/);
+  const header = lines.slice(0, frontMatterEnd + 1).join("\n");
+  const validStartDate = dateOnly(yamlFrontMatterValue(header, "startDate"));
+  if (validStartDate) return markdown;
+
+  const fallbackDate = dateOnly(yamlFrontMatterValue(header, "date")) || dateOnly(document.modifiedTime);
+  if (!fallbackDate) {
+    throw new Error(`${relativePath} is an event and must define a valid YYYY-MM-DD startDate or date.`);
+  }
+  const startDateField = `startDate: "${fallbackDate}"`;
+  const updatedHeader = /^(?:startDate|startdate):.*$/mi.test(header)
+    ? header.replace(/^(?:startDate|startdate):.*$/mi, startDateField)
+    : `${header.slice(0, -3)}${startDateField}\n---`;
+  return `${updatedHeader}\n${lines.slice(frontMatterEnd + 1).join("\n")}`;
+}
+
+function withFrontMatter(document, markdown, folderTags = [], relativePath = "") {
   markdown = markdown.trimStart();
   const tableFrontMatter = extractLeadingTableFrontMatter(markdown, arrayFields);
   if (frontmatterBoardForced && !tableFrontMatter) return null;
 
   if (/^---\r?\n/.test(markdown)) {
-    return coerceFrontMatterArrays(markdown, arrayFields).markdown.trimEnd();
+    return ensureExistingEventStartDate(
+      coerceFrontMatterArrays(markdown, arrayFields).markdown.trimEnd(),
+      document,
+      relativePath,
+    );
   }
 
   // A table deliberately authored in the document is authoritative. The
   // repository registry is only a fallback for documents without front matter.
   const metadata = tableFrontMatter?.metadata || contentMetadata[document.id] || {};
   const body = tableFrontMatter?.markdown || markdown;
-  return `${generatedFrontMatter(document, metadata, folderTags)}${body.trimEnd()}`;
+  return `${generatedFrontMatter(document, metadata, folderTags, relativePath)}${body.trimEnd()}`;
 }
 
 async function writeTheFile(destination, nextContent) {
@@ -804,6 +914,7 @@ async function syncWorkspaceDocument(file, relativeDirectory, safeName, usedPath
     file,
     moveComponentAfterFirstHeading(mappedMarkdown, "three-shader-card"),
     flattenFolderTags(sourceRelativePath),
+    relativePath,
   );
   if (content === null) return console.log(`Ignored ${relativePath}: no leading metadata table.`);
   const changed = await writeTheFile(insideContent(relativePath), content);

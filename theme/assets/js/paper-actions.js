@@ -8,6 +8,7 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
 let audioContext;
 let soundEnabled = false;
+let activeDiscardScene;
 
 function poseAt(progress) {
   const scaledProgress = progress * (paperMotion.length - 1);
@@ -155,7 +156,7 @@ function pointerInPage(page, clientX, clientY) {
   };
 }
 
-function createDiscardScene(pageBounds) {
+function createDiscardScene(pageBounds, onComplete) {
   const scene = document.createElement("div");
   scene.className = "paper-discard-scene is-active";
   scene.setAttribute("aria-hidden", "true");
@@ -183,7 +184,7 @@ function createDiscardScene(pageBounds) {
   const core = document.createElement("span");
   core.className = "paper-ball-core";
   ballShape.append(core);
-  createCrumpledBallRenderer(ballShape, paperBallDuration);
+  const ballRenderer = createCrumpledBallRenderer(ballShape, paperBallDuration);
   ball.append(ballShape);
   scene.append(trashcan, ball);
   document.body.append(scene);
@@ -224,9 +225,20 @@ function createDiscardScene(pageBounds) {
     [startX + 40, bounceY], [middleX, dropY], [approachX, dropY], [endX, endY - 18], [endX + 4, endY + 24],
   ].map(([x, y]) => ({ x, y }));
   const sceneRenderer = createDiscardSceneRenderer(scene, flightTrack, { x: endX, y: endY }, paperBallDuration);
-  const finishScene = () => {
+  let sceneFinished = false;
+  let fallbackFrame;
+  let fallbackTimer;
+  let ballAnimation;
+  const releaseScene = (completed = false) => {
+    if (sceneFinished) return;
+    sceneFinished = true;
+    window.cancelAnimationFrame(fallbackFrame);
+    window.clearTimeout(fallbackTimer);
+    ballAnimation?.cancel();
+    ballRenderer?.destroy();
     sceneRenderer?.destroy();
     scene.remove();
+    if (completed) onComplete?.();
   };
 
   ball.style.left = `${startX}px`;
@@ -234,12 +246,12 @@ function createDiscardScene(pageBounds) {
   let ballAnimated = false;
   if (typeof ball.animate === "function") {
     try {
-      const animation = ball.animate(keyframes, {
+      ballAnimation = ball.animate(keyframes, {
         duration: paperBallDuration,
         easing: "linear",
         fill: "forwards",
       });
-      animation.onfinish = finishScene;
+      ballAnimation.onfinish = () => releaseScene(true);
       ballAnimated = true;
     } catch (error) {
       console.error("Unable to animate the crumpled paper ball.", error);
@@ -248,12 +260,13 @@ function createDiscardScene(pageBounds) {
 
   if (!ballAnimated) {
     ball.style.transition = `left ${paperBallDuration}ms cubic-bezier(.3,.7,.2,1), top ${paperBallDuration}ms ease-in, transform ${paperBallDuration}ms ease-in, opacity 180ms ease`;
-    requestAnimationFrame(() => {
+    fallbackFrame = requestAnimationFrame(() => {
+      if (sceneFinished) return;
       ball.style.left = `${endX}px`;
       ball.style.top = `${endY + 24}px`;
       ball.style.transform = "translate(-50%, -50%) scale(.14) rotate(1080deg)";
       ball.style.opacity = "0";
-      window.setTimeout(finishScene, paperBallDuration + 80);
+      fallbackTimer = window.setTimeout(() => releaseScene(true), paperBallDuration + 80);
     });
   }
 
@@ -273,7 +286,7 @@ function createDiscardScene(pageBounds) {
     }
   }
 
-  return scene;
+  return { destroy: () => releaseScene(false) };
 }
 
 function returnAfterFold(page) {
@@ -306,11 +319,15 @@ function discardPaper(page, rootUrl, pointer = { x: .5, y: .5 }) {
 
   if (reducedMotion.matches) {
     page.style.setProperty("--paper-opacity", "0");
-    window.setTimeout(() => navigateAfterDiscard(page, rootUrl), 80);
+    requestAnimationFrame(() => navigateAfterDiscard(page, rootUrl));
     return;
   }
 
-  createDiscardScene(bounds);
+  activeDiscardScene?.destroy();
+  activeDiscardScene = createDiscardScene(bounds, () => {
+    activeDiscardScene = undefined;
+    navigateAfterDiscard(page, rootUrl);
+  });
   if (typeof page.animate === "function") {
     try {
       page.animate(buildKeyframes(ballRatio), { duration: discardDuration, easing: "linear", fill: "forwards" });
@@ -321,14 +338,27 @@ function discardPaper(page, rootUrl, pointer = { x: .5, y: .5 }) {
   } else runTransformFallback(page, ballRatio);
 
   animateCreases(page, pointer);
-  window.setTimeout(() => navigateAfterDiscard(page, rootUrl), paperBallDuration + 80);
 }
 
-document.addEventListener("site:navigation", syncSoundControls);
+document.addEventListener("site:navigation", () => {
+  activeDiscardScene?.destroy();
+  activeDiscardScene = undefined;
+  syncSoundControls();
+});
 syncSoundControls();
 window.addEventListener("mybrain:discard-reader", (event) => {
   const { page, href } = event.detail || {};
-  if (page instanceof HTMLElement) discardPaper(page, href);
+  if (page instanceof HTMLElement) {
+    event.preventDefault();
+    try {
+      discardPaper(page, href);
+    } catch (error) {
+      activeDiscardScene?.destroy();
+      activeDiscardScene = undefined;
+      console.warn("The paper scene is unavailable; returning to the journal.", error);
+      navigateAfterDiscard(page, href);
+    }
+  }
 });
 
 document.addEventListener("click", (event) => {

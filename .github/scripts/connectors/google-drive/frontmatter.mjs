@@ -12,6 +12,15 @@ function normalizeKey(value) {
     .replace(/[^a-z0-9-]/g, "");
 }
 
+function canonicalMetadataKey(key) {
+  return {
+    startdate: "startDate",
+    enddate: "endDate",
+    starttime: "startTime",
+    endtime: "endTime",
+  }[key] || key;
+}
+
 function cellValue(value) {
   return value
     .trim()
@@ -120,7 +129,8 @@ function tableMetadata(rows, knownArrayFields) {
         const isArray = /\[\]$/.test(plainKey)
           || normalizedKey === "folders"
           || knownArrayFields.has(normalizedKey);
-        return [normalizedKey === "titre" ? "title" : normalizedKey, isArray ? tagsFrom(value) : value];
+        const metadataKey = normalizedKey === "titre" ? "title" : canonicalMetadataKey(normalizedKey);
+        return [metadataKey, isArray ? tagsFrom(value) : value];
       })
       .filter(([key]) => key && key !== "key" && key !== "field"),
   );

@@ -1,6 +1,8 @@
+precision mediump float;
+
 attribute vec2 aPosition;
-uniform float uHover;
-uniform float uTime;
+uniform mediump float uHover;
+uniform mediump float uTime;
 varying vec2 vUv;
 varying float vWave;
 void main() {
