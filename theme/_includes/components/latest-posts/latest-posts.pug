@@ -5,7 +5,7 @@ section.latest-section.shell(aria-labelledby="latest-title")
     div
       p.eyebrow= eyebrow
       h2#latest-title= title
-    a.text-link(href=withBasePath("/r/"))
+    a.text-link(href=withBasePath(journalPath))
       = linkText
       span(aria-hidden="true") ↗
   if recentArticles.length

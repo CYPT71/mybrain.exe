@@ -7,9 +7,14 @@ function select(index) {
   if (!items.length) return;
   selected = (index + items.length) % items.length;
   items.forEach((card, position) => card.classList.toggle("is-selected", position === selected));
-  items[selected].scrollIntoView({ block: "nearest", behavior: "smooth" });
+  items[selected].querySelector(".book-spine-link")?.focus({ preventScroll: true });
+  items[selected].scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 document.addEventListener("keydown", event => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target || target.closest("dialog, [role=dialog]")) return;
+  if (target.closest("a, button, summary") && !target.closest(".book-spine")) return;
+  if (event.key === "Enter" && target.closest("a[href]")) return;
   if (event.metaKey || event.ctrlKey || event.altKey || event.target.matches("input, textarea, select, [contenteditable]")) return;
   const items = cards();
   if (!items.length) return;
@@ -21,14 +26,4 @@ document.addEventListener("keydown", event => {
 document.addEventListener("pointerover", event => {
   const item = event.target.closest(".book-spine");
   if (item) selected = cards().indexOf(item);
-});
-
-document.addEventListener("click", (event) => {
-  const link = event.target.closest(".book-spine-link");
-  if (!link || link.target === "_blank" || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  const book = link.closest(".book-spine");
-  if (!book || book.classList.contains("is-opening")) return;
-  event.preventDefault();
-  book.classList.add("is-opening");
-  window.setTimeout(() => { window.location.assign(link.href); }, 460);
 });

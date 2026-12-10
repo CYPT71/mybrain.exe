@@ -24,8 +24,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Install image encoder
-        run: sudo apt-get update && sudo apt-get install --yes webp
+      - name: Install image encoder and shader validator
+        run: sudo apt-get update && sudo apt-get install --yes webp glslang-tools
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify theme assets
+        run: |
+          node .github/scripts/quality/verify-theme-assets.mjs
+          node .github/scripts/quality/verify-glsl-loader.mjs
+          node .github/scripts/quality/verify-webgl-registry.mjs
 
       - name: Read connector settings
         id: connectors

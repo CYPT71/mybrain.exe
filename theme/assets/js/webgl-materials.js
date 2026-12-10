@@ -1,59 +1,54 @@
 import { loadGlsl } from "./glsl-loader.js";
 import { webglBudget, webglPixelRatio } from "./webgl-budget.js";
+import { registerWebGlScene, setWebGlSceneVisible, isWebGlSceneActive, renderWebGlScene, webGlContextLost, webGlContextRestored } from "./webgl-registry.js";
+import { createWebGlProgram, createWebGlBuffer, bindWebGlPosition, resizeWebGlCanvas, destroyWebGlResources } from "./webgl-utils.js";
 
-const [vertexSource, fragmentSource, ballVertexSource, ballFragmentSource, discardFragmentSource] = await Promise.all([
-  loadGlsl("../glsl/material-surface.vert.glsl", import.meta.url),
-  loadGlsl("../glsl/material-surface.frag.glsl", import.meta.url),
-  loadGlsl("../glsl/paper-ball.vert.glsl", import.meta.url),
-  loadGlsl("../glsl/paper-ball.frag.glsl", import.meta.url),
-  loadGlsl("../glsl/discard-scene.frag.glsl", import.meta.url),
-]);
-
+let sourceRequest;
+let sources;
+function prepareSources() {
+  sourceRequest ??= Promise.all([
+    loadGlsl("../glsl/material-surface.vert.glsl", import.meta.url),
+    loadGlsl("../glsl/material-surface.frag.glsl", import.meta.url),
+  ]).then((loaded) => { sources = loaded; return loaded; }).catch((error) => {
+    sourceRequest = undefined;
+    throw error;
+  });
+  return sourceRequest;
+}
 const materialSurfaces = new Map();
+const stageId = "decorative-materials";
 let materialFrame;
-let shadersEnabled = document.documentElement.dataset.shadersActive !== "false";
-let roomDaylight = Number(getComputedStyle(document.documentElement).getPropertyValue("--room-daylight")) || 0;
 let materialStage;
+let stageLoading = false;
+let roomDaylight = Number(getComputedStyle(document.documentElement).getPropertyValue("--room-daylight")) || 0;
 const stageLight = { x: .54, y: .28 };
 const stageLightTarget = { ...stageLight };
-const quadVertices = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]);
-
-function renderMaterials(now) {
-  materialFrame = undefined;
-  if (!shadersEnabled || document.hidden || !materialStage) return;
-  if (materialStage.render(now)) scheduleMaterialFrame();
-}
 
 function scheduleMaterialFrame() {
-  if (!materialFrame && shadersEnabled && !document.hidden) {
-    materialFrame = requestAnimationFrame(renderMaterials);
-  }
+  if (materialFrame || !isWebGlSceneActive(stageId)) return;
+  materialFrame = requestAnimationFrame((now) => {
+    materialFrame = undefined;
+    renderWebGlScene(stageId, now);
+    if (materialStage.needsAnotherFrame) scheduleMaterialFrame();
+  });
 }
-
-function compile(gl, type, source) {
-  const shader = gl.createShader(type);
-  if (!shader) throw new Error("Shader allocation failed.");
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) || "Shader compilation failed.");
-  return shader;
+function pauseMaterials() {
+  cancelAnimationFrame(materialFrame);
+  materialFrame = undefined;
 }
-
-function programFor(gl, vertex, fragment) {
-  const program = gl.createProgram();
-  if (!program) throw new Error("Program allocation failed.");
-  const vertexShader = compile(gl, gl.VERTEX_SHADER, vertex);
-  const fragmentShader = compile(gl, gl.FRAGMENT_SHADER, fragment);
-  gl.attachShader(program, vertexShader);
-  gl.attachShader(program, fragmentShader);
-  gl.linkProgram(program);
-  gl.deleteShader(vertexShader);
-  gl.deleteShader(fragmentShader);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || "Program link failed.");
-  return program;
+function updateStageVisibility() {
+  setWebGlSceneVisible(stageId, [...materialSurfaces.values()].some((surface) => surface.visible));
+  scheduleMaterialFrame();
 }
+const visibilityObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
+  entries.forEach(({ target, isIntersecting }) => {
+    const surface = materialSurfaces.get(target);
+    if (surface) surface.visible = isIntersecting;
+  });
+  updateStageVisibility();
+}) : null;
 
-function gridMesh(columns = 16, rows = 10) {
+function gridMesh(columns = 28, rows = 18) {
   const vertices = [];
   const indices = [];
   for (let y = 0; y <= rows; y += 1) for (let x = 0; x <= columns; x += 1) vertices.push(x / columns, y / rows);
@@ -63,221 +58,120 @@ function gridMesh(columns = 16, rows = 10) {
   }
   return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
 }
-
-function createQuadBuffer(gl) {
-  const buffer = gl.createBuffer();
-  if (!buffer) throw new Error("WebGL buffer allocation failed.");
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.bufferData(gl.ARRAY_BUFFER, quadVertices, gl.STATIC_DRAW);
-  return buffer;
-}
-
-function bindPosition(gl, program, buffer) {
-  const position = gl.getAttribLocation(program, "aPosition");
-  if (position < 0) throw new Error("WebGL position attribute is missing.");
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.enableVertexAttribArray(position);
-  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-}
-
 function toneFor(element) {
-  const color = getComputedStyle(element).getPropertyValue("--book-cover").trim() || getComputedStyle(element).getPropertyValue("--note-paper").trim();
+  const style = getComputedStyle(element);
   const probe = document.createElement("span");
-  probe.style.color = color || "#9d6a42";
+  probe.style.color = style.getPropertyValue("--book-cover").trim() || style.getPropertyValue("--note-paper").trim() || "#9d6a42";
   probe.hidden = true;
   element.append(probe);
   const parsed = getComputedStyle(probe).color.match(/\d+/g)?.map(Number) || [157, 106, 66];
   probe.remove();
   return parsed.slice(0, 3).map((channel) => channel / 255);
 }
-
 function createMaterialStage() {
-  if (materialStage || !document.body) return materialStage;
-  const canvas = document.createElement("canvas");
-  canvas.className = "webgl-material-stage";
-  canvas.setAttribute("aria-hidden", "true");
-  document.body.append(canvas);
-  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
-  if (!gl) { canvas.remove(); return null; }
-  let program;
-  let vertexBuffer;
-  let indexBuffer;
-  try {
-    program = programFor(gl, vertexSource, fragmentSource);
-    // A denser mesh keeps the material's shallow contour continuous without
-    // spending the fragment budget of a full-resolution post-process.
-    const mesh = gridMesh(28, 18);
-    vertexBuffer = gl.createBuffer();
-    indexBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
-    gl.useProgram(program);
-    bindPosition(gl, program, vertexBuffer);
-    program.uniforms = { hover: gl.getUniformLocation(program, "uHover"), time: gl.getUniformLocation(program, "uTime"), tone: gl.getUniformLocation(program, "uTone"), daylight: gl.getUniformLocation(program, "uDaylight"), light: gl.getUniformLocation(program, "uLight") };
-    program.count = mesh.indices.length;
-  } catch (error) {
-    console.warn("WebGL material unavailable.", error);
-    canvas.remove();
-    return null;
+  let canvas, gl, program, vertexBuffer, indexBuffer, uniforms;
+  const mesh = gridMesh();
+  function buildResources() {
+    program = createWebGlProgram(gl, sources[0], sources[1]);
+    vertexBuffer = createWebGlBuffer(gl, mesh.vertices);
+    indexBuffer = createWebGlBuffer(gl, mesh.indices, gl.ELEMENT_ARRAY_BUFFER);
+    bindWebGlPosition(gl, program, vertexBuffer);
+    uniforms = Object.fromEntries(["uHover", "uTime", "uTone", "uDaylight", "uLight"].map((name) => [name, gl.getUniformLocation(program, name)]));
   }
-
-  const resize = () => {
-    const ratio = webglPixelRatio("material");
-    const width = Math.max(1, Math.round(innerWidth * ratio));
-    const height = Math.max(1, Math.round(innerHeight * ratio));
-    if (canvas.width === width && canvas.height === height) return;
-    canvas.width = width; canvas.height = height; gl.viewport(0, 0, width, height);
-  };
-
-  materialStage = {
+  function onLost(event) { webGlContextLost(stageId, event); }
+  function onRestored() { webGlContextRestored(stageId); }
+  const stage = {
+    needsAnotherFrame: false,
+    mount() {
+      canvas = document.createElement("canvas");
+      canvas.className = "webgl-material-stage";
+      canvas.setAttribute("aria-hidden", "true");
+      document.body.append(canvas);
+      gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
+      if (!gl) return false;
+      buildResources();
+      canvas.addEventListener("webglcontextlost", onLost);
+      canvas.addEventListener("webglcontextrestored", onRestored);
+    },
+    resize() {
+      if (gl) resizeWebGlCanvas(gl, canvas, innerWidth, innerHeight, webglPixelRatio("material"));
+    },
     render(now) {
-      resize();
+      stage.resize();
       stageLight.x += (stageLightTarget.x - stageLight.x) * .12;
       stageLight.y += (stageLightTarget.y - stageLight.y) * .12;
-      let needsAnotherFrame = Math.abs(stageLightTarget.x - stageLight.x) > webglBudget.materialSettleThreshold
+      stage.needsAnotherFrame = Math.abs(stageLightTarget.x - stageLight.x) > webglBudget.materialSettleThreshold
         || Math.abs(stageLightTarget.y - stageLight.y) > webglBudget.materialSettleThreshold;
       const ratio = canvas.width / Math.max(1, innerWidth);
-      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
       gl.enable(gl.SCISSOR_TEST);
       gl.useProgram(program);
       materialSurfaces.forEach((surface, element) => {
-        if (!element.isConnected) { materialSurfaces.delete(element); return; }
+        if (!surface.visible || !element.isConnected) return;
         const bounds = element.getBoundingClientRect();
         if (bounds.bottom <= 0 || bounds.top >= innerHeight || bounds.right <= 0 || bounds.left >= innerWidth) return;
         surface.hover += (surface.targetHover - surface.hover) * .11;
-        needsAnotherFrame ||= Math.abs(surface.targetHover - surface.hover) > webglBudget.materialSettleThreshold;
+        stage.needsAnotherFrame ||= Math.abs(surface.targetHover - surface.hover) > webglBudget.materialSettleThreshold;
         const x = Math.round(Math.max(0, bounds.left) * ratio);
         const y = Math.round(Math.max(0, innerHeight - bounds.bottom) * ratio);
         const width = Math.max(1, Math.round(Math.min(innerWidth, bounds.right) * ratio) - x);
         const height = Math.max(1, Math.round(Math.min(innerHeight, bounds.bottom) * ratio) - y);
-        gl.viewport(x, y, width, height); gl.scissor(x, y, width, height);
-        gl.uniform1f(program.uniforms.hover, surface.hover); gl.uniform1f(program.uniforms.time, now);
-        gl.uniform3fv(program.uniforms.tone, surface.tone); gl.uniform1f(program.uniforms.daylight, roomDaylight); gl.uniform2f(program.uniforms.light, stageLight.x, stageLight.y);
-        gl.drawElements(gl.TRIANGLES, program.count, gl.UNSIGNED_SHORT, 0);
+        gl.viewport(x, y, width, height);
+        gl.scissor(x, y, width, height);
+        gl.uniform1f(uniforms.uHover, surface.hover);
+        gl.uniform1f(uniforms.uTime, now * .001);
+        gl.uniform3fv(uniforms.uTone, surface.tone);
+        gl.uniform1f(uniforms.uDaylight, roomDaylight);
+        gl.uniform2f(uniforms.uLight, stageLight.x, stageLight.y);
+        gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0);
       });
       gl.disable(gl.SCISSOR_TEST);
-      return needsAnotherFrame;
     },
+    pause: pauseMaterials,
+    resume: scheduleMaterialFrame,
+    unmount() {
+      pauseMaterials();
+      canvas?.removeEventListener("webglcontextlost", onLost);
+      canvas?.removeEventListener("webglcontextrestored", onRestored);
+      destroyWebGlResources(gl, program, [vertexBuffer, indexBuffer]);
+      canvas?.remove();
+      canvas = gl = program = vertexBuffer = indexBuffer = undefined;
+    },
+    onContextRestored: buildResources,
+    onError(error) { console.warn("WebGL material unavailable; keeping CSS materials.", error); },
   };
-  return materialStage;
+  materialStage = stage;
+  registerWebGlScene(stageId, stage, { priority: 20, visible: false });
+  updateStageVisibility();
 }
-
 function attachMaterial(element) {
   if (materialSurfaces.has(element)) return;
-  if (!createMaterialStage()) return;
-  element.classList.add("webgl-material-host");
-  const surface = { hover: 0, targetHover: 0, tone: toneFor(element) };
+  const events = new AbortController();
+  const surface = { hover: 0, targetHover: 0, tone: toneFor(element), visible: !visibilityObserver, events };
   materialSurfaces.set(element, surface);
-  element.addEventListener("pointerenter", () => { surface.targetHover = 1; scheduleMaterialFrame(); }, { passive: true });
-  element.addEventListener("pointerleave", () => { surface.targetHover = 0; scheduleMaterialFrame(); }, { passive: true });
-  scheduleMaterialFrame();
+  element.classList.add("webgl-material-host");
+  element.addEventListener("pointerenter", () => { surface.targetHover = 1; scheduleMaterialFrame(); }, { signal: events.signal, passive: true });
+  element.addEventListener("pointerleave", () => { surface.targetHover = 0; scheduleMaterialFrame(); }, { signal: events.signal, passive: true });
+  visibilityObserver?.observe(element);
 }
-
-export function createCrumpledBallRenderer(root, duration = 1700) {
-  const canvas = document.createElement("canvas");
-  canvas.className = "paper-ball-webgl";
-  canvas.setAttribute("aria-hidden", "true");
-  root.append(canvas);
-  const gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "high-performance" });
-  if (!gl) { canvas.remove(); return null; }
-  let program;
-  let buffer;
-  try {
-    program = programFor(gl, ballVertexSource, ballFragmentSource);
-    buffer = createQuadBuffer(gl);
-    gl.useProgram(program);
-    bindPosition(gl, program, buffer);
-    program.time = gl.getUniformLocation(program, "uTime");
-  } catch (error) { canvas.remove(); return null; }
-  const resize = () => {
-    const ratio = webglPixelRatio("interaction");
-    const side = Math.max(1, Math.round(root.clientWidth * ratio));
-    if (canvas.width === side) return;
-    canvas.width = side; canvas.height = side; gl.viewport(0, 0, side, side);
-  };
-  const started = performance.now();
-  const render = (now) => {
-    if (!root.isConnected || now - started > duration + 120) return;
-    resize(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(program);
-    gl.uniform1f(program.time, now - started); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    requestAnimationFrame(render);
-  };
-  requestAnimationFrame(render);
-  return { destroy: () => { gl.deleteBuffer(buffer); gl.deleteProgram(program); canvas.remove(); } };
-}
-
-export function createDiscardSceneRenderer(scene, track, trashPoint, duration = 1740) {
-  const canvas = document.createElement("canvas");
-  canvas.className = "paper-discard-webgl";
-  canvas.setAttribute("aria-hidden", "true");
-  scene.prepend(canvas);
-  const gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "high-performance" });
-  if (!gl) { canvas.remove(); return null; }
-  let program;
-  let buffer;
-  try {
-    program = programFor(gl, ballVertexSource, discardFragmentSource);
-    buffer = createQuadBuffer(gl);
-    gl.useProgram(program);
-    bindPosition(gl, program, buffer);
-    program.uniforms = ["uResolution", "uBall", "uTrash"].map((name) => gl.getUniformLocation(program, name));
-  } catch (error) { canvas.remove(); return null; }
-  scene.classList.add("has-webgl-trash");
-  const start = performance.now();
-  const sample = (progress) => {
-    const scaled = progress * (track.length - 1);
-    const first = Math.floor(scaled);
-    const second = Math.min(track.length - 1, first + 1);
-    const mix = scaled - first;
-    return {
-      x: track[first].x + (track[second].x - track[first].x) * mix,
-      y: track[first].y + (track[second].y - track[first].y) * mix,
-    };
-  };
-  const render = (now) => {
-    if (!scene.isConnected || now - start > duration + 80) return;
-    const ratio = webglPixelRatio("ambient");
-    const width = Math.max(1, Math.round(innerWidth * ratio));
-    const height = Math.max(1, Math.round(innerHeight * ratio));
-    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; gl.viewport(0, 0, width, height); }
-    const point = sample(Math.min(1, (now - start) / duration));
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(program);
-    gl.uniform2f(program.uniforms[0], width, height); gl.uniform2f(program.uniforms[1], point.x / innerWidth, point.y / innerHeight);
-    gl.uniform2f(program.uniforms[2], trashPoint.x / innerWidth, trashPoint.y / innerHeight);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    requestAnimationFrame(render);
-  };
-  requestAnimationFrame(render);
-  return { destroy: () => { gl.deleteBuffer(buffer); gl.deleteProgram(program); canvas.remove(); } };
-}
-
 function initializeMaterials() {
-  if (document.documentElement.dataset.shadersActive === "false") return;
-  // This canvas is composited above the document.  It is deliberately limited
-  // to decorative shells: applying a colour-treatment over reading paper
-  // muddies syntax highlighting, Mermaid and editorial type.
-  const surfaces = document.querySelectorAll(".post-card, .presentation-book-cover, .site-header, .site-footer");
-  [...surfaces].forEach(attachMaterial);
+  for (const [element, surface] of materialSurfaces) {
+    if (!element.isConnected) { surface.events.abort(); visibilityObserver?.unobserve(element); materialSurfaces.delete(element); }
+  }
+  // Only decorative shells are painted; editorial content remains outside this layer.
+  document.querySelectorAll(".post-card, .presentation-book-cover, .site-header, .site-footer").forEach(attachMaterial);
+  if (!materialStage && !stageLoading && document.documentElement.dataset.shadersActive !== "false") {
+    stageLoading = true;
+    prepareSources().then(createMaterialStage).catch((error) => console.warn("WebGL materials unavailable; keeping CSS materials.", error)).finally(() => { stageLoading = false; });
+  }
+  updateStageVisibility();
 }
 
-document.addEventListener("DOMContentLoaded", initializeMaterials);
 document.addEventListener("site:navigation", initializeMaterials);
-window.addEventListener("mybrain:shaders-change", (event) => {
-  shadersEnabled = event.detail?.active !== false;
-  if (shadersEnabled) {
-    initializeMaterials();
-    scheduleMaterialFrame();
-  } else {
-    cancelAnimationFrame(materialFrame);
-    materialFrame = undefined;
-  }
-});
-window.addEventListener("roomlightchange", (event) => {
-  roomDaylight = Number(event.detail?.daylight) || 0;
-  scheduleMaterialFrame();
-});
+window.addEventListener("mybrain:shaders-change", (event) => { if (event.detail.active) initializeMaterials(); });
+window.addEventListener("roomlightchange", (event) => { roomDaylight = Number(event.detail?.daylight) || 0; scheduleMaterialFrame(); });
 window.addEventListener("pointermove", (event) => {
   stageLightTarget.x = event.clientX / Math.max(1, innerWidth);
   stageLightTarget.y = event.clientY / Math.max(1, innerHeight);
@@ -285,6 +179,4 @@ window.addEventListener("pointermove", (event) => {
 }, { passive: true });
 window.addEventListener("scroll", scheduleMaterialFrame, { passive: true });
 window.addEventListener("resize", scheduleMaterialFrame, { passive: true });
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) scheduleMaterialFrame();
-});
+initializeMaterials();

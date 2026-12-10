@@ -1,87 +1,11 @@
-import paperMotion from "./paper-crumple-motion.js";
-import { createPaperRenderer } from "./paper-webgl.js";
-import { createCrumpledBallRenderer, createDiscardSceneRenderer } from "./webgl-materials.js";
+import { createCrumpledBallRenderer } from "./paper-ball-webgl.js";
 
-const discardDuration = 1100;
 const paperBallDuration = 1740;
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
 let audioContext;
 let soundEnabled = false;
-
-function poseAt(progress) {
-  const scaledProgress = progress * (paperMotion.length - 1);
-  const firstFrame = Math.floor(scaledProgress);
-  const secondFrame = Math.min(firstFrame + 1, paperMotion.length - 1);
-  const mix = scaledProgress - firstFrame;
-
-  return Object.fromEntries(
-    Object.keys(paperMotion[firstFrame]).map((key) => [
-      key,
-      paperMotion[firstFrame][key] + (paperMotion[secondFrame][key] - paperMotion[firstFrame][key]) * mix,
-    ]),
-  );
-}
-
-function applyPose(page, pose, ballRatio) {
-  page.style.setProperty("--paper-lift-z", `${pose.lift * 28}px`);
-  page.style.setProperty("--paper-crumple", pose.crumple);
-  page.style.setProperty("--paper-tilt-x", `${pose.tiltX}deg`);
-  page.style.setProperty("--paper-fold-y", `${pose.foldY}deg`);
-  page.style.setProperty("--paper-spin", `${pose.spin}deg`);
-  page.style.setProperty("--paper-scale", pose.scale);
-  page.style.setProperty("--paper-scale-x", pose.scale * (1 + (ballRatio - 1) * pose.crumple));
-  page.style.setProperty("--paper-drift-x", `${pose.driftX}vw`);
-  page.style.setProperty("--paper-drift-y", `${pose.driftY}vh`);
-  page.style.setProperty("--paper-opacity", pose.opacity);
-  page.style.setProperty("--paper-round", `${pose.round}%`);
-  page.style.setProperty("--paper-fold", pose.fold);
-}
-
-function buildKeyframes(ballRatio) {
-  return paperMotion.map((pose, index) => ({
-    offset: index / (paperMotion.length - 1),
-    transform: `perspective(1400px) translate3d(${pose.driftX}vw, ${pose.driftY}vh, ${pose.lift * 28}px) rotateX(${pose.tiltX}deg) rotateY(${pose.foldY}deg) rotateZ(${pose.spin}deg) scale(${pose.scale * (1 + (ballRatio - 1) * pose.crumple)}, ${pose.scale})`,
-    opacity: pose.opacity,
-    borderRadius: `${pose.round}%`,
-    clipPath: `inset(0 round ${pose.round}%)`,
-  }));
-}
-
-function runTransformFallback(page, ballRatio) {
-  const startedAt = performance.now();
-  const animate = (now) => {
-    if (!page.isConnected) return;
-    const progress = Math.min(1, (now - startedAt) / discardDuration);
-    applyPose(page, poseAt(progress), ballRatio);
-    if (progress < 1) requestAnimationFrame(animate);
-  };
-  requestAnimationFrame(animate);
-}
-
-function animateCreases(page, pointer) {
-  const startedAt = performance.now();
-  createPaperRenderer(page)
-    .then((renderer) => {
-      const renderFrame = (now) => {
-        if (!page.isConnected || document.hidden) {
-          renderer?.destroy();
-          return;
-        }
-
-        const progress = Math.min(1, (now - startedAt) / discardDuration);
-        const pose = poseAt(progress);
-        page.style.setProperty("--paper-crumple", pose.crumple);
-        page.style.setProperty("--paper-fold", pose.fold);
-        renderer?.render(progress, pointer, (now - startedAt) / 1000);
-        if (progress < 1) requestAnimationFrame(renderFrame);
-        else renderer?.destroy();
-      };
-      requestAnimationFrame(renderFrame);
-    })
-    .catch((error) => console.error("Unable to initialize the paper shader.", error));
-}
-
+let activeTransition;
 function updateSoundControl(button) {
   button.hidden = !AudioContextConstructor;
   button.setAttribute("aria-pressed", String(soundEnabled));
@@ -147,220 +71,187 @@ function playPaperSound() {
   }
 }
 
-function pointerInPage(page, clientX, clientY) {
-  const bounds = page.getBoundingClientRect();
-  return {
-    x: Math.max(0, Math.min(1, (clientX - bounds.left) / Math.max(bounds.width, 1))),
-    y: 1 - Math.max(0, Math.min(1, (clientY - bounds.top) / Math.max(bounds.height, 1))),
+function createTransition(page, finishAction) {
+  activeTransition?.cancel();
+  let frame;
+  let settled = false;
+  const cleanups = [];
+  function settle(commit) {
+    if (settled) return;
+    settled = true;
+    cancelAnimationFrame(frame);
+    cleanups.reverse().forEach((cleanup) => cleanup());
+    if (!commit) {
+      page.classList.remove("is-discarded", "is-folding");
+      page.style.removeProperty("--paper-opacity");
+    }
+    if (activeTransition === transition) activeTransition = undefined;
+    if (commit && page.isConnected) finishAction();
+  }
+  const transition = {
+    cancel: () => settle(false),
+    finish: () => settle(true),
+    cleanup: (callback) => cleanups.push(callback),
+    run(duration, render) {
+      const started = performance.now();
+      const tick = (now) => {
+        if (settled) return;
+        if (!page.isConnected) return settle(false);
+        const progress = Math.min(1, (now - started) / duration);
+        render(progress);
+        if (progress === 1) settle(true);
+        else frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    },
   };
+  activeTransition = transition;
+  return transition;
 }
-
-function createDiscardScene(pageBounds) {
+function journalDestination(page, rootUrl) {
+  return rootUrl || page.dataset.journalRoot || document.querySelector(".reader-return")?.href || "/";
+}
+function navigateAfterDiscard(page, rootUrl) {
+  const destination = journalDestination(page, rootUrl);
+  if (window.siteNavigate) window.siteNavigate(destination);
+  else location.assign(destination);
+}
+function returnAfterFold(page) {
+  if (history.length > 1) history.back();
+  else navigateAfterDiscard(page);
+}
+function placeTrash(scene, trashcan) {
+  const width = Math.min(124, innerWidth - 32);
+  trashcan.style.width = `${width}px`;
+  const height = trashcan.getBoundingClientRect().height;
+  const blockers = [...document.querySelectorAll("nav, .site-header, [data-reader-toolbar], [data-fixed-navigation]")]
+    .filter((element) => /^(fixed|sticky)$/.test(getComputedStyle(element).position))
+    .map((element) => element.getBoundingClientRect())
+    .filter((rect) => rect.width && rect.height && rect.bottom > 0 && rect.top < innerHeight);
+  const candidates = [
+    { left: innerWidth - width - 20, top: innerHeight - height - 24 },
+    { left: 20, top: innerHeight - height - 24 },
+    { left: innerWidth - width - 20, top: innerHeight - height - 120 },
+    { left: 20, top: innerHeight - height - 120 },
+  ];
+  const placement = candidates.find(({ left, top }) => top >= 16 && !blockers.some((rect) => left < rect.right + 12 && left + width > rect.left - 12 && top < rect.bottom + 12 && top + height > rect.top - 12));
+  if (!placement) { scene.remove(); return false; }
+  Object.assign(trashcan.style, { left: `${placement.left}px`, top: `${placement.top}px`, right: "auto", bottom: "auto" });
+  return true;
+}
+function createDiscardScene(pageBounds, transition) {
   const scene = document.createElement("div");
   scene.className = "paper-discard-scene is-active";
   scene.setAttribute("aria-hidden", "true");
-
   const trashcan = document.createElement("div");
   trashcan.className = "paper-trashcan";
-  const basket = document.createElement("span");
-  basket.className = "paper-trashcan-body";
+  trashcan.style.animation = "none";
   const opening = document.createElement("span");
   opening.className = "paper-trashcan-opening";
+  const body = document.createElement("span");
+  body.className = "paper-trashcan-body";
   const rim = document.createElement("span");
   rim.className = "paper-trashcan-rim";
-  trashcan.append(basket, opening, rim);
-
+  trashcan.append(body, opening, rim);
   const ball = document.createElement("div");
   ball.className = "paper-ball-flight";
-  const ballShape = document.createElement("span");
-  ballShape.className = "paper-ball";
+  const shape = document.createElement("span");
+  shape.className = "paper-ball";
   for (let index = 0; index < 5; index += 1) {
     const sheet = document.createElement("span");
     sheet.className = "paper-ball-sheet";
     sheet.dataset.sheet = String(index + 1);
-    ballShape.append(sheet);
+    shape.append(sheet);
   }
   const core = document.createElement("span");
   core.className = "paper-ball-core";
-  ballShape.append(core);
-  createCrumpledBallRenderer(ballShape, paperBallDuration);
-  ball.append(ballShape);
-  scene.append(trashcan, ball);
+  shape.append(core);
+  ball.append(shape);
+  const shadow = document.createElement("span");
+  shadow.className = "paper-ball-shadow";
+  scene.append(trashcan, shadow, ball);
   document.body.append(scene);
-
-  const openingBounds = opening.getBoundingClientRect();
-  const viewportWidth = document.documentElement.clientWidth;
-  const viewportHeight = document.documentElement.clientHeight;
-  const startX = Math.max(48, Math.min(viewportWidth - 48, pageBounds.left + pageBounds.width * 0.52));
-  const floorY = viewportHeight - 42;
-  const startY = Math.max(64, Math.min(floorY - 30, pageBounds.top + Math.min(pageBounds.height * 0.55, viewportHeight * 0.48)));
-  const endX = openingBounds.left + openingBounds.width / 2;
-  const endY = openingBounds.top + openingBounds.height / 2;
-  const approachX = Math.max(startX + 24, endX - 44);
-  const middleX = startX + (approachX - startX) * 0.56;
-  const dropY = floorY - 24;
-  const bounceY = dropY - Math.min(54, Math.max(20, (dropY - startY) * 0.18));
-  const rollRotation = Math.max(360, Math.round((endX - startX) * 2));
-  const at = (x, y, scale, rotation, opacity = 1) => ({
-    left: `${x}px`,
-    top: `${y}px`,
-    transform: `translate(-50%, -50%) scale(${scale}) rotate(${rotation}deg)`,
-    opacity,
-  });
-
-  const keyframes = [
-    { ...at(startX, startY, 1.05, -18), offset: 0 },
-    { ...at(startX + 10, startY - 8, 0.94, 72), offset: 0.18 },
-    { ...at(startX + 24, dropY - 30, 0.72, 196), offset: 0.34 },
-    { ...at(startX + 34, dropY, 0.82, 280), offset: 0.43 },
-    { ...at(startX + 40, bounceY, 0.76, 350), offset: 0.5 },
-    { ...at(middleX, dropY, 0.82, 420 + rollRotation * 0.48), offset: 0.68 },
-    { ...at(approachX, dropY, 0.82, 420 + rollRotation * 0.82), offset: 0.84 },
-    { ...at(endX, endY - 18, 0.72, 420 + rollRotation), offset: 0.93 },
-    { ...at(endX + 4, endY + 24, 0.14, 420 + rollRotation + 100, 0), offset: 1 },
-  ];
-  const flightTrack = [
-    [startX, startY], [startX + 10, startY - 8], [startX + 24, dropY - 30], [startX + 34, dropY],
-    [startX + 40, bounceY], [middleX, dropY], [approachX, dropY], [endX, endY - 18], [endX + 4, endY + 24],
-  ].map(([x, y]) => ({ x, y }));
-  const sceneRenderer = createDiscardSceneRenderer(scene, flightTrack, { x: endX, y: endY }, paperBallDuration);
-  const finishScene = () => {
-    sceneRenderer?.destroy();
-    scene.remove();
+  transition.cleanup(() => scene.remove());
+  if (!placeTrash(scene, trashcan)) return null;
+  const renderer = createCrumpledBallRenderer(shape);
+  transition.cleanup(() => renderer.destroy());
+  // Measure the opening after placement, without an entrance transform.
+  const end = opening.getBoundingClientRect();
+  const endX = end.left + end.width / 2;
+  const endY = end.top + end.height / 2;
+  const startX = Math.max(52, Math.min(innerWidth - 52, pageBounds.left + pageBounds.width * .52));
+  const startY = Math.max(64, Math.min(innerHeight - 100, pageBounds.top + Math.min(pageBounds.height * .45, innerHeight * .4)));
+  const lift = Math.min(180, Math.abs(endX - startX) * .2 + 80);
+  return (progress) => {
+    let x, y, scale = .82, opacity = 1;
+    if (progress < .84) {
+      const t = progress / .84;
+      x = startX + (endX - 8 - startX) * t;
+      y = startY + (endY - 10 - startY) * t - Math.sin(Math.PI * t) * lift;
+    } else if (progress < .92) {
+      const t = (progress - .84) / .08;
+      x = endX - 8 + t * 10;
+      y = endY - 10 - Math.sin(Math.PI * t) * 12;
+    } else {
+      const t = (progress - .92) / .08;
+      x = endX + 2;
+      y = endY - 10 + t * 40;
+      scale *= 1 - t * .85;
+      opacity = 1 - t;
+    }
+    ball.style.left = `${x}px`;
+    ball.style.top = `${y}px`;
+    ball.style.zIndex = progress > .92 ? "1" : "4";
+    ball.style.transform = `translate(-50%, -50%) scale(${scale}) rotate(${progress * 480}deg)`;
+    ball.style.opacity = String(opacity);
+    shadow.style.left = `${x}px`;
+    shadow.style.top = `${endY + 36}px`;
+    shadow.style.opacity = String(opacity * .2);
+    shadow.style.transform = `translate(-50%, -50%) scale(${.6 + progress * .4}, .3)`;
+    trashcan.style.transform = progress > .84 && progress < .94 ? `rotate(${Math.sin((progress - .84) / .1 * Math.PI * 2) * 2}deg)` : "none";
+    renderer.render(progress);
   };
-
-  ball.style.left = `${startX}px`;
-  ball.style.top = `${startY}px`;
-  let ballAnimated = false;
-  if (typeof ball.animate === "function") {
-    try {
-      const animation = ball.animate(keyframes, {
-        duration: paperBallDuration,
-        easing: "linear",
-        fill: "forwards",
-      });
-      animation.onfinish = finishScene;
-      ballAnimated = true;
-    } catch (error) {
-      console.error("Unable to animate the crumpled paper ball.", error);
-    }
-  }
-
-  if (!ballAnimated) {
-    ball.style.transition = `left ${paperBallDuration}ms cubic-bezier(.3,.7,.2,1), top ${paperBallDuration}ms ease-in, transform ${paperBallDuration}ms ease-in, opacity 180ms ease`;
-    requestAnimationFrame(() => {
-      ball.style.left = `${endX}px`;
-      ball.style.top = `${endY + 24}px`;
-      ball.style.transform = "translate(-50%, -50%) scale(.14) rotate(1080deg)";
-      ball.style.opacity = "0";
-      window.setTimeout(finishScene, paperBallDuration + 80);
-    });
-  }
-
-  if (typeof trashcan.animate === "function") {
-    try {
-      trashcan.animate([
-        { offset: 0, opacity: 0, transform: "translateY(16px) scale(.94)" },
-        { offset: 0.12, opacity: 1, transform: "translateY(0) scale(1)" },
-        { offset: 0.83, opacity: 1, transform: "translateY(0) scale(1)" },
-        { offset: 0.86, opacity: 1, transform: "translateX(-4px) rotate(-2deg)" },
-        { offset: 0.9, opacity: 1, transform: "translateX(3px) rotate(1.5deg)" },
-        { offset: 0.94, opacity: 1, transform: "translate(0) rotate(0)" },
-        { offset: 1, opacity: 1, transform: "translate(0) rotate(0)" },
-      ], { duration: paperBallDuration, easing: "linear", fill: "forwards" });
-    } catch (error) {
-      console.error("Unable to animate the paper wastebasket.", error);
-    }
-  }
-
-  return scene;
 }
-
-function returnAfterFold(page) {
-  const journalRoot = page.dataset.journalRoot;
-  const journalPath = journalRoot && new URL(journalRoot, location.href).pathname;
-
-  if (journalPath && location.pathname.startsWith(journalPath)) {
-    if (window.siteNavigate) window.siteNavigate(journalRoot);
-    else window.location.assign(journalRoot);
-    return;
-  }
-
-  if (history.length > 1) history.back();
-  else if (window.siteNavigate) window.siteNavigate(journalRoot || "/r/");
-  else window.location.assign(journalRoot || "/r/");
-}
-
-function navigateAfterDiscard(page, rootUrl) {
-  const destination = rootUrl || page.dataset.journalRoot || "/r/";
-  if (window.siteNavigate) window.siteNavigate(destination);
-  else window.location.assign(destination);
-}
-
-function discardPaper(page, rootUrl, pointer = { x: .5, y: .5 }) {
-  if (page.classList.contains("is-discarded")) return;
+function discardPaper(page, rootUrl) {
+  if (activeTransition || !page.isConnected) return;
   playPaperSound();
   const bounds = page.getBoundingClientRect();
-  const ballRatio = Math.min(3.2, Math.max(.6, bounds.height / Math.max(1, bounds.width)));
+  const transition = createTransition(page, () => navigateAfterDiscard(page, rootUrl));
+  if (reducedMotion.matches || document.hidden) { transition.finish(); return; }
+  const renderScene = createDiscardScene(bounds, transition);
+  if (!renderScene) { transition.finish(); return; }
   page.classList.add("is-discarded");
-
-  if (reducedMotion.matches) {
-    page.style.setProperty("--paper-opacity", "0");
-    window.setTimeout(() => navigateAfterDiscard(page, rootUrl), 80);
-    return;
-  }
-
-  createDiscardScene(bounds);
-  if (typeof page.animate === "function") {
-    try {
-      page.animate(buildKeyframes(ballRatio), { duration: discardDuration, easing: "linear", fill: "forwards" });
-    } catch (error) {
-      console.error("Unable to animate the paper with Web Animations.", error);
-      runTransformFallback(page, ballRatio);
-    }
-  } else runTransformFallback(page, ballRatio);
-
-  animateCreases(page, pointer);
-  window.setTimeout(() => navigateAfterDiscard(page, rootUrl), paperBallDuration + 80);
+  transition.run(paperBallDuration, (progress) => {
+    page.style.setProperty("--paper-opacity", String(1 - Math.min(1, progress / .32)));
+    renderScene(progress);
+  });
 }
 
-document.addEventListener("site:navigation", syncSoundControls);
-syncSoundControls();
+document.addEventListener("site:before-navigation", () => activeTransition?.cancel());
+document.addEventListener("site:navigation", () => { activeTransition?.cancel(); syncSoundControls(); });
+window.addEventListener("resize", () => activeTransition?.cancel(), { passive: true });
+document.addEventListener("visibilitychange", () => { if (document.hidden) activeTransition?.finish(); });
+reducedMotion.addEventListener("change", () => { if (reducedMotion.matches) activeTransition?.finish(); });
 window.addEventListener("mybrain:discard-reader", (event) => {
   const { page, href } = event.detail || {};
-  if (page instanceof HTMLElement) discardPaper(page, href);
-});
-
-document.addEventListener("click", (event) => {
-  if (!(event.target instanceof Element)) return;
-  const control = event.target.closest("[data-paper-sound], [data-paper-back], [data-paper-discard]");
-  if (!control) return;
-  const page = control.closest(".article-page");
-  if (!page) return;
+  if (!(page instanceof HTMLElement)) return;
   event.preventDefault();
-
-  if (control.matches("[data-paper-sound]")) {
-    void toggleSound(control);
-    return;
-  }
-
-  if (control.matches("[data-paper-back]")) {
-    if (page.classList.contains("is-folding")) return;
-    page.classList.add("is-folding");
-    window.setTimeout(() => returnAfterFold(page), reducedMotion.matches ? 0 : 460);
-    return;
-  }
-
-  if (!reducedMotion.matches && typeof navigator.vibrate === "function") {
-    try {
-      navigator.vibrate([12, 16, 24]);
-    } catch (error) {
-      console.error("Unable to use vibration feedback.", error);
-    }
-  }
-
-  const pointer = event.clientX || event.clientY
-    ? pointerInPage(page, event.clientX, event.clientY)
-    : { x: 0.5, y: 0.5 };
-  discardPaper(page, control.dataset.rootUrl, pointer);
+  discardPaper(page, href);
 });
+document.addEventListener("click", (event) => {
+  const control = event.target instanceof Element && event.target.closest("[data-paper-sound], [data-paper-back], [data-paper-discard]");
+  const page = control?.closest(".article-page");
+  if (!page || event.defaultPrevented) return;
+  event.preventDefault();
+  if (control.matches("[data-paper-sound]")) { void toggleSound(control); return; }
+  if (control.matches("[data-paper-back]")) {
+    if (activeTransition) return;
+    const transition = createTransition(page, () => returnAfterFold(page));
+    if (reducedMotion.matches) { transition.finish(); return; }
+    page.classList.add("is-folding");
+    transition.run(460, () => {});
+    return;
+  }
+  discardPaper(page, control.dataset.rootUrl);
+});
+syncSoundControls();

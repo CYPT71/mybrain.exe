@@ -16,9 +16,11 @@ let currentRemaining = -1;
 let paginationTimer;
 let pageResizeObserver;
 let observedPageNodes = new WeakSet();
+let observedPageSizes = new WeakMap();
 let readerSpreadIndex = 0;
 let pageTurnInProgress = false;
 let pageTurnTimer;
+let cancelPageTurn;
 let readerExpansionTimer;
 let readerScrollRestoreTimer;
 let readerExpansionScrollY = 0;
@@ -510,6 +512,7 @@ function paginateContent(content) {
     return;
   }
 
+  cancelPageTurn?.();
   window.clearTimeout(pageTurnTimer);
   window.clearTimeout(wheelGestureTimer);
   wheelGestureDelta = 0;
@@ -618,6 +621,7 @@ async function toggleReaderFullscreen(article) {
 }
 
 function closeExpandedReader(article) {
+  cancelPageTurn?.();
   window.clearTimeout(readerExpansionTimer);
   if ((document.fullscreenElement || document.webkitFullscreenElement) === article) {
     const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
@@ -792,7 +796,8 @@ function navigateReaderSpread(direction) {
   targetSpread.classList.add("is-underlay");
   turningPage.classList.add("is-turn-source");
   readerPages.append(leaf);
-  const curlRenderer = createPageCurlRenderer(leaf, turnsForward);
+  const curlRenderer = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? null : createPageCurlRenderer(leaf, turnsForward);
   const startedAt = performance.now();
   let curlFrame;
   const animateCurl = (now) => {
@@ -803,13 +808,21 @@ function navigateReaderSpread(direction) {
   };
   curlFrame = window.requestAnimationFrame(animateCurl);
 
-  const finishTurn = () => {
+  let settled = false;
+  const finishTurn = (commit = true) => {
+    if (settled) return;
+    settled = true;
+    cancelPageTurn = undefined;
     window.clearTimeout(pageTurnTimer);
     window.cancelAnimationFrame(curlFrame);
     curlRenderer?.destroy();
     leaf.remove();
     turningPage.classList.remove("is-turn-source");
-    if (!readerPages.contains(targetSpread)) {
+    if (!commit || !readerPages.contains(targetSpread)) {
+      currentSpread.classList.remove("is-turning-forward", "is-turning-backward");
+      currentSpread.classList.add("is-active");
+      currentSpread.setAttribute("aria-hidden", "false");
+      targetSpread.classList.remove("is-underlay");
       pageTurnInProgress = false;
       return;
     }
@@ -825,6 +838,8 @@ function navigateReaderSpread(direction) {
     scheduleUpdate();
   };
 
+  cancelPageTurn = () => finishTurn(false);
+
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     finishTurn();
     return;
@@ -833,7 +848,7 @@ function navigateReaderSpread(direction) {
   leaf.addEventListener("animationend", (event) => {
     if (event.target === leaf) finishTurn();
   }, { once: true });
-  pageTurnTimer = window.setTimeout(finishTurn, pageTurnDuration + 260);
+  pageTurnTimer = window.setTimeout(() => finishTurn(), pageTurnDuration + 260);
 }
 
 function updateReaderPageControls() {
@@ -930,6 +945,8 @@ function scheduleUpdate() {
 }
 
 function initializeArticle() {
+  cancelPageTurn?.();
+  window.clearTimeout(paginationTimer);
   window.clearTimeout(readerExpansionTimer);
   window.clearTimeout(readerScrollRestoreTimer);
   activeArticle?.classList.remove("is-reader-expanded", "is-reader-opening", "is-reader-closing");
@@ -938,7 +955,19 @@ function initializeArticle() {
   document.body.classList.remove("is-reader-fullscreen");
   pageResizeObserver?.disconnect();
   observedPageNodes = new WeakSet();
-  pageResizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(schedulePagination) : undefined;
+  observedPageSizes = new WeakMap();
+  pageResizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver((entries) => {
+    let changed = false;
+    for (const { target, contentRect } of entries) {
+      const previous = observedPageSizes.get(target);
+      const { width, height } = contentRect;
+      if (!width || !height) continue;
+      observedPageSizes.set(target, { width, height });
+      if (previous && (Math.abs(previous.width - width) > 1 || Math.abs(previous.height - height) > 1)) changed = true;
+    }
+    // Initial notifications and hidden spreads do not change pagination.
+    if (changed) schedulePagination();
+  }) : undefined;
   activeArticle = document.querySelector(".article-page");
   activeContent = activeArticle?.querySelector(".article-content");
   currentPercent = -1;
@@ -961,13 +990,21 @@ function initializeArticle() {
 
 function closeReaderLink(closeLink) {
   if (closeLink instanceof HTMLAnchorElement) {
-    const discardAndReturn = () => window.dispatchEvent(new CustomEvent("mybrain:discard-reader", {
-      detail: { page: activeArticle, href: closeLink.href },
-    }));
+    const article = activeArticle;
+    const discardAndReturn = () => {
+      const unhandled = window.dispatchEvent(new CustomEvent("mybrain:discard-reader", {
+        cancelable: true,
+        detail: { page: article, href: closeLink.href },
+      }));
+      if (unhandled) {
+        if (window.siteNavigate) window.siteNavigate(closeLink.href);
+        else window.location.assign(closeLink.href);
+      }
+    };
     const fullscreenArticle = document.fullscreenElement || document.webkitFullscreenElement;
     if (fullscreenArticle) {
       const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
-      Promise.resolve(exitFullscreen?.call(document)).finally(discardAndReturn);
+      Promise.resolve().then(() => exitFullscreen?.call(document)).then(discardAndReturn, discardAndReturn);
     } else {
       discardAndReturn();
     }
@@ -998,6 +1035,7 @@ function handleReaderButton(button) {
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element) || !activeArticle?.contains(event.target)) return;
   const closeLink = event.target.closest("[data-reader-close]");
+  if (closeLink && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
   if (closeReaderLink(closeLink)) {
     event.preventDefault();
     return;
@@ -1010,6 +1048,7 @@ document.addEventListener("click", (event) => {
   }
 });
 
+document.addEventListener("site:before-navigation", () => cancelPageTurn?.());
 document.addEventListener("site:navigation", initializeArticle);
 document.addEventListener("fullscreenchange", () => {
   updateFullscreenControl(activeArticle);

@@ -1,164 +1,93 @@
 import { loadGlsl } from "./glsl-loader.js";
 import { webglPixelRatio } from "./webgl-budget.js";
+import { registerWebGlScene, isWebGlSceneActive, renderWebGlScene, webGlContextLost, webGlContextRestored } from "./webgl-registry.js";
+import { createWebGlProgram, createWebGlBuffer, bindWebGlPosition, resizeWebGlCanvas, destroyWebGlResources } from "./webgl-utils.js";
 
-let roomShaderActivated = false;
-let roomShaderActivating = false;
-let roomShaderContext;
-let roomShaderFrame;
-let roomShaderStart = () => {};
-let roomShaderStop = () => { cancelAnimationFrame(roomShaderFrame); roomShaderFrame = undefined; };
-const roomShaderReducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const id = "living-room";
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
+const pointer = { x: .5, y: .42 };
+let loading;
+let registered = false;
+let canvas = document.querySelector("#ink-grain");
+let gl, program, buffer, uniforms, sources, frame;
 
-async function activateLivingRoomShader() {
-  if (roomShaderActivated || roomShaderActivating) return;
-  roomShaderActivating = true;
-  const canvas = document.querySelector("#ink-grain");
-  if (!canvas) { roomShaderActivating = false; return; }
-  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
-  if (!gl) {
-    console.error("The room shader could not create a WebGL context.");
-    roomShaderActivating = false;
-    return;
-  }
-  roomShaderContext = gl;
-
-  let vertex;
-  let fragment;
-  try {
-    [vertex, fragment] = await Promise.all([
-      loadGlsl("../glsl/living-room.vert.glsl", import.meta.url),
-      loadGlsl("../glsl/living-room.frag.glsl", import.meta.url),
-    ]);
-  } catch (error) {
-    roomShaderActivating = false;
-    console.error("The room GLSL sources could not be loaded.", error);
-    return;
-  }
-  const shader = (type, source) => {
-    const item = gl.createShader(type);
-    if (!item) throw new Error("WebGL could not allocate a room shader.");
-    gl.shaderSource(item, source); gl.compileShader(item);
-    if (!gl.getShaderParameter(item, gl.COMPILE_STATUS)) {
-      const message = gl.getShaderInfoLog(item) || "Unknown GLSL compilation error.";
-      gl.deleteShader(item);
-      throw new Error(message);
-    }
-    return item;
-  };
-  const program = gl.createProgram();
-  if (!program) throw new Error("WebGL could not allocate the room shader program.");
-  try {
-    const vertexShader = shader(gl.VERTEX_SHADER, vertex);
-    const fragmentShader = shader(gl.FRAGMENT_SHADER, fragment);
-    gl.attachShader(program, vertexShader);
-    gl.attachShader(program, fragmentShader);
-    gl.linkProgram(program);
-    gl.deleteShader(vertexShader);
-    gl.deleteShader(fragmentShader);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      throw new Error(gl.getProgramInfoLog(program) || "Unknown WebGL link error.");
-    }
-    gl.useProgram(program);
-    const buffer = gl.createBuffer();
-    if (!buffer) throw new Error("WebGL could not allocate the room geometry buffer.");
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const position = gl.getAttribLocation(program, "position");
-    if (position < 0) throw new Error("The room shader position attribute is missing.");
-    gl.enableVertexAttribArray(position);
-    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-    const uniforms = Object.fromEntries(
-      ["resolution", "hour", "time", "pointer"].map((name) => [name, gl.getUniformLocation(program, name)]),
-    );
-    const roomPointer = { x: .5, y: .42 };
-    const followPointer = (event) => {
-      roomPointer.x += ((event.clientX / Math.max(1, innerWidth)) - roomPointer.x) * .06;
-      roomPointer.y += ((event.clientY / Math.max(1, innerHeight)) - roomPointer.y) * .06;
-    };
-    const render = (now = performance.now()) => {
-      if (document.documentElement.dataset.shadersActive !== "true") return;
-      const scale = webglPixelRatio("ambient");
-      const width = Math.max(1, Math.round(innerWidth * scale));
-      const height = Math.max(1, Math.round(innerHeight * scale));
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-        gl.viewport(0, 0, width, height);
-      }
-      const date = new Date();
-      const hour = Number.isFinite(window.mybrainDebugHour)
-        ? window.mybrainDebugHour
-        : date.getHours() + date.getMinutes() / 60;
-      gl.uniform2f(uniforms.resolution, width, height);
-      gl.uniform1f(uniforms.hour, hour);
-      gl.uniform1f(uniforms.time, now * .001);
-      gl.uniform2f(uniforms.pointer, roomPointer.x, roomPointer.y);
-      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-    };
-    const stopAnimation = () => {
-      cancelAnimationFrame(roomShaderFrame);
-      roomShaderFrame = undefined;
-    };
-    const animate = (now) => {
-      render(now);
-      if (!roomShaderReducedMotion && !document.hidden && document.documentElement.dataset.shadersActive === "true") {
-        roomShaderFrame = requestAnimationFrame(animate);
-      }
-    };
-    const startAnimation = () => {
-      stopAnimation();
-      render();
-      if (!roomShaderReducedMotion && !document.hidden) roomShaderFrame = requestAnimationFrame(animate);
-    };
-    roomShaderStart = startAnimation;
-    roomShaderStop = stopAnimation;
-    roomShaderActivated = true;
-    roomShaderActivating = false;
-    document.documentElement.classList.add("ink-experience-ready");
-    startAnimation();
-    addEventListener("resize", render, { passive: true });
-    addEventListener("pointermove", followPointer, { passive: true });
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        stopAnimation();
-      } else if (document.documentElement.dataset.shadersActive === "true") {
-        startAnimation();
-      }
-    });
-    canvas.addEventListener("webglcontextlost", (event) => {
-      event.preventDefault();
-      stopAnimation();
-      roomShaderActivated = false;
-      document.documentElement.classList.remove("ink-experience-ready");
-    });
-  } catch (error) {
-    roomShaderActivating = false;
-    gl.deleteProgram(program);
-    console.error("The room shader could not be activated.", error);
-  }
+function buildResources() {
+  program = createWebGlProgram(gl, sources[0], sources[1]);
+  buffer = createWebGlBuffer(gl, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
+  bindWebGlPosition(gl, program, buffer, "position");
+  uniforms = Object.fromEntries(["resolution", "hour", "time", "pointer"].map((name) => [name, gl.getUniformLocation(program, name)]));
 }
-
-function setLivingRoomShaderEnabled(enabled) {
-  if (!enabled) {
-    roomShaderStop();
-    document.documentElement.classList.remove("ink-experience-ready");
-    if (roomShaderContext) {
-      roomShaderContext.clearColor(0, 0, 0, 0);
-      roomShaderContext.clear(roomShaderContext.COLOR_BUFFER_BIT);
-    }
-    return;
-  }
-
-  if (!roomShaderActivated) {
-    activateLivingRoomShader();
-    return;
-  }
-
+function onLost(event) { webGlContextLost(id, event); }
+function onRestored() { webGlContextRestored(id); }
+function pause() {
+  cancelAnimationFrame(frame);
+  frame = undefined;
+}
+function animate(now) {
+  frame = undefined;
+  renderWebGlScene(id, now);
+  if (!motion.matches && isWebGlSceneActive(id)) frame = requestAnimationFrame(animate);
+}
+function resume() {
+  pause();
+  if (!isWebGlSceneActive(id)) return;
   document.documentElement.classList.add("ink-experience-ready");
-  roomShaderStart();
+  renderWebGlScene(id);
+  if (!motion.matches) frame = requestAnimationFrame(animate);
 }
-
-window.addEventListener("mybrain:shaders-change", (event) => {
-  setLivingRoomShaderEnabled(event.detail.active);
-});
-if (document.documentElement.dataset.shadersActive === "true") setLivingRoomShaderEnabled(true);
+function render(now = performance.now()) {
+  resizeWebGlCanvas(gl, canvas, innerWidth, innerHeight, webglPixelRatio("ambient"));
+  const date = new Date();
+  const hour = Number.isFinite(window.mybrainDebugHour) ? window.mybrainDebugHour : date.getHours() + date.getMinutes() / 60;
+  gl.useProgram(program);
+  gl.uniform2f(uniforms.resolution, canvas.width, canvas.height);
+  gl.uniform1f(uniforms.hour, hour);
+  gl.uniform1f(uniforms.time, now * .001);
+  gl.uniform2f(uniforms.pointer, pointer.x, pointer.y);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function initializeRoom() {
+  if (registered || loading || !canvas || document.documentElement.dataset.shadersActive === "false") return;
+  loading = Promise.all([
+    loadGlsl("../glsl/living-room.vert.glsl", import.meta.url),
+    loadGlsl("../glsl/living-room.frag.glsl", import.meta.url),
+  ]).then((loaded) => {
+    sources = loaded;
+    registered = true;
+    registerWebGlScene(id, {
+      mount() {
+        const nextCanvas = canvas.cloneNode(false);
+        canvas.replaceWith(nextCanvas);
+        canvas = nextCanvas;
+        gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
+        if (!gl) return false;
+        buildResources();
+        canvas.addEventListener("webglcontextlost", onLost);
+        canvas.addEventListener("webglcontextrestored", onRestored);
+      },
+      render, pause, resume,
+      resize() { if (isWebGlSceneActive(id)) renderWebGlScene(id); },
+      unmount() {
+        pause();
+        document.documentElement.classList.remove("ink-experience-ready");
+        canvas.removeEventListener("webglcontextlost", onLost);
+        canvas.removeEventListener("webglcontextrestored", onRestored);
+        destroyWebGlResources(gl, program, [buffer]);
+        gl = program = buffer = undefined;
+      },
+      onContextLost() { document.documentElement.classList.remove("ink-experience-ready"); },
+      onContextRestored: buildResources,
+      onError(error) { console.warn("Room shader unavailable; keeping the CSS desk.", error); },
+    }, { priority: 10 });
+  }).catch((error) => console.warn("Room shader sources unavailable; keeping the CSS desk.", error)).finally(() => { loading = undefined; });
+}
+window.addEventListener("mybrain:shaders-change", (event) => { if (event.detail.active) initializeRoom(); });
+window.addEventListener("resize", () => renderWebGlScene(id), { passive: true });
+window.addEventListener("pointermove", (event) => {
+  pointer.x += (event.clientX / Math.max(1, innerWidth) - pointer.x) * .06;
+  pointer.y += (event.clientY / Math.max(1, innerHeight) - pointer.y) * .06;
+  if (motion.matches) renderWebGlScene(id);
+}, { passive: true });
+window.addEventListener("mybrain:room-hour", () => renderWebGlScene(id));
+motion.addEventListener("change", resume);
+initializeRoom();

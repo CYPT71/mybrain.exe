@@ -1,24 +1,23 @@
 import { loadGlsl } from "./glsl-loader.js";
 import { webglPixelRatio } from "./webgl-budget.js";
+import { registerWebGlScene, renderWebGlScene, webGlContextLost, webGlContextRestored } from "./webgl-registry.js";
+import { createWebGlProgram, createWebGlBuffer, bindWebGlPosition, resizeWebGlCanvas, destroyWebGlResources } from "./webgl-utils.js";
 
-const [vertexSource, fragmentSource] = await Promise.all([
-  loadGlsl("../glsl/reader-page-curl.vert.glsl", import.meta.url),
-  loadGlsl("../glsl/reader-page-curl.frag.glsl", import.meta.url),
-]);
+let sources;
+let sourceRequest;
 
-function compileShader(gl, type, source) {
-  const shader = gl.createShader(type);
-  if (!shader) throw new Error("WebGL shader allocation failed.");
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    const message = gl.getShaderInfoLog(shader) || "WebGL shader compilation failed.";
-    gl.deleteShader(shader);
-    throw new Error(message);
+function prepareSources() {
+  if (!sourceRequest) {
+    sourceRequest = Promise.all([
+      loadGlsl("../glsl/reader-page-curl.vert.glsl", import.meta.url),
+      loadGlsl("../glsl/reader-page-curl.frag.glsl", import.meta.url),
+    ]).then((loaded) => { sources = loaded; }).catch(() => {
+      sourceRequest = undefined;
+    });
   }
-  return shader;
 }
 
+prepareSources();
 function createMesh(columns = 44, rows = 24) {
   const vertices = [];
   const indices = [];
@@ -36,97 +35,62 @@ function createMesh(columns = 44, rows = 24) {
   return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
 }
 
+let nextTurnId = 0;
 export function createPageCurlRenderer(leaf, turnsForward) {
-  const canvas = document.createElement("canvas");
-  canvas.className = "reader-page-curl-webgl";
-  canvas.setAttribute("aria-hidden", "true");
-  leaf.prepend(canvas);
-
-  const gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "high-performance" });
-  if (!gl) {
-    canvas.remove();
-    return null;
+  if (document.documentElement.dataset.shadersActive === "false") return null;
+  if (!sources) { prepareSources(); return null; }
+  const id = `page-curl-${++nextTurnId}`;
+  const mesh = createMesh();
+  let canvas, gl, program, vertexBuffer, indexBuffer, uniforms;
+  function buildResources() {
+    program = createWebGlProgram(gl, sources[0], sources[1]);
+    vertexBuffer = createWebGlBuffer(gl, mesh.vertices);
+    indexBuffer = createWebGlBuffer(gl, mesh.indices, gl.ELEMENT_ARRAY_BUFFER);
+    bindWebGlPosition(gl, program, vertexBuffer);
+    uniforms = ["uProgress", "uDirection", "uTime"].map((name) => gl.getUniformLocation(program, name));
   }
-
-  let program;
-  let vertexBuffer;
-  let indexBuffer;
-  let observer;
-  let contextLost = false;
-  try {
-    const vertexShader = compileShader(gl, gl.VERTEX_SHADER, vertexSource);
-    const fragmentShader = compileShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
-    program = gl.createProgram();
-    if (!program) throw new Error("WebGL program allocation failed.");
-    gl.attachShader(program, vertexShader);
-    gl.attachShader(program, fragmentShader);
-    gl.linkProgram(program);
-    gl.deleteShader(vertexShader);
-    gl.deleteShader(fragmentShader);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || "WebGL program linking failed.");
-
-    const mesh = createMesh();
-    vertexBuffer = gl.createBuffer();
-    indexBuffer = gl.createBuffer();
-    if (!vertexBuffer || !indexBuffer) throw new Error("WebGL mesh allocation failed.");
-    gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
-    gl.useProgram(program);
-    const position = gl.getAttribLocation(program, "aPosition");
-    gl.enableVertexAttribArray(position);
-    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-    program.uniforms = {
-      progress: gl.getUniformLocation(program, "uProgress"),
-      direction: gl.getUniformLocation(program, "uDirection"),
-      time: gl.getUniformLocation(program, "uTime"),
-    };
-    program.indexCount = mesh.indices.length;
-  } catch (error) {
-    console.warn("The WebGL page curl is unavailable; using the book fallback.", error);
-    gl.deleteBuffer(vertexBuffer);
-    gl.deleteBuffer(indexBuffer);
-    gl.deleteProgram(program);
-    canvas.remove();
-    return null;
+  function resize() {
+    if (gl) resizeWebGlCanvas(gl, canvas, leaf.clientWidth, leaf.clientHeight, webglPixelRatio("reader"));
   }
-
-  const resize = () => {
-    const ratio = webglPixelRatio("reader");
-    const width = Math.max(1, Math.round(leaf.clientWidth * ratio));
-    const height = Math.max(1, Math.round(leaf.clientHeight * ratio));
-    if (canvas.width === width && canvas.height === height) return;
-    canvas.width = width;
-    canvas.height = height;
-    gl.viewport(0, 0, width, height);
-  };
-  if ("ResizeObserver" in window) {
-    observer = new ResizeObserver(resize);
-    observer.observe(leaf);
-  } else window.addEventListener("resize", resize, { passive: true });
-  canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); contextLost = true; });
-  resize();
-
-  return {
+  function onLost(event) { webGlContextLost(id, event); }
+  function onRestored() { webGlContextRestored(id); }
+  const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
+  observer?.observe(leaf);
+  const destroy = registerWebGlScene(id, {
+    mount() {
+      canvas = document.createElement("canvas");
+      canvas.className = "reader-page-curl-webgl";
+      canvas.setAttribute("aria-hidden", "true");
+      leaf.prepend(canvas);
+      gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "high-performance" });
+      if (!gl) return false;
+      buildResources();
+      canvas.addEventListener("webglcontextlost", onLost);
+      canvas.addEventListener("webglcontextrestored", onRestored);
+      resize();
+    },
     render(progress, elapsed) {
-      if (contextLost || !leaf.isConnected) return;
+      if (!leaf.isConnected) return;
       resize();
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(program);
-      gl.uniform1f(program.uniforms.progress, progress);
-      gl.uniform1f(program.uniforms.direction, turnsForward ? 1 : -1);
-      gl.uniform1f(program.uniforms.time, elapsed);
-      gl.drawElements(gl.TRIANGLES, program.indexCount, gl.UNSIGNED_SHORT, 0);
+      gl.uniform1f(uniforms[0], progress);
+      gl.uniform1f(uniforms[1], turnsForward ? 1 : -1);
+      gl.uniform1f(uniforms[2], elapsed);
+      gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0);
     },
-    destroy() {
-      observer?.disconnect();
-      if (!observer) window.removeEventListener("resize", resize);
-      gl.deleteBuffer(vertexBuffer);
-      gl.deleteBuffer(indexBuffer);
-      gl.deleteProgram(program);
-      canvas.remove();
+    resize,
+    unmount() {
+      canvas?.removeEventListener("webglcontextlost", onLost);
+      canvas?.removeEventListener("webglcontextrestored", onRestored);
+      destroyWebGlResources(gl, program, [vertexBuffer, indexBuffer]);
+      canvas?.remove();
+      canvas = gl = program = vertexBuffer = indexBuffer = undefined;
     },
-  };
+    onContextRestored: buildResources,
+    onError(error) { console.warn("The WebGL page curl is unavailable; using the book fallback.", error); },
+    destroy() { observer?.disconnect(); },
+  }, { priority: 300 });
+  return { render: (progress, elapsed) => renderWebGlScene(id, progress, elapsed), destroy };
 }

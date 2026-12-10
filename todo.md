@@ -1,6 +1,42 @@
 # TODO — Refonte immersive, robuste et maintenable
 
-## État au 10 décembre 2026
+## priorité immédiate
+
+passer tous les shaders de glsl en glb
+
+Utilises des 3d et utilises le projet blender ici '/private/var/folders/8d/q
+48hwx0n3d5chj3vj8ss2t8c0000gn/T/tmp.O0frXcGJSf/mybrain.exe/blender'
+en blender 5.2
+
+## Reprise du 10 décembre 2026 — patch site et navbar
+
+Le checkout avait divergé de plusieurs corrections cochées dans l’historique ci-dessous. Cette reprise valide les éléments suivants sur le code actuel ; les anciennes recettes ne valent pas validation de ce checkout.
+
+- [x] Conserver le listing `/ressources/`, rétablir `layout: article`, le tri par date et les pages de tags sans réintroduire les anciens tags éditoriaux.
+- [x] Utiliser le mapping comme source du chemin du journal dans les filtres, liens de retour, lecteur et derniers articles.
+- [x] Construire la navbar depuis `config/navigation.yml`, actualiser `aria-current` lors d’une navigation interne et tenir compte du préfixe GitHub Pages même sans variable d’environnement.
+- [x] Isoler le contrôleur de navigation de la fonction globale homonyme des cartes pour rétablir Retour/Suivant dans l’historique. Préserver Entrée sur la navbar même après sélection d’un livre.
+- [x] Unifier l’ouverture des cartes et annuler son timer lors d’une autre navigation.
+- [x] Rétablir les précisions explicites des uniformes partagés du feuilletage, des matériaux et de la boulette.
+- [x] Libérer le contexte du feuilletage à la fin, à l’échec, à l’annulation ou à la désactivation des shaders ; rendre la destruction idempotente.
+- [x] Annuler le feuilletage lors d’une repagination, fermeture du lecteur ou navigation, sans validation tardive de la page cible ; ignorer les premières notifications du `ResizeObserver` sans changement de dimensions.
+- [x] Charger les shaders du feuilletage sans bloquer l’initialisation du lecteur ; limiter les requêtes GLSL à huit secondes et permettre une nouvelle tentative après un échec.
+- [x] Remplacer les liens externes WebGL par un contour CSS sans changement de couleur, de géométrie du texte ni canvas.
+- [x] Préserver les clics modifiés du bouton fermer et revenir au journal si le module papier est indisponible ou la sortie du plein écran refusée.
+- [x] Rétablir le garde-fou CI : syntaxe JS, imports relatifs du thème, présence et chargement HTTP des GLSL, compilation et liaison, précision explicite des uniformes partagés. Ajouter la recette du cache, des erreurs et du timeout GLSL. Vérifié : 43 scripts JS, 14 références GLSL et 5 paires liées.
+- [x] Construire le site avec Benchpress local dans un dossier temporaire, préfixe `/mybrain.exe/`, sans accès au Drive ; pages accueil/contact synthétiques uniquement pour la recette.
+- [x] Vérifier le site généré dans Chromium avec SwiftShader : navbar, tags, Entrée sur Contact après sélection d’un livre, historique, retours, 20 feuilletages, annulations, shaders OFF, GLSL et module papier absents. 23 contextes créés/libérés ; aucun débordement horizontal de la navbar à 390 px. Recette : `.github/scripts/quality/verify-site-browser.mjs` (arguments et dépendances indiqués dans le fichier).
+
+### Prochaines tâches
+
+- [ ] Valider le site publié avec le vrai contenu Drive, puis Safari/Chrome sur GPU physique et le plein écran.
+- [ ] Rétablir les recettes lecteur/Mermaid supprimées de `.github/scripts/quality/` ; la vérification des assets est rétablie, pas ces anciennes recettes.
+- [ ] Reprendre l’extraction du lecteur : les modules pagination/navigation/feuilletage/plein écran cités ci-dessous sont absents de ce checkout.
+- [ ] Reprendre le raccordement des scènes au registre WebGL : les cartes et matériaux actuels n’importent pas le registre.
+- [ ] Reprendre les transitions annulables de la fermeture papier ; le feuilletage et l’ouverture des cartes sont corrigés, d’autres timers subsistent.
+- [ ] Refaire la recette du contenu riche et des images sur le site Drive complet.
+
+## État historique au 10 décembre 2026 (avant reprise)
 
 - [x] Corriger le blocage WebGL relevé dans `error.log` : les uniformes partagés ont désormais une précision explicite identique dans les deux étapes du shader.
 - [x] Libérer explicitement le contexte du feuilletage à la fin d’une transition, pour éviter l’épuisement des contextes lors de navigations répétées.

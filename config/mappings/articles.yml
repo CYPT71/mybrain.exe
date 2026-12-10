@@ -3,7 +3,11 @@ source: articles
 output: true
 permalink: /r/:slug
 layout: article
-
+sortBy: date
+sortOrder: desc
+tag-listing:
+  path: t
+  layout: tag-list
 
 listing:
   path: ressources

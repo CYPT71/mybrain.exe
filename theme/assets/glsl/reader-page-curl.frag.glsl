@@ -1,6 +1,6 @@
 precision mediump float;
-uniform float uProgress;
-uniform float uDirection;
+uniform mediump float uProgress;
+uniform mediump float uDirection;
 uniform float uTime;
 varying vec2 vUv;
 varying float vBend;

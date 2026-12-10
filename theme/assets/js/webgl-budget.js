@@ -10,10 +10,13 @@ const pixelRatioCaps = Object.freeze({
 
 export function webglPixelRatio(profile) {
   const cap = pixelRatioCaps[profile] ?? 1;
-  return Math.min(window.devicePixelRatio || 1, cap);
+  const quality = document.documentElement.dataset.webglDegraded === "true" ? .75 : 1;
+  return Math.min(window.devicePixelRatio || 1, cap * quality);
 }
 
 export const webglBudget = Object.freeze({
   pixelRatioCaps,
+  maximumContexts: 4,
+  slowFrameMs: 24,
   materialSettleThreshold: .002,
 });

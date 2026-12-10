@@ -1,174 +1,164 @@
 import { loadGlsl } from "./glsl-loader.js";
 import { webglPixelRatio } from "./webgl-budget.js";
+import { observeWebGlScene, isWebGlSceneActive, renderWebGlScene, webGlContextLost, webGlContextRestored } from "./webgl-registry.js";
 
-const [vertexShader, fragmentShader, neuralNetworkFragmentShader] = await Promise.all([
-  loadGlsl("../glsl/three-card.vert.glsl", import.meta.url),
-  loadGlsl("../glsl/three-card.frag.glsl", import.meta.url),
-  loadGlsl("../glsl/neural-network.frag.glsl", import.meta.url),
-]);
-
-function createCard(root, THREE) {
-  const previousCanvas = root.querySelector("canvas");
-  if (!previousCanvas) throw new Error("Three.js card is missing its canvas.");
-  // WebGL cannot switch an existing canvas to a different context type.
-  const canvas = document.createElement("canvas");
-  canvas.className = "three-shader-card-canvas";
-  canvas.setAttribute("aria-hidden", "true");
-  previousCanvas.replaceWith(canvas);
-
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+let nextCardId = 0;
+function createCard(root, THREE, sources) {
+  const id = `card-${++nextCardId}`;
+  let canvas = root.querySelector("canvas");
+  if (!canvas) throw new Error("Three.js card is missing its canvas.");
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 10);
   camera.position.z = 2.62;
   const startedAt = performance.now();
-  let enabled = document.documentElement.dataset.shadersActive === "true";
-  let visible = false;
-  let animationFrame = 0;
-  let disposed = false;
+  let renderer;
+  let animationFrame;
   let renderedWidth = 0;
   let renderedHeight = 0;
+  const targetLight = { x: .56, y: .42 };
   const uniforms = {
     uTime: { value: 0 },
     uResolution: { value: new THREE.Vector2(1, 1) },
-    uPointer: { value: new THREE.Vector2(0.56, 0.42) },
+    uPointer: { value: new THREE.Vector2(targetLight.x, targetLight.y) },
     uRotation: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
-    vertexShader,
-    fragmentShader: root.dataset.variant === "neural-network" ? neuralNetworkFragmentShader : fragmentShader,
+    vertexShader: sources[0],
+    fragmentShader: root.dataset.variant === "neural-network" ? sources[2] : sources[1],
     uniforms,
   });
-  // Real subdivisions let the vertex shader bend the visual surface; two
-  // triangles can only fake depth in the fragment stage.
   const geometry = new THREE.PlaneGeometry(2, 2, 44, 30);
   const mesh = new THREE.Mesh(geometry, material);
   scene.add(mesh);
 
   function resize() {
-    if (disposed) return;
-    const { width: rawWidth, height: rawHeight } = root.getBoundingClientRect();
-    const width = Math.round(rawWidth);
-    const height = Math.round(rawHeight);
-    if (!width || !height) return;
-    if (width === renderedWidth && height === renderedHeight) return;
+    if (!renderer) return;
+    const bounds = root.getBoundingClientRect();
+    const width = Math.round(bounds.width);
+    const height = Math.round(bounds.height);
+    if (!width || !height || (width === renderedWidth && height === renderedHeight)) return;
     renderedWidth = width;
     renderedHeight = height;
     renderer.setPixelRatio(webglPixelRatio("card"));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    // Keep the curved plane slightly beyond the frustum; a perspective camera
-    // otherwise exposes empty margins on wide article cards.
     mesh.scale.set(camera.aspect * 1.04, 1.04, 1);
     uniforms.uResolution.value.set(width, height);
-    if (reducedMotion) render();
   }
-
+  function updatePageLight() {
+    const bounds = root.getBoundingClientRect();
+    const offsetX = (bounds.left + bounds.width * .5 - innerWidth * .5) / Math.max(1, innerWidth);
+    const offsetY = (bounds.top + bounds.height * .5 - innerHeight * .5) / Math.max(1, innerHeight);
+    targetLight.x = THREE.MathUtils.clamp(.62 - offsetX * .18, .42, .82);
+    targetLight.y = THREE.MathUtils.clamp(.42 + offsetY * .14, .28, .62);
+    if (motion.matches) renderWebGlScene(id);
+  }
   function render(time = performance.now()) {
-    if (!enabled || disposed) return;
-    uniforms.uTime.value = reducedMotion ? 0 : (time - startedAt) * 0.001;
+    if (!renderer) return;
+    resize();
+    uniforms.uTime.value = motion.matches ? 0 : (time - startedAt) * .001;
+    uniforms.uPointer.value.x += (targetLight.x - uniforms.uPointer.value.x) * (motion.matches ? 1 : .1);
+    uniforms.uPointer.value.y += (targetLight.y - uniforms.uPointer.value.y) * (motion.matches ? 1 : .1);
     renderer.render(scene, camera);
   }
-
   function animate(time) {
-    animationFrame = 0;
-    render(time);
-    if (enabled && !reducedMotion && visible && !document.hidden && !disposed) {
-      animationFrame = requestAnimationFrame(animate);
-    }
+    animationFrame = undefined;
+    renderWebGlScene(id, time);
+    if (!motion.matches && isWebGlSceneActive(id)) animationFrame = requestAnimationFrame(animate);
   }
-
-  function startAnimation() {
-    if (!enabled || reducedMotion || !visible || document.hidden || disposed || animationFrame) return;
-    animationFrame = requestAnimationFrame(animate);
-  }
-
-  function stopAnimation() {
-    if (!animationFrame) return;
+  function pause() {
     cancelAnimationFrame(animationFrame);
-    animationFrame = 0;
+    animationFrame = undefined;
   }
-
-  function updatePageLight() {
-    if (!visible || disposed) return;
-    const bounds = root.getBoundingClientRect();
-    const viewportWidth = Math.max(window.innerWidth, 1);
-    const viewportHeight = Math.max(window.innerHeight, 1);
-    const centerX = bounds.left + bounds.width * 0.5;
-    const centerY = bounds.top + bounds.height * 0.5;
-    const offsetX = (centerX - viewportWidth * 0.5) / viewportWidth;
-    const offsetY = (centerY - viewportHeight * 0.5) / viewportHeight;
-    uniforms.uPointer.value.set(
-      THREE.MathUtils.clamp(0.62 - offsetX * 0.18, 0.42, 0.82),
-      THREE.MathUtils.clamp(0.42 + offsetY * 0.14, 0.28, 0.62),
-    );
-    if (reducedMotion) render();
+  function resume() {
+    pause();
+    updatePageLight();
+    renderWebGlScene(id);
+    if (!motion.matches && isWebGlSceneActive(id)) animationFrame = requestAnimationFrame(animate);
   }
-
-  const resizeObserver = new ResizeObserver(resize);
-  const intersectionObserver = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    if (visible) {
-      resize();
-      updatePageLight();
-      render();
-      startAnimation();
-    } else {
-      stopAnimation();
-    }
-  }, { rootMargin: "80px" });
+  function onLost(event) { webGlContextLost(id, event); }
+  function onRestored() { webGlContextRestored(id); }
+  function unmount() {
+    pause();
+    canvas.removeEventListener("webglcontextlost", onLost);
+    canvas.removeEventListener("webglcontextrestored", onRestored);
+    renderer?.dispose();
+    renderer?.forceContextLoss();
+    renderer = undefined;
+    renderedWidth = renderedHeight = 0;
+  }
   const rotationControl = root.querySelector("[data-neural-rotation]");
-  const updateRotation = () => {
+  function updateRotation() {
+    if (!rotationControl) return;
     uniforms.uRotation.value = Number(rotationControl.value) * 1.15;
-    if (reducedMotion) render();
-  };
-  rotationControl?.addEventListener("input", updateRotation);
-  updateRotation();
+    renderWebGlScene(id);
+  }
+  const observer = new ResizeObserver(() => { resize(); if (motion.matches) renderWebGlScene(id); });
+  observer.observe(root);
   window.addEventListener("scroll", updatePageLight, { passive: true });
-  window.addEventListener("resize", resize, { passive: true });
-  document.addEventListener("visibilitychange", startAnimation);
-  resizeObserver.observe(root);
-  intersectionObserver.observe(root);
-  resize();
-  render();
+  rotationControl?.addEventListener("input", updateRotation);
+  motion.addEventListener("change", resume);
+  updateRotation();
 
-  return {
-    setEnabled(value) {
-      enabled = value;
-      if (enabled && visible) {
-        render();
-        startAnimation();
-      } else {
-        stopAnimation();
-      }
+  const unregister = observeWebGlScene(id, root, {
+    mount() {
+      const nextCanvas = document.createElement("canvas");
+      nextCanvas.className = "three-shader-card-canvas";
+      nextCanvas.setAttribute("aria-hidden", "true");
+      canvas.replaceWith(nextCanvas);
+      canvas = nextCanvas;
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+      canvas.addEventListener("webglcontextlost", onLost);
+      canvas.addEventListener("webglcontextrestored", onRestored);
+      root.classList.remove("three-shader-card--fallback");
+      root.dataset.shaderState = "active";
     },
-    dispose() {
-      disposed = true;
-      stopAnimation();
-      resizeObserver.disconnect();
-      intersectionObserver.disconnect();
+    render, pause, resume, resize, unmount,
+    onContextLost() { root.classList.add("three-shader-card--fallback"); },
+    onContextRestored() {
+      renderedWidth = renderedHeight = 0;
+      root.classList.remove("three-shader-card--fallback");
+    },
+    onError(error) { failCard(root, error); },
+    destroy() {
+      observer.disconnect();
       window.removeEventListener("scroll", updatePageLight);
-      window.removeEventListener("resize", resize);
-      document.removeEventListener("visibilitychange", startAnimation);
       rotationControl?.removeEventListener("input", updateRotation);
+      motion.removeEventListener("change", resume);
       geometry.dispose();
       material.dispose();
-      renderer.dispose();
     },
-  };
+  }, { priority: 100 });
+  return { dispose: unregister };
 }
 
 const activeCards = new Map();
 const pendingCards = new WeakSet();
 const failedCards = new WeakSet();
-let threeModulePromise;
+let cardDependencies;
 
+function loadCardDependencies() {
+  if (!cardDependencies) {
+    cardDependencies = Promise.all([
+      Promise.any([
+        import("https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js"),
+        import("https://unpkg.com/three@0.181.0/build/three.module.js"),
+      ]),
+      Promise.all([
+        loadGlsl("../glsl/three-card.vert.glsl", import.meta.url),
+        loadGlsl("../glsl/three-card.frag.glsl", import.meta.url),
+        loadGlsl("../glsl/neural-network.frag.glsl", import.meta.url),
+      ]),
+    ]).catch((error) => { cardDependencies = undefined; throw error; });
+  }
+  return cardDependencies;
+}
 function setCardStatus(root, message) {
   const status = root.querySelector("[data-shader-status]");
   if (status) status.textContent = message;
 }
-
 function failCard(root, error) {
   failedCards.add(root);
   root.dataset.shaderState = "unavailable";
@@ -176,98 +166,51 @@ function failCard(root, error) {
   const retry = root.querySelector("[data-shader-retry]");
   if (retry) retry.hidden = false;
   setCardStatus(root, "L’aperçu 3D est en pause.");
-  console.error("Unable to initialize the Three.js card.", error);
+  console.warn("Unable to initialize the Three.js card.", error);
 }
-
-function retryCard(root) {
-  failedCards.delete(root);
-  root.classList.remove("three-shader-card--fallback");
-  const retry = root.querySelector("[data-shader-retry]");
-  if (retry) retry.hidden = true;
-  initializeCards();
-}
-
 function initializeCards() {
-  if (document.documentElement.dataset.shadersActive !== "true") return;
-
-  for (const [root, dispose] of activeCards) {
-    if (!root.isConnected) {
-      dispose();
-      activeCards.delete(root);
-    }
+  for (const [root, card] of activeCards) {
+    if (!root.isConnected) { card.dispose(); activeCards.delete(root); }
   }
-
+  if (document.documentElement.dataset.shadersActive !== "true") return;
   const roots = [...document.querySelectorAll("[data-three-shader-card]")].filter((root) => (
     !activeCards.has(root) && !pendingCards.has(root) && !failedCards.has(root)
   ));
   if (!roots.length) return;
-
   roots.forEach((root) => {
     pendingCards.add(root);
     root.dataset.shaderState = "loading";
     setCardStatus(root, "Chargement du shader 3D…");
   });
-
-  // A blocked CDN must not be mistaken for missing 3D support. Safari on macOS
-  // commonly reaches the fallback provider when a privacy extension blocks one.
-  const providers = [
-    import("https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js"),
-    import("https://unpkg.com/three@0.181.0/build/three.module.js"),
-  ];
-  threeModulePromise ??= typeof Promise.any === "function" ? Promise.any(providers) : providers[0];
-  threeModulePromise.then((THREE) => {
+  loadCardDependencies().then(([THREE, sources]) => {
     roots.forEach((root) => {
       pendingCards.delete(root);
-      if (!root.isConnected) return;
-      if (document.documentElement.dataset.shadersActive !== "true") {
-        root.dataset.shaderState = "disabled";
-        setCardStatus(root, "Shaders désactivés pour le débogage.");
-        return;
-      }
+      if (!root.isConnected || document.documentElement.dataset.shadersActive !== "true") return;
       try {
-        activeCards.set(root, createCard(root, THREE));
-        root.dataset.shaderState = "active";
-        setCardStatus(
-          root,
-          root.dataset.variant === "neural-network"
-            ? "Propagation visuelle calculée en temps réel"
-            : "Reflets calculés en temps réel",
-        );
-      } catch (error) {
-        failCard(root, error);
-      }
+        activeCards.set(root, createCard(root, THREE, sources));
+        setCardStatus(root, root.dataset.variant === "neural-network" ? "Propagation visuelle calculée en temps réel" : "Reflets calculés en temps réel");
+      } catch (error) { failCard(root, error); }
     });
   }).catch((error) => {
-    roots.forEach((root) => {
-      pendingCards.delete(root);
-      if (root.isConnected) failCard(root, error);
-    });
+    roots.forEach((root) => { pendingCards.delete(root); if (root.isConnected) failCard(root, error); });
   });
 }
-
-function synchronizeShaderState(event) {
-  const enabled = event.detail.active;
-  for (const [root, card] of activeCards) {
-    card.setEnabled(enabled);
-    root.dataset.shaderState = enabled ? "active" : "disabled";
-    setCardStatus(
-      root,
-      enabled
-        ? root.dataset.variant === "neural-network"
-          ? "Propagation visuelle calculée en temps réel"
-          : "Reflets calculés en temps réel"
-        : "Shaders désactivés pour le débogage.",
-    );
+window.addEventListener("mybrain:shaders-change", (event) => {
+  for (const root of activeCards.keys()) {
+    root.dataset.shaderState = event.detail.active ? "active" : "disabled";
+    setCardStatus(root, event.detail.active ? "Reflets calculés en temps réel" : "Shaders désactivés pour le débogage.");
   }
-  if (enabled) initializeCards();
-}
-
-window.addEventListener("mybrain:shaders-change", synchronizeShaderState);
+  if (event.detail.active) initializeCards();
+});
 document.addEventListener("click", (event) => {
-  if (!(event.target instanceof Element)) return;
-  const retry = event.target.closest("[data-shader-retry]");
-  const root = retry?.closest("[data-three-shader-card]");
-  if (root) retryCard(root);
+  const root = event.target instanceof Element && event.target.closest("[data-shader-retry]")?.closest("[data-three-shader-card]");
+  if (!root) return;
+  activeCards.get(root)?.dispose();
+  activeCards.delete(root);
+  failedCards.delete(root);
+  const retry = root.querySelector("[data-shader-retry]");
+  if (retry) retry.hidden = true;
+  initializeCards();
 });
 document.addEventListener("site:navigation", initializeCards);
-if (document.documentElement.dataset.shadersActive === "true") initializeCards();
+initializeCards();

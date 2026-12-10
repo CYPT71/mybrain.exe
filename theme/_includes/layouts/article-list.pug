@@ -11,7 +11,7 @@ block content
       if collections.articlesTags.length
         nav.article-list-filters(aria-label="Filtrer les articles par thème")
           span.article-list-filter-label Thèmes
-          a.article-filter-chip(aria-current="page" href=withBasePath("/r/")) Tous les articles
+          a.article-filter-chip(aria-current="page" href=withBasePath(journalPath)) Tous les articles
           each tag in collections.articlesTags
             a.article-filter-chip(href=withBasePath(tag.url))= tag.name
 

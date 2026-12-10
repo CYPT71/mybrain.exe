@@ -1,10 +1,12 @@
 doctype html
-- const basePath = (process.env.SITE_BASE_PATH || "").replace(/\/+$/, "")
+- const basePath = (process.env.SITE_BASE_PATH || (site && site.basePath) || "").replace(/\/+$/, "")
 - const withBasePath = (url) => !url || !url.startsWith("/") ? url : `${basePath}${url}`
+- const journalPath = `/${mappings.articles.listing.path.replace(/^\/+|\/+$/g, "")}/`
+- const currentPath = page && page.url ? page.url.replace(/\/+$/, "") || "/" : "/"
 - const pageSlug = page && page.fileSlug
 - const isHomePage = pageSlug === "index"
 - const isContactPage = pageSlug === "contact"
-- const isJournalPage = page && page.url && page.url.startsWith("/r/")
+- const isJournalPage = Boolean(page && page.url && (page.url.startsWith("/r/") || page.url.startsWith(journalPath) || (typeof tagPage !== "undefined") || (typeof folderPage !== "undefined")))
 - const documentTitle = isHomePage ? "MyBrain — Explorer, comprendre, transmettre" : isContactPage ? "Contact | MyBrain" : title ? `${title} | Mybrain.exe` : "MyBrain"
 html(lang="fr")
   head
@@ -40,6 +42,7 @@ html(lang="fr")
     if main && main.debug === true
       aside.shader-debug-panel(aria-label="Outils de débogage visuel")
         button.shader-debug-toggle(type="button" data-shader-debug aria-pressed="true" aria-label="Désactiver les shaders") Shaders : ON
+        output.shader-debug-scenes(data-webgl-scenes title="Temps CPU de soumission du rendu, hors temps GPU") GPU : en attente
         label.shader-debug-hour(for="shader-debug-hour") Cycle de lumière
         input#shader-debug-hour(type="range" min="0" max="24" step="0.25" value="12" data-room-hour aria-describedby="shader-debug-hour-output")
         output#shader-debug-hour-output(data-room-hour-output) Heure locale
@@ -76,9 +79,10 @@ html(lang="fr")
           span.brand-mark F
           span.brand-name MyBrain
         nav#main-navigation.site-nav(aria-label="Navigation principale")
-          a(href=withBasePath("/") aria-current=isHomePage ? "page" : null) Accueil
-          a(href=withBasePath("/r/") aria-current=isJournalPage ? "page" : null) Journal
-          a(href=withBasePath("/contact/") aria-current=isContactPage ? "page" : null) Contact
+          each item in navigation.items
+            - const itemPath = item.url.replace(/\/+$/, "") || "/"
+            - const itemActive = itemPath === journalPath.replace(/\/+$/, "") ? isJournalPage : currentPath === itemPath
+            a(href=withBasePath(item.url) aria-current=itemActive ? "page" : null)= item.title
         a.header-link(href=withBasePath("/contact/")) Me contacter
 
     main#main-content

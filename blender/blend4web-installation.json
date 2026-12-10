@@ -1,0 +1,11 @@
+{
+  "addon_directory": "/Users/cyprien/Library/Application Support/Blender/5.2/scripts/addons/blend4web",
+  "archive": "/Users/cyprien/Downloads/blend4web_ce_18_05_0.zip",
+  "files_installed": true,
+  "file_count": 54,
+  "blender_version": "5.2.5 LTS",
+  "enabled": false,
+  "errors": [
+    "Traceback (most recent call last):\n  File \"/Applications/Blender.app/Contents/Resources/5.2/scripts/modules/addon_utils.py\", line 458, in enable\n    mod = importlib.import_module(module_name)\n  File \"/Applications/Blender.app/Contents/Resources/5.2/python/lib/python3.13/importlib/__init__.py\", line 88, in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<frozen importlib._bootstrap>\", line 1395, in _gcd_import\n  File \"<frozen importlib._bootstrap>\", line 1360, in _find_and_load\n  File \"<frozen importlib._bootstrap>\", line 1331, in _find_and_load_unlocked\n  File \"<frozen importlib._bootstrap>\", line 935, in _load_unlocked\n  File \"<frozen importlib._bootstrap_external>\", line 1023, in exec_module\n  File \"<frozen importlib._bootstrap>\", line 488, in _call_with_frames_removed\n  File \"/Users/cyprien/Library/Application Support/Blender/5.2/scripts/addons/blend4web/__init__.py\", line 85, in <module>\n    exec(load_module_script.format(m))\n    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<string>\", line 7, in <module>\n  File \"/Users/cyprien/Library/Application Support/Blender/5.2/scripts/addons/blend4web/bgl_camera_limits.py\", line 17, in <module>\n    import bgl\nModuleNotFoundError: No module named 'bgl'\n"
+  ]
+}

@@ -1,6 +1,6 @@
 precision mediump float;
-uniform float uHover;
-uniform float uTime;
+uniform mediump float uHover;
+uniform mediump float uTime;
 uniform vec3 uTone;
 uniform float uDaylight;
 uniform vec2 uLight;
@@ -9,7 +9,7 @@ varying float vWave;
 float hash(vec2 point) { return fract(sin(dot(point, vec2(41.31, 289.17))) * 43758.5453); }
 
 void main() {
-  float grain = hash(floor(vUv * vec2(280.0, 420.0)) + uTime * .0001) - .5;
+  float grain = hash(floor(vUv * vec2(280.0, 420.0)) + uTime * .1) - .5;
   float edge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
   float rim = 1.0 - smoothstep(.0, .09, edge);
   float lightPath = mix(.22, .78, uLight.x);

@@ -6,8 +6,9 @@ precache:
   - /assets/theme/js/paper-actions.js
   - /assets/theme/js/glsl-loader.js
   - /assets/theme/js/webgl-budget.js
-  - /assets/theme/js/paper-crumple-motion.js
-  - /assets/theme/js/paper-webgl.js
+  - /assets/theme/js/webgl-registry.js
+  - /assets/theme/js/webgl-utils.js
+  - /assets/theme/js/paper-ball-webgl.js
   - /assets/theme/js/reader-experience.js
   - /assets/theme/js/reader-page-curl-webgl.js
   - /assets/theme/js/webgl-materials.js
@@ -15,9 +16,6 @@ precache:
   - /assets/theme/js/living-room-shader.js
   - /assets/theme/js/three-shader-card.js
   - /assets/theme/js/external-link-shader.js
-  - /assets/theme/glsl/discard-scene.frag.glsl
-  - /assets/theme/glsl/external-link.frag.glsl
-  - /assets/theme/glsl/external-link.vert.glsl
   - /assets/theme/glsl/living-room.frag.glsl
   - /assets/theme/glsl/living-room.vert.glsl
   - /assets/theme/glsl/material-surface.frag.glsl
@@ -25,8 +23,6 @@ precache:
   - /assets/theme/glsl/neural-network.frag.glsl
   - /assets/theme/glsl/paper-ball.frag.glsl
   - /assets/theme/glsl/paper-ball.vert.glsl
-  - /assets/theme/glsl/paper-crumple.frag.glsl
-  - /assets/theme/glsl/paper-crumple.vert.glsl
   - /assets/theme/glsl/reader-page-curl.frag.glsl
   - /assets/theme/glsl/reader-page-curl.vert.glsl
   - /assets/theme/glsl/three-card.frag.glsl

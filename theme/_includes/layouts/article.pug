@@ -9,7 +9,7 @@ block content
   - const isPresentation = Boolean(googleSlidesMatch)
   - const googleSlidesId = googleSlidesMatch?.[1]
   - const presentationEmbedUrl = googleSlidesId ? `https://docs.google.com/presentation/d/${googleSlidesId}/embed?start=false&loop=false&delayms=3000` : null
-  article.article-page(class=[tagHue !== undefined ? "has-tag-hue" : null, isPresentation ? "presentation-article" : null] style=tagHue !== undefined ? `--tag-hue: ${tagHue}` : null data-journal-root=withBasePath("/r/"))
+  article.article-page(class=[tagHue !== undefined ? "has-tag-hue" : null, isPresentation ? "presentation-article" : null] style=tagHue !== undefined ? `--tag-hue: ${tagHue}` : null data-journal-root=withBasePath(journalPath))
     .paper-actions(aria-label="Actions sur la feuille")
       button.paper-corner(type="button" data-paper-back aria-label="Refermer la feuille et revenir à la page précédente")
       button.paper-discard(type="button" data-paper-discard aria-label="Froisser l’article et revenir au journal" title="Froisser et refermer")
@@ -17,7 +17,7 @@ block content
       button.paper-sound(type="button" data-paper-sound aria-label="Activer le son du froissement" aria-pressed="false" title="Son du papier") ♫
     if isPresentation
       header.presentation-header.shell--narrow
-        a.back-link(href=withBasePath("/r/")) ← Retour au journal
+        a.back-link(href=withBasePath(journalPath)) ← Retour au journal
         p.eyebrow Présentation
         h1= articleTitle
         if published
@@ -39,10 +39,10 @@ block content
             span(aria-hidden="true") ↗
             span Ouvrir dans Google Slides
       footer.article-footer.shell--narrow.presentation-footer
-        a.back-link(href=withBasePath("/r/")) ← Voir les articles
+        a.back-link(href=withBasePath(journalPath)) ← Voir les articles
     else
       header.article-header.shell--narrow
-        a.back-link(href=withBasePath("/r/")) ← Retour au journal
+        a.back-link(href=withBasePath(journalPath)) ← Retour au journal
         p.eyebrow Le carnet
         h1= articleTitle
         if tagLinks.length
@@ -56,7 +56,7 @@ block content
           if published
             time(datetime=published.toISOString().slice(0, 10))= published.toLocaleDateString("fr-FR", { year: "numeric", month: "long", day: "numeric" })
       .reader-toolbar(role="group" data-reader-toolbar aria-label="Outils de lecture")
-        a.reader-return(href=withBasePath("/r/") aria-label="Revenir au journal") Journal
+        a.reader-return(href=withBasePath(journalPath) aria-label="Revenir au journal") Journal
         span.reader-article-title(title=articleTitle)= articleTitle
         .reader-reading-state
           span.reader-status-light(aria-hidden="true")
@@ -75,7 +75,7 @@ block content
             summary.reader-tool-button(aria-controls="reader-outline-list") Sommaire
             nav(aria-label="Dans cet article")
               ol#reader-outline-list.reader-outline-list(data-reader-toc)
-      a.reader-close-book(href=withBasePath("/r/") data-reader-close aria-label="Fermer le livre et revenir au journal")
+      a.reader-close-book(href=withBasePath(journalPath) data-reader-close aria-label="Fermer le livre et revenir au journal")
         span.reader-close-book-mark(aria-hidden="true") ×
         span Fermer le livre
       - const coverPicture = locals["cover-picture"] || locals["cover-image"]
@@ -116,4 +116,4 @@ block content
                   - const nextUrl = nextExternal || withBasePath(folder.next.url)
                   a(href=nextUrl target=nextExternal ? "_blank" : null rel=nextExternal ? "noopener noreferrer" : null) Suivant →
       footer.article-footer.shell--narrow
-        a.back-link(href=withBasePath("/r/")) ← Voir les articles
+        a.back-link(href=withBasePath(journalPath)) ← Voir les articles
