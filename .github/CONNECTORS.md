@@ -1,38 +1,21 @@
-# Connecteurs de contenu
+# Connecteur Google Docs
 
-Le comportement des connecteurs est défini dans `config/main.yml`, sous
-`connectors`. Les secrets restent exclusivement dans GitHub Actions.
+Le seul connecteur de contenu est Google Docs, via Google Drive. Sa configuration
+se trouve dans `config/main.yml`, sous `connectors.google-drive`.
 
-## Ajouter ou retirer un connecteur
+- `enabled: true` active la synchronisation.
+- `documents: true` active l’import Google Docs (valeur par défaut).
+- Les images et fichiers ordinaires du dossier Drive sont aussi récupérés.
 
-Le dictionnaire des modules est
-`.github/scripts/connector-modules.mjs`. Chaque entrée indique son nom de
-configuration, la sortie GitHub Actions et le script de synchronisation. Pour
-retirer un connecteur, supprimez son entrée ; pour en ajouter un, créez une
-entrée avec un identifiant identique à `connectors.<identifiant>` dans
-`config/main.yml`. Les scripts `connector-settings.mjs` et
-`sync-connectors.mjs` utilisent automatiquement ce dictionnaire : aucune
-seconde liste n'est à maintenir.
+Le registre `.github/scripts/connectors/core/modules.mjs` déclare le connecteur,
+et `.github/scripts/connectors/google-drive/modules.mjs` son module Google Docs.
+Le workflow `.github/workflows/sync-google-drive.yml` utilise
+`core/settings.mjs` puis `core/sync.mjs` pour publier le contenu.
 
-Les sous-modules Google Workspace sont définis dans
-`.github/scripts/connectors/google-drive/modules.mjs`. `google-docs` et
-`google-slides` disposent chacun de leur clé d'activation, de leur type MIME
-et de leur scope API. Les activer dans `config/main.yml` avec respectivement
-`documents: true` et `slides: true`.
+Les secrets GitHub Actions requis sont `GOOGLE_SERVICE_ACCOUNT_JSON` et
+`GOOGLE_DRIVE_CONTENT_FOLDER_ID`. Ne jamais les placer dans `config/main.yml`.
+Voir [la configuration Google Drive](GOOGLE_DRIVE_SETUP.md).
 
-| Connecteur | Activation | Secret GitHub Actions | Usage |
-| --- | --- | --- | --- |
-| Google Drive/Docs | `connectors.google-drive.enabled` | `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_DRIVE_CONTENT_FOLDER_ID` | Compte de service partagé en lecture sur le dossier Drive. |
-| Git SSH | `connectors.git.enabled` | `GIT_CONNECTOR_SSH_PRIVATE_KEY` | Clé privée de lecture du dépôt SSH. |
-| GitHub | `connectors.github.enabled` | `GITHUB_CONNECTOR_TOKEN` (optionnel) | PAT classique ou fine-grained avec permission **Contents: Read**. Sans ce secret, `github.token` est utilisé pour le dépôt courant. |
-
-Le connecteur GitHub attend `repository` sous la forme `owner/repository`. Les
-connecteurs Git et GitHub utilisent le même importeur et copient `source` vers
-`destination`. Ils sont désactivés par défaut.
-
-Ne placez jamais de valeurs de secrets, clés privées ou tokens dans
-`config/main.yml`.
-
-Si le dépôt Benchpress est privé, ajouter `BENCHPRESS_REPOSITORY_TOKEN` dans
-les secrets du dépôt du site : un fine-grained PAT avec **Contents: Read** sur
+Si le dépôt Benchpress est privé, ajouter `BENCHPRESS_REPOSITORY_TOKEN` :
+un fine-grained PAT avec **Contents: Read** sur
 `Association-Mallouestan/benchpress` suffit pour le cloner pendant le build.

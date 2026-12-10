@@ -1,11 +1,9 @@
-/**
- * Domain: connector core.
- * Runs every enabled connector from the central module registry.
- */
+/** Lance les connecteurs activés, un par un, depuis la racine du projet. */
 import { spawn } from "node:child_process";
 import { configValue, connectorConfig } from "./config.mjs";
 import { connectorArguments, connectorModule, connectorNames } from "./modules.mjs";
 
+/** Lance le connecteur avec Node et attend sa fin. Le premier échec arrête la synchronisation. */
 function run(name) {
   const module = connectorModule(name);
   return new Promise((resolve, reject) => {

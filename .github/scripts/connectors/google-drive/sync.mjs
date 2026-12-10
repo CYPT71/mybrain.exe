@@ -1,10 +1,18 @@
 /**
- * Domain: Google Drive.
- * Imports Drive entries, converts Workspace content, and prepares build content.
+ * Importe Google Drive et prépare les fichiers utilisés pour construire le site.
+ *
+ * 1. Lire la configuration et les anciens index de cache.
+ * 2. Parcourir Drive et écrire les documents et leurs images.
+ * 3. Nettoyer le cache et préparer .cache/google-drive-build-content/.
+ *
+ * Ce script s'exécute depuis la racine du dépôt. Les accès Google nécessitent
+ * GOOGLE_DRIVE_FOLDER_ID et GOOGLE_SERVICE_ACCOUNT_JSON. Le mode
+ * GOOGLE_DRIVE_REPLACE_CONTENT=true reconstruit content/ après sauvegarde
+ * des dossiers d'images configurés. Une erreur arrête l'import sans annulation
+ * des fichiers déjà écrits. Voir .github/GOOGLE_DRIVE_SETUP.md pour les options.
  */
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { execFile as executeFile } from "node:child_process";
-import { createHash, createSign } from "node:crypto";
 import { promisify } from "node:util";
 import path from "node:path";
 import {
@@ -12,9 +20,73 @@ import {
   extractLeadingTableFrontMatter,
   moveComponentAfterFirstHeading,
 } from "./frontmatter.mjs";
+import { connectToGoogleDrive } from "./google-api.mjs";
+import { generatedFrontMatter, cleanGoogleMarkdown } from "./document-content.mjs";
+import {
+  embeddedImageExtension, embeddedImagePath, markdownAltText,
+  imageDimensions, responsiveImagePath, imageCachePaths,
+} from "./image-metadata.mjs";
+import { rewriteEmbeddedImageLinks } from "./image-links.mjs";
 import { parseCodeMappings, replaceCodeFenceLanguages } from "./code-fence-mapping.mjs";
 import { configList, configValue, connectorConfig, yamlBlock } from "../core/config.mjs";
 import { connectorSubmodule } from "../core/modules.mjs";
+
+/**
+ * Drive metadata requested by listFolder; optional fields depend on file type.
+ * @typedef {Object} DriveFile
+ * @property {string} id Stable Drive file identifier.
+ * @property {string} name Original Drive entry name before path normalization.
+ * @property {string} mimeType MIME type used for visitor dispatch.
+ * @property {string} [modifiedTime] RFC 3339 modification timestamp for cache invalidation.
+ * @property {string} [md5Checksum] MD5 checksum provided for regular binary files.
+ * @property {string} [webViewLink] Browser URL used in generated source metadata.
+ */
+
+/**
+ * Generated responsive WebP variant stored under the embedded-image cache.
+ * @typedef {Object} ImageVariant
+ * @property {string} relativePath Forward-slash path beginning with images/.
+ * @property {number} width Encoded image width in pixels.
+ */
+
+/**
+ * Metadata for an original embedded image and its generated variants.
+ * @typedef {Object} CachedImage
+ * @property {string} digest Full lowercase SHA-256 digest of the original bytes.
+ * @property {string} relativePath Content-addressed path relative to the embedded-image cache.
+ * @property {string} extension Original normalized extension such as png or jpg.
+ * @property {number} [width] Display width in pixels, adjusted for EXIF orientation.
+ * @property {number} [height] Display height in pixels, adjusted for EXIF orientation.
+ * @property {number} [orientation] JPEG EXIF orientation from 1 to 8, when read.
+ * @property {ImageVariant[]} variants Generated responsive variants; may be empty.
+ * @property {string} [alt] Cleaned description or title from Google Docs.
+ */
+
+/**
+ * Cached exported source metadata stored in metadata.json, indexed by Drive ID.
+ * The cached payload itself is stored in files/<relativePath>.
+ * @typedef {Object} CachedDriveFile
+ * @property {string} kind Cache discriminator: "Google Doc" for raw Markdown or "file" for bytes.
+ * @property {string} relativePath Output path used to locate the cached payload.
+ * @property {string} [md5Checksum] Preferred binary-file freshness discriminator.
+ * @property {string} [modifiedTime] Fallback freshness discriminator for Google Docs.
+ */
+
+/**
+ * Per-document record stored in embedded-images.json, indexed by Drive ID.
+ * A hit requires matching version and modifiedTime and every image file present.
+ * @typedef {Object} EmbeddedImageRecord
+ * @property {number} version Image extraction and rendering contract version.
+ * @property {string} [modifiedTime] Owning document modification timestamp.
+ * @property {CachedImage[]} images Original images and their generated variants.
+ */
+
+/**
+ * Front matter accepted from an authored table or optional per-document registry.
+ * Additional keys are preserved unless reserved or empty. Values obtained from
+ * the table are strings or string lists; this object is not a full YAML schema.
+ * @typedef {Object<string, *>} DocumentMetadata
+ */
 
 const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim();
 const serviceAccountJson = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
@@ -31,66 +103,39 @@ const cacheMetadataFile = path.join(googleDriveCacheDirectory, "metadata.json");
 const embeddedImagesMetadataFile = path.join(googleDriveCacheDirectory, "embedded-images.json");
 const arrayFieldsFile = path.join(googleDriveCacheDirectory, "array-fields.json");
 const googleFolderMimeType = "application/vnd.google-apps.folder";
-const embeddedImagesMetadataVersion = 13;
+const embeddedImagesMetadataVersion = 14;
 const createProcess = promisify(executeFile);
 const responsiveImageWidths = Object.freeze([768, 1280]);
 const responsiveImageExtensions = new Set(["jpg", "png"]);
-
+const baseUrl = "/mybrain.exe";
 if (!folderId || !serviceAccountJson) {
   throw new Error("GOOGLE_DRIVE_FOLDER_ID and GOOGLE_SERVICE_ACCOUNT_JSON are required.");
 }
 
-function base64url(value) {
-  return Buffer.from(value).toString("base64url");
-}
+const { request: driveRequest, listFolder, exportMarkdown, downloadFile } = await connectToGoogleDrive(serviceAccountJson);
 
-async function googleAccessToken() {
-  const credentials = JSON.parse(serviceAccountJson);
-  const now = Math.floor(Date.now() / 1000);
-  const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-  const claim = base64url(JSON.stringify({
-    iss: credentials.client_email,
-    scope: "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/documents.readonly https://www.googleapis.com/auth/presentations.readonly",
-    aud: credentials.token_uri,
-    iat: now,
-    exp: now + 3600,
-  }));
-  const signer = createSign("RSA-SHA256");
-  signer.update(`${header}.${claim}`);
-  const assertion = `${header}.${claim}.${signer.sign(credentials.private_key, "base64url")}`;
-  const response = await fetch(credentials.token_uri, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
-  });
-  if (!response.ok) throw new Error(`Google OAuth returned ${response.status}: ${await response.text()}`);
-  return (await response.json()).access_token;
+/** Un cache absent est normal ; un JSON invalide reste une erreur à corriger. */
+async function readOptionalJson(file, fallback) {
+  try {
+    return JSON.parse(await readFile(file, "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return fallback;
+    throw error;
+  }
 }
-
-const accessToken = await googleAccessToken();
 
 await mkdir(googleDriveCacheDirectory, { recursive: true });
 
-let contentMetadata = {};
-try {
-  contentMetadata = JSON.parse(await readFile(metadataFile, "utf8"));
-} catch (error) {
-  if (error.code !== "ENOENT") throw error;
-}
+/** @type {Object<string, DocumentMetadata>} */
+const contentMetadata = await readOptionalJson(metadataFile, {});
 
 const googleConfig = await connectorConfig("google-drive");
 const googleDocsModule = connectorSubmodule("google-drive", "google-docs");
-const googleSlidesModule = connectorSubmodule("google-drive", "google-slides");
 const codeMappings = parseCodeMappings(googleConfig);
 const googleDocsEnabled = configValue(
   googleConfig,
   googleDocsModule.configKey,
   String(googleDocsModule.defaultEnabled),
-) === "true";
-const slidesEnabled = configValue(
-  googleConfig,
-  googleSlidesModule.configKey,
-  String(googleSlidesModule.defaultEnabled),
 ) === "true";
 const frontmatterBoardForced = configValue(googleConfig, "frontmatter-table-required") === "true";
 const flattenConfig = yamlBlock(googleConfig, "flatten");
@@ -108,36 +153,26 @@ const cacheAllFiles = true;
 const addFlattenFolderTags = /^true\s*(?:#.*)?$/mi.test(
   flattenConfig.match(/^\s*tag-accordingly:\s*(.*)$/mi)?.[1] || "",
 );
-let previousCachedFiles = {};
-try {
-  previousCachedFiles = JSON.parse(await readFile(cacheMetadataFile, "utf8"));
-} catch (error) {
-  if (error.code !== "ENOENT") throw error;
-}
+/** @type {Object<string, CachedDriveFile>} */
+const previousCachedFiles = await readOptionalJson(cacheMetadataFile, {});
+/** @type {Object<string, CachedDriveFile>} */
 const nextCachedFiles = {};
-let previousEmbeddedImages = {};
-try {
-  previousEmbeddedImages = JSON.parse(await readFile(embeddedImagesMetadataFile, "utf8"));
-} catch (error) {
-  if (error.code !== "ENOENT") throw error;
-}
+/** @type {Object<string, EmbeddedImageRecord>} */
+const previousEmbeddedImages = await readOptionalJson(embeddedImagesMetadataFile, {});
+/** @type {Object<string, EmbeddedImageRecord>} */
 const nextEmbeddedImages = {};
-let learnedArrayFields = [];
-try {
-  learnedArrayFields = JSON.parse(await readFile(arrayFieldsFile, "utf8"));
-  if (!Array.isArray(learnedArrayFields) || learnedArrayFields.some((field) => typeof field !== "string")) {
-    throw new Error(`${arrayFieldsFile} must contain a JSON array of field names.`);
-  }
-} catch (error) {
-  if (error.code !== "ENOENT") throw error;
+const learnedArrayFields = await readOptionalJson(arrayFieldsFile, []);
+if (!Array.isArray(learnedArrayFields) || learnedArrayFields.some((field) => typeof field !== "string")) {
+  throw new Error(`${arrayFieldsFile} must contain a JSON array of field names.`);
 }
 const arrayFields = new Set(learnedArrayFields);
 console.log(`Loaded ${codeMappings.size} code language mapping(s).`);
-console.log(`Importing Google Docs: ${googleDocsEnabled}; Google Slides: ${slidesEnabled}.`);
+console.log(`Importing Google Docs: ${googleDocsEnabled}.`);
 console.log(`Requiring a leading metadata table: ${frontmatterBoardForced}.`);
 console.log(`Keeping ${excludedFlattenPaths.size} path(s) unflattened.`);
 console.log(`Caching all files: ${cacheAllFiles}; rclone folders: ${cachedFolders.size}.`);
 
+/** Crée un nom de fichier ou dossier utilisable dans une URL, avec extension si demandé. */
 function safeSegment(value, fallback, preserveExtension = false) {
   const normalized = value
     .normalize("NFKD")
@@ -152,6 +187,7 @@ function safeSegment(value, fallback, preserveExtension = false) {
   return slug ? `${slug}${extension}` : fallback;
 }
 
+/** Aplatit les sous-dossiers en tirets, sauf ceux explicitement exclus. */
 function flattenPath(relativePath) {
   const original = relativePath.split(path.sep).join("/");
   if (isFlattenExcluded(original)) return original;
@@ -160,6 +196,7 @@ function flattenPath(relativePath) {
   return rest.length > 1 ? `${topLevel}/${rest.join("-")}` : original;
 }
 
+/** Vérifie si le chemin appartient à un dossier dont l'arborescence doit être conservée. */
 function isFlattenExcluded(relativePath) {
   return [...excludedFlattenPaths].some((excluded) => {
     const folder = excluded.replace(/^\/+|\/+$/g, "");
@@ -167,10 +204,7 @@ function isFlattenExcluded(relativePath) {
   });
 }
 
-function isCachedPath() {
-  return cacheAllFiles;
-}
-
+/** Copie un dossier de cache existant. Un dossier absent est simplement ignoré. */
 async function copyCachedDirectory(source, destination) {
   await mkdir(destination, { recursive: true });
   const entries = await readdir(source, { withFileTypes: true });
@@ -196,6 +230,7 @@ async function copyCachedDirectory(source, destination) {
   }
 }
 
+/** Copie uniquement les fichiers manquants depuis la sauvegarde locale. */
 async function copyMissingDirectory(source, destination) {
   await mkdir(destination, { recursive: true });
   for (const entry of await readdir(source, { withFileTypes: true })) {
@@ -216,41 +251,14 @@ async function copyMissingDirectory(source, destination) {
   }
 }
 
+/** Crée les tags à partir des sous-dossiers supprimés par l'aplatissement. */
 function flattenFolderTags(relativePath) {
   const parts = relativePath.split(path.sep).join("/").split("/");
   if (!addFlattenFolderTags || isFlattenExcluded(relativePath) || parts.length <= 2) return [];
   return parts.slice(1, -1).map((_, index, folders) => folders.slice(0, index + 1).join("/"));
 }
 
-function yamlString(value) {
-  return String(value)
-    .replace(/\\/g, "\\\\")
-    .replace(/"/g, '\\"')
-    .replace(/\r?\n/g, "\\n");
-}
-
-function normalizeDate(value) {
-  if (typeof value !== "string") return value;
-
-  const match = value.trim().match(
-    /^(\d{4}-\d{2}-\d{2})[ \t]+(\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?:\s*(Z|[+-]\d{2}:?\d{2}))?$/i,
-  );
-  if (!match) return value;
-
-  const timezone = match[3]?.replace(/^([+-]\d{2})(\d{2})$/, "$1:$2").toUpperCase() || "";
-  return `${match[1]}T${match[2]}${timezone}`;
-}
-
-function yamlField(key, value) {
-  if (Array.isArray(value)) {
-    return [
-      `${key}:`,
-      ...value.filter(Boolean).map((item) => `  - "${yamlString(item)}"`),
-    ];
-  }
-  return [`${key}: "${yamlString(value)}"`];
-}
-
+/** Résout un chemin dans content/ et refuse toute sortie de ce dossier. */
 function insideContent(relativePath) {
   const destination = path.resolve(contentDirectory, relativePath);
   if (destination !== contentDirectory && !destination.startsWith(`${contentDirectory}${path.sep}`)) {
@@ -259,6 +267,7 @@ function insideContent(relativePath) {
   return destination;
 }
 
+/** Résout un chemin dans le cache des fichiers et refuse toute sortie de ce dossier. */
 function insideCache(relativePath) {
   const destination = path.resolve(cacheDirectory, relativePath);
   if (destination !== cacheDirectory && !destination.startsWith(`${cacheDirectory}${path.sep}`)) {
@@ -267,6 +276,7 @@ function insideCache(relativePath) {
   return destination;
 }
 
+/** Résout un chemin dans le cache des images et refuse toute sortie de ce dossier. */
 function insideEmbeddedImagesCache(relativePath) {
   const destination = path.resolve(embeddedImagesDirectory, relativePath);
   if (destination !== embeddedImagesDirectory && !destination.startsWith(`${embeddedImagesDirectory}${path.sep}`)) {
@@ -275,189 +285,7 @@ function insideEmbeddedImagesCache(relativePath) {
   return destination;
 }
 
-async function driveRequest(url) {
-  const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`Google Drive API returned ${response.status}: ${body.slice(0, 500)}`);
-  }
-
-  return response;
-}
-
-async function listFolder(folder) {
-  const files = [];
-  let pageToken;
-
-  do {
-    const parameters = new URLSearchParams({
-      q: `'${folder.replace(/'/g, "\\'")}' in parents and trashed = false`,
-      fields: "nextPageToken,files(id,name,mimeType,modifiedTime,md5Checksum,webViewLink)",
-      orderBy: "folder,name",
-      pageSize: "1000",
-      supportsAllDrives: "true",
-      includeItemsFromAllDrives: "true",
-    });
-    if (pageToken) parameters.set("pageToken", pageToken);
-
-    const response = await driveRequest(`https://www.googleapis.com/drive/v3/files?${parameters}`);
-    const payload = await response.json();
-    files.push(...(payload.files || []));
-    pageToken = payload.nextPageToken;
-  } while (pageToken);
-
-  return files;
-}
-
-async function exportMarkdown(fileId) {
-  const parameters = new URLSearchParams({ mimeType: "text/markdown" });
-  const response = await driveRequest(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?${parameters}`,
-  );
-  return response.text();
-}
-
-async function downloadFile(fileId) {
-  const response = await driveRequest(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
-  );
-  return Buffer.from(await response.arrayBuffer());
-}
-
-function embeddedImageExtension(contentType) {
-  const mimeType = contentType?.split(";", 1)[0].toLowerCase();
-  return {
-    "image/jpeg": "jpg",
-    "image/png": "png",
-    "image/gif": "gif",
-    "image/webp": "webp",
-    "image/svg+xml": "svg",
-  }[mimeType] || "png";
-}
-
-function embeddedImagePath(content, extension, documentPath) {
-  const digest = createHash("sha256").update(content).digest("hex");
-  const flattenedDocumentPath = documentPath
-    .replace(/\\/g, "/")
-    .replace(/\.[^.]+$/, "")
-    .split("/")
-    .filter(Boolean)
-    .join("-");
-  return {
-    digest,
-    relativePath: path.posix.join("images", `${flattenedDocumentPath}-${digest}.${extension}`),
-  };
-}
-
-function markdownAltText(value) {
-  return String(value || "")
-    .replace(/[\r\n]+/g, " ")
-    .replace(/[\[\]]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function imageDimensions(content, extension) {
-  if (extension === "png" && content.subarray(1, 4).toString() === "PNG" && content.length >= 24) {
-    return { width: content.readUInt32BE(16), height: content.readUInt32BE(20) };
-  }
-  if (extension === "gif" && content.subarray(0, 3).toString() === "GIF" && content.length >= 10) {
-    return { width: content.readUInt16LE(6), height: content.readUInt16LE(8) };
-  }
-  if (extension === "jpg") {
-    for (let offset = 2; offset + 9 < content.length;) {
-      if (content[offset] !== 0xff) {
-        offset += 1;
-        continue;
-      }
-      const marker = content[offset + 1];
-      const length = content.readUInt16BE(offset + 2);
-      if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker)) {
-        const height = content.readUInt16BE(offset + 5);
-        const width = content.readUInt16BE(offset + 7);
-        const orientation = jpegExifOrientation(content);
-        // Browsers honour EXIF orientation for the original JPEG. Mirror that
-        // geometry in markup so a portrait photo never reserves a landscape box.
-        return orientation >= 5 && orientation <= 8
-          ? { width: height, height: width, orientation }
-          : { width, height, orientation };
-      }
-      offset += length + 2;
-    }
-  }
-  return {};
-}
-
-function jpegExifOrientation(content) {
-  if (content.length < 12 || content.readUInt16BE(0) !== 0xffd8) return 1;
-  for (let offset = 2; offset + 10 < content.length;) {
-    if (content[offset] !== 0xff) { offset += 1; continue; }
-    const marker = content[offset + 1];
-    const length = content.readUInt16BE(offset + 2);
-    if (length < 2 || offset + length + 2 > content.length) break;
-    if (marker === 0xe1 && content.subarray(offset + 4, offset + 10).toString() === "Exif\0\0") {
-      const tiff = offset + 10;
-      const littleEndian = content.subarray(tiff, tiff + 2).toString() === "II";
-      const read16 = (position) => littleEndian ? content.readUInt16LE(position) : content.readUInt16BE(position);
-      const read32 = (position) => littleEndian ? content.readUInt32LE(position) : content.readUInt32BE(position);
-      const ifd = tiff + read32(tiff + 4);
-      if (ifd + 2 > content.length) return 1;
-      const entries = read16(ifd);
-      for (let index = 0; index < entries; index += 1) {
-        const entry = ifd + 2 + index * 12;
-        if (entry + 12 > content.length) return 1;
-        if (read16(entry) === 0x0112 && read16(entry + 2) === 3 && read32(entry + 4) === 1) {
-          const orientation = read16(entry + 8);
-          return orientation >= 1 && orientation <= 8 ? orientation : 1;
-        }
-      }
-    }
-    offset += length + 2;
-  }
-  return 1;
-}
-
-function htmlAttribute(value) {
-  return String(value || "")
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-function responsiveImageAttributes(variants = []) {
-  if (!variants.length) return "";
-  const sources = variants
-    .toSorted((left, right) => left.width - right.width)
-    .map(({ relativePath, width }) => `/assets/${relativePath} ${width}w`)
-    .join(", ");
-  return ` srcset="${sources}" sizes="(max-width: 768px) 100vw, 1280px"`;
-}
-
-function embeddedImageMarkup({ relativePath, width, height, variants }, alt) {
-  const caption = htmlAttribute(alt || "Illustration");
-  const source = `/assets/${relativePath}`;
-  const dimensions = Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0
-    ? ` width="${width}" height="${height}"`
-    : "";
-  const responsive = responsiveImageAttributes(variants);
-  return [
-    `<figure class="article-figure">`,
-    `<button class="article-figure-zoom" type="button" data-image-zoom data-image-caption="${caption}" data-image-source="${source}" aria-label="Agrandir l’illustration : ${caption}">`,
-    `<img src="${source}" alt="${caption}"${dimensions}${responsive} loading="lazy" decoding="async">`,
-    `</button>`,
-    `<figcaption>${caption}<a href="${source}" target="_blank" rel="noopener noreferrer">Ouvrir l’original</a></figcaption>`,
-    `</figure>`,
-  ].join("");
-}
-
-function responsiveImagePath(relativePath, width) {
-  return relativePath.replace(/\.(?:jpe?g|png)$/i, `-${width}w.webp`);
-}
-
+/** Crée les variantes WebP manquantes avec cwebp ; les images déjà présentes sont réutilisées. */
 async function cacheResponsiveImages(image) {
   if (!responsiveImageExtensions.has(image.extension) || !Number.isInteger(image.width)) return [];
   // cwebp has no portable auto-orient option in the CI image. Keep the original
@@ -481,23 +309,31 @@ async function cacheResponsiveImages(image) {
   return variants;
 }
 
-async function cacheEmbeddedImage(content, extension, documentPath) {
-  const image = embeddedImagePath(content, extension, documentPath);
+/** Enregistre l'image, lit ses dimensions puis prépare ses variantes. */
+async function cacheEmbeddedImage(content, extension) {
+  const image = embeddedImagePath(content, extension);
   const destination = insideEmbeddedImagesCache(image.relativePath);
+
   try {
     await stat(destination);
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
-    await writeTheFile(destination, content);
+    await writeContentFile(destination, content);
   }
-  const imageWithDimensions = { ...image, extension, ...imageDimensions(content, extension) };
-  return { ...imageWithDimensions, variants: await cacheResponsiveImages(imageWithDimensions) };
+
+  const imageWithDimensions = {
+    ...image,
+    extension,
+    ...imageDimensions(content, extension),
+  };
+
+  return {
+    ...imageWithDimensions,
+    variants: await cacheResponsiveImages(imageWithDimensions),
+  };
 }
 
-function imageCachePaths(image) {
-  return [image.relativePath, ...(image.variants || []).map(({ relativePath }) => relativePath)];
-}
-
+/** Vérifie que chaque image du cache et chacune de ses variantes existent encore. */
 async function cachedImagesAreAvailable(images) {
   const available = await Promise.all(images.flatMap(image => imageCachePaths(image)).map(async (relativePath) => {
     try {
@@ -511,6 +347,7 @@ async function cachedImagesAreAvailable(images) {
   return available.every(Boolean);
 }
 
+/** Parcourt le contenu Google Docs, y compris les tableaux, pour retrouver les images intégrées. */
 function inlineObjectIds(content = []) {
   const ids = [];
   for (const element of content) {
@@ -525,6 +362,7 @@ function inlineObjectIds(content = []) {
   return ids;
 }
 
+/** Lit les onglets Google Docs ; accepte aussi l'ancien format sans onglets. */
 function documentTabs(document) {
   const tabs = (document.tabs || [])
     .map((tab) => tab.documentTab)
@@ -534,6 +372,7 @@ function documentTabs(document) {
   return tabs.length ? tabs : [document];
 }
 
+/** Supprime les doublons d'images entre les groupes en conservant leur premier ordre d'apparition. */
 function uniqueEmbeddedObjects(...groups) {
   const seenObjects = new Set();
   return groups.flat().filter((embeddedObject) => {
@@ -544,6 +383,7 @@ function uniqueEmbeddedObjects(...groups) {
   });
 }
 
+/** Réutilise les images à jour ou les télécharge depuis Google Docs, puis actualise leur index. */
 async function documentInlineImages(file, documentPath) {
   const existing = previousEmbeddedImages[file.id];
   if (
@@ -583,8 +423,7 @@ async function documentInlineImages(file, documentPath) {
     const extension = embeddedImageExtension(imageResponse.headers.get("content-type"));
     const image = await cacheEmbeddedImage(
       Buffer.from(await imageResponse.arrayBuffer()),
-      extension,
-      documentPath,
+      extension
     );
     images.push({
       ...image,
@@ -596,104 +435,7 @@ async function documentInlineImages(file, documentPath) {
   return images;
 }
 
-async function slidesPresentation(fileId) {
-  const response = await driveRequest(
-    "https://slides.googleapis.com/v1/presentations/" + encodeURIComponent(fileId),
-  );
-  return response.json();
-}
-
-async function slideThumbnail(slide, presentationId) {
-  const parameters = new URLSearchParams({
-    "thumbnailProperties.mimeType": "PNG",
-    "thumbnailProperties.thumbnailSize": "LARGE",
-  });
-  const response = await driveRequest(
-    "https://slides.googleapis.com/v1/presentations/"
-      + encodeURIComponent(presentationId)
-      + "/pages/"
-      + encodeURIComponent(slide.objectId)
-      + "/thumbnail?"
-      + parameters,
-  );
-  return (await response.json()).contentUrl;
-}
-
-function presentationSlideMarkdown(images) {
-  return images
-    .map((image) => embeddedImageMarkup(image, image.alt))
-    .join("\n\n");
-}
-
-async function presentationSlideImages(file, documentPath) {
-  const existing = previousEmbeddedImages[file.id];
-  if (
-    existing?.version === embeddedImagesMetadataVersion
-    && existing.modifiedTime === file.modifiedTime
-    && Array.isArray(existing.images)
-  ) {
-    if (await cachedImagesAreAvailable(existing.images)) {
-      nextEmbeddedImages[file.id] = existing;
-      return existing.images;
-    }
-  }
-
-  const presentation = await slidesPresentation(file.id);
-  const images = [];
-  for (const [index, slide] of presentation.slides.entries()) {
-    const response = await driveRequest(await slideThumbnail(slide, file.id));
-    const extension = embeddedImageExtension(response.headers.get("content-type"));
-    const image = await cacheEmbeddedImage(
-      Buffer.from(await response.arrayBuffer()),
-      extension,
-      documentPath,
-    );
-    images.push({ ...image, alt: `Diapositive ${index + 1}` });
-  }
-  nextEmbeddedImages[file.id] = { version: embeddedImagesMetadataVersion, modifiedTime: file.modifiedTime, images };
-  return images;
-}
-
-function rewriteEmbeddedImageLinks(markdown, images) {
-  // A previous cache may predate the array-backed image metadata. The caller
-  // normally refreshes it, but never let a malformed cache abort publication.
-  images = Array.isArray(images) ? images : [];
-  let imageIndex = 0;
-  const usedImagePaths = new Set();
-  const imageMarkdown = (image, alt, sourceImage) => {
-    if (!sourceImage) return image;
-    usedImagePaths.add(sourceImage.relativePath);
-    return embeddedImageMarkup(sourceImage, markdownAltText(alt) || sourceImage.alt);
-  };
-
-  // Docs' Markdown export uses reference images (`![][image1]`) rather than
-  // inline URLs. Resolve the numbered label directly against the same ordered
-  // inline-object list obtained from the Docs API.
-  let rewritten = markdown.replace(/!\[([^\]]*)\]\[([^\]]+)\]/g, (image, alt, reference) => {
-    const match = reference.trim().match(/^image(\d+)$/i);
-    return imageMarkdown(image, alt, match ? images[Number(match[1]) - 1] : null);
-  });
-
-  rewritten = rewritten.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)(?:\s+"[^"]*")?\)/g, (image, alt, url) => {
-    if (!/googleusercontent\.com/i.test(url) || imageIndex >= images.length) return image;
-    return imageMarkdown(image, alt, images[imageIndex++]);
-  });
-
-  // The definitions are no longer needed after their image references have
-  // been made inline. Google Docs may embed their source as a data URI.
-  rewritten = rewritten.replace(/^\s*\[image\d+\]:\s*<?(?:https?:\/\/\S+|data:image\/\S+)>?\s*$/gim, "");
-
-  // Some Google Docs image layouts have no Markdown reference in the export.
-  // Preserve them at the end of the document rather than silently losing them.
-  const unreferencedImages = images.filter(({ relativePath }) => !usedImagePaths.has(relativePath));
-  if (!unreferencedImages.length) return rewritten;
-
-  const fallbackImages = unreferencedImages
-    .map((image) => embeddedImageMarkup(image, image.alt))
-    .join("\n\n");
-  return `${rewritten.trimEnd()}\n\n${fallbackImages}\n`;
-}
-
+/** Supprime les fichiers image qui ne sont plus référencés par les documents synchronisés. */
 async function removeUnusedEmbeddedImages(directory, activePaths) {
   let entries;
   try {
@@ -714,134 +456,21 @@ async function removeUnusedEmbeddedImages(directory, activePaths) {
   }
 }
 
-function cleanGoogleMarkdown(markdown) {
-  return markdown
-    // Google Docs may export line breaks in component YAML as vertical tabs.
-    .replace(/[\u000B\u000C\u0085\u2028\u2029]/g, "\n")
-    .replace(/[\u0000-\u0008\u000E-\u001F\u007F]/g, "");
-}
-
-function coverPictureSource(value) {
-  if (typeof value !== "string") return value;
-  // A Google Docs metadata table can contain a Markdown image. The theme's
-  // img element needs the URL itself, not the `![alt](url)` expression.
-  const markdownImage = value.trim().match(/^!\[[^\]]*\]\(\s*<?([^\s)>]+)>?(?:\s+["'][^"']*["'])?\s*\)$/);
-  return markdownImage ? markdownImage[1] : value;
-}
-
-const reservedFrontMatterFields = new Set([
-  "title",
-  "date",
-  "eyebrow",
-  "cover-picture",
-  "cover-image",
-  "tags",
-  "author",
-  "description",
-  "layout",
-  "google-drive-id",
-  "source-url",
-]);
-
-function additionalFrontMatterFields(metadata) {
-  return Object.entries(metadata)
-    .filter(([key, value]) => !reservedFrontMatterFields.has(key) && value !== undefined && value !== null && value !== "")
-    .flatMap(([key, value]) => yamlField(key, value));
-}
-
-function isEventContent(relativePath) {
-  return relativePath.replace(/\\/g, "/").startsWith("events/");
-}
-
-function dateOnly(value) {
-  const match = String(value || "").trim().match(/^(\d{4}-\d{2}-\d{2})(?:$|[T\s])/);
-  return match?.[1];
-}
-
-function eventStartDate(metadata, date, relativePath) {
-  if (!isEventContent(relativePath)) return [];
-  const startDate = dateOnly(metadata.startDate) || dateOnly(date);
-  if (!startDate) {
-    throw new Error(`${relativePath} is an event and must define a valid YYYY-MM-DD startDate or date.`);
-  }
-  return [`startDate: "${startDate}"`];
-}
-
-function generatedFrontMatter(document, metadata, folderTags, relativePath) {
-  const coverPicture = coverPictureSource(metadata["cover-picture"] || metadata["cover-image"]);
-  const tags = [...new Set([...(Array.isArray(metadata.tags) ? metadata.tags : []), ...folderTags])];
-  const date = normalizeDate(
-    metadata.date || document.modifiedTime?.slice(0, 10) || new Date().toISOString().slice(0, 10),
-  );
-  const workspaceType = document.mimeType === googleSlidesModule.mimeType ? "presentation" : "document";
-  const sourceUrl = document.webViewLink || `https://docs.google.com/${workspaceType}/d/${document.id}/edit`;
-  return [
-    "---",
-    `title: "${yamlString(metadata.title || document.name)}"`,
-    `date: "${yamlString(date)}"`,
-    ...eventStartDate(metadata, date, relativePath),
-    ...(metadata.eyebrow ? [`eyebrow: "${yamlString(metadata.eyebrow)}"`] : []),
-    ...(coverPicture ? [`cover-picture: "${yamlString(coverPicture)}"`] : []),
-    ...(tags.length
-      ? ["tags:", ...tags.map((tag) => `  - "${yamlString(tag)}"`)]
-      : ["tags: []"]),
-    ...(metadata.author ? [`author: "${yamlString(metadata.author)}"`] : []),
-    ...(metadata.description ? [`description: "${yamlString(metadata.description)}"`] : []),
-    ...(metadata.layout ? [`layout: "${yamlString(metadata.layout)}"`] : []),
-    ...additionalFrontMatterFields(metadata),
-    `google-drive-id: "${yamlString(document.id)}"`,
-    `source-url: "${yamlString(sourceUrl)}"`,
-    "---",
-    "",
-  ].join("\n");
-}
-
-function yamlFrontMatterValue(markdown, field) {
-  const match = markdown.match(new RegExp(`^${field}:\\s*["']?([^\\n"']+)["']?\\s*$`, "mi"));
-  return match?.[1]?.trim();
-}
-
-function ensureExistingEventStartDate(markdown, document, relativePath) {
-  if (!isEventContent(relativePath)) return markdown;
-  const frontMatterEnd = markdown.split(/\r?\n/).findIndex((line, index) => index > 0 && line.trim() === "---");
-  if (frontMatterEnd < 0) return markdown;
-  const lines = markdown.split(/\r?\n/);
-  const header = lines.slice(0, frontMatterEnd + 1).join("\n");
-  const validStartDate = dateOnly(yamlFrontMatterValue(header, "startDate"));
-  if (validStartDate) return markdown;
-
-  const fallbackDate = dateOnly(yamlFrontMatterValue(header, "date")) || dateOnly(document.modifiedTime);
-  if (!fallbackDate) {
-    throw new Error(`${relativePath} is an event and must define a valid YYYY-MM-DD startDate or date.`);
-  }
-  const startDateField = `startDate: "${fallbackDate}"`;
-  const updatedHeader = /^(?:startDate|startdate):.*$/mi.test(header)
-    ? header.replace(/^(?:startDate|startdate):.*$/mi, startDateField)
-    : `${header.slice(0, -3)}${startDateField}\n---`;
-  return `${updatedHeader}\n${lines.slice(frontMatterEnd + 1).join("\n")}`;
-}
-
-function withFrontMatter(document, markdown, folderTags = [], relativePath = "") {
+/** Conserve l'en-tête YAML existant ou en crée un depuis le tableau du document. */
+function withFrontMatter(document, markdown, folderTags = []) {
   markdown = markdown.trimStart();
   const tableFrontMatter = extractLeadingTableFrontMatter(markdown, arrayFields);
   if (frontmatterBoardForced && !tableFrontMatter) return null;
-
-  if (/^---\r?\n/.test(markdown)) {
-    return ensureExistingEventStartDate(
-      coerceFrontMatterArrays(markdown, arrayFields).markdown.trimEnd(),
-      document,
-      relativePath,
-    );
-  }
 
   // A table deliberately authored in the document is authoritative. The
   // repository registry is only a fallback for documents without front matter.
   const metadata = tableFrontMatter?.metadata || contentMetadata[document.id] || {};
   const body = tableFrontMatter?.markdown || markdown;
-  return `${generatedFrontMatter(document, metadata, folderTags, relativePath)}${body.trimEnd()}`;
+  return `${generatedFrontMatter(document, metadata, folderTags)}${body.trimEnd()}`;
 }
 
-async function writeTheFile(destination, nextContent) {
+/** Crée le dossier parent si besoin, puis écrit le contenu du fichier. */
+async function writeContentFile(destination, nextContent) {
   const nextBuffer = Buffer.isBuffer(nextContent) ? nextContent : Buffer.from(nextContent);
   await mkdir(path.dirname(destination), { recursive: true });
   await writeFile(destination, nextBuffer);
@@ -849,9 +478,8 @@ async function writeTheFile(destination, nextContent) {
 
 }
 
+/** Réutilise le cache si la date ou le checksum correspond ; télécharge sinon et met à jour l'index. */
 async function getCachedDriveContent(file, relativePath, kind, fetchContent) {
-  if (!isCachedPath()) return fetchContent();
-
   const cachedFile = previousCachedFiles[file.id];
   const cacheIsCurrent = file.md5Checksum
     ? cachedFile?.md5Checksum === file.md5Checksum
@@ -874,7 +502,7 @@ async function getCachedDriveContent(file, relativePath, kind, fetchContent) {
   }
 
   if (content === undefined) content = await fetchContent();
-  await writeTheFile(insideCache(relativePath), content);
+  await writeContentFile(insideCache(relativePath), content);
   nextCachedFiles[file.id] = {
     kind,
     md5Checksum: file.md5Checksum,
@@ -884,43 +512,38 @@ async function getCachedDriveContent(file, relativePath, kind, fetchContent) {
   return content;
 }
 
+/** Réserve un nom de fichier ; utilise le nom de secours si le premier est déjà pris. */
 function unusedPath(relativePath, fallbackPath, usedPaths) {
   const pathToUse = usedPaths.has(relativePath) ? fallbackPath : relativePath;
   usedPaths.add(pathToUse);
   return pathToUse;
 }
 
-async function syncWorkspaceDocument(file, relativeDirectory, safeName, usedPaths, isDocument) {
+/** Exporte un Google Doc, prépare ses métadonnées et ses images, puis écrit le Markdown. */
+async function syncWorkspaceDocument(file, relativeDirectory, safeName, usedPaths) {
   const sourceRelativePath = path.join(relativeDirectory, `${safeName}.md`);
   const relativePath = unusedPath(
     flattenPath(sourceRelativePath),
     path.join(relativeDirectory, `${safeName}-${file.id.slice(-8)}.md`),
     usedPaths,
   );
-  const embeddedImages = isDocument
-    ? await documentInlineImages(file, relativePath)
-    : await presentationSlideImages(file, relativePath);
-  const kind = isDocument ? "Google Doc" : "Google Slides images";
-  const sourceMarkdown = await getCachedDriveContent(file, relativePath, kind, () => (
-    isDocument ? exportMarkdown(file.id) : presentationSlideMarkdown(embeddedImages)
-  ));
-  const mappedMarkdown = isDocument
-    ? rewriteEmbeddedImageLinks(
-      replaceCodeFenceLanguages(cleanGoogleMarkdown(sourceMarkdown), codeMappings),
-      embeddedImages,
-    )
-    : cleanGoogleMarkdown(sourceMarkdown);
-  const content = withFrontMatter(
+  const embeddedImages = await documentInlineImages(file, relativePath);
+  const sourceMarkdown = await getCachedDriveContent(file, relativePath, "Google Doc", () => exportMarkdown(file.id));
+  const mappedMarkdown = replaceCodeFenceLanguages(cleanGoogleMarkdown(sourceMarkdown), codeMappings);
+  const markdown = withFrontMatter(
     file,
     moveComponentAfterFirstHeading(mappedMarkdown, "three-shader-card"),
     flattenFolderTags(sourceRelativePath),
-    relativePath,
   );
-  if (content === null) return console.log(`Ignored ${relativePath}: no leading metadata table.`);
-  const changed = await writeTheFile(insideContent(relativePath), content);
-  console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
+  if (markdown === null) return console.log(`Ignored ${relativePath}: no leading metadata table.`);
+  const content = rewriteEmbeddedImageLinks(markdown, embeddedImages, {
+    imageUrl: (image) => `${baseUrl}/assets/${image.relativePath}`,
+    basePath: baseUrl,
+  });
+  await writeContentFile(insideContent(relativePath), content);
 }
 
+/** Télécharge ou réutilise un fichier Drive ordinaire, puis le copie dans content/. */
 async function syncRegularFile(file, relativeDirectory, safeName, usedPaths) {
   const relativePath = unusedPath(
     flattenPath(path.join(relativeDirectory, safeName)),
@@ -928,17 +551,17 @@ async function syncRegularFile(file, relativeDirectory, safeName, usedPaths) {
     usedPaths,
   );
   const content = await getCachedDriveContent(file, relativePath, "file", () => downloadFile(file.id));
-  const changed = await writeTheFile(insideContent(relativePath), content);
-  console.log(`${changed ? "Updated" : "Unchanged"} ${relativePath}`);
+  await writeContentFile(insideContent(relativePath), content);
 }
 
+/** Classe l'entrée Drive pour choisir le traitement adapté à son type MIME. */
 function driveEntryKind(file) {
   if (file.mimeType === googleFolderMimeType) return "folder";
   if (googleDocsEnabled && file.mimeType === googleDocsModule.mimeType) return "document";
-  if (slidesEnabled && file.mimeType === googleSlidesModule.mimeType) return "presentation";
   return file.mimeType?.startsWith("application/vnd.google-apps.") ? "workspace" : "file";
 }
 
+/** Entre dans un dossier Drive, sauf s'il est déjà géré séparément par rclone. */
 async function visitDriveFolder({ file, relativeDirectory, safeName, usedPaths, sourceDirectory }) {
   const folderPath = path.join(relativeDirectory, safeName).split(path.sep).join("/");
   const sourceFolderPath = path.posix.join(sourceDirectory, file.name);
@@ -951,12 +574,12 @@ async function visitDriveFolder({ file, relativeDirectory, safeName, usedPaths, 
 
 const driveEntryVisitors = Object.freeze({
   folder: visitDriveFolder,
-  document: ({ file, relativeDirectory, safeName, usedPaths }) => syncWorkspaceDocument(file, relativeDirectory, safeName, usedPaths, true),
-  presentation: ({ file, relativeDirectory, safeName, usedPaths }) => syncWorkspaceDocument(file, relativeDirectory, safeName, usedPaths, false),
+  document: ({ file, relativeDirectory, safeName, usedPaths }) => syncWorkspaceDocument(file, relativeDirectory, safeName, usedPaths),
   workspace: ({ file }) => console.warn(`Skipped unsupported Google Workspace file: ${file.name} (${file.mimeType})`),
   file: ({ file, relativeDirectory, safeName, usedPaths }) => syncRegularFile(file, relativeDirectory, safeName, usedPaths),
 });
 
+/** Parcourt les enfants du dossier dans l'ordre, puis traite chaque fichier ou sous-dossier. */
 async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceDirectory = "") {
   for (const file of await listFolder(currentFolderId)) {
     const kind = driveEntryKind(file);
@@ -966,25 +589,27 @@ async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceD
   }
 }
 
-if (replaceContent) {
-  await rm(fallbackCacheDirectory, { recursive: true, force: true });
-  await mkdir(fallbackCacheDirectory, { recursive: true });
-  for (const folder of cacheFolderPaths) {
-    const source = insideContent(folder);
-    try {
-      await cp(source, path.join(fallbackCacheDirectory, ...folder.split("/")), { recursive: true });
-      console.log(`Preserved ${folder} as an image-cache fallback.`);
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
+/** Sauvegarde les images locales avant de reconstruire content/ si ce mode est actif. */
+async function prepareContentDirectory() {
+  if (replaceContent) {
+    await rm(fallbackCacheDirectory, { recursive: true, force: true });
+    await mkdir(fallbackCacheDirectory, { recursive: true });
+    for (const folder of cacheFolderPaths) {
+      const source = insideContent(folder);
+      try {
+        await cp(source, path.join(fallbackCacheDirectory, ...folder.split("/")), { recursive: true });
+        console.log(`Preserved ${folder} as an image-cache fallback.`);
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
     }
+    console.log("Replacing the temporary content directory from Google Drive.");
+    await rm(contentDirectory, { recursive: true, force: true });
   }
-  console.log("Replacing the temporary content directory from Google Drive.");
-  await rm(contentDirectory, { recursive: true, force: true });
 }
 
-await mkdir(contentDirectory, { recursive: true });
-await syncFolder(folderId, "", new Set());
-if (cacheAllFiles || Object.keys(previousCachedFiles).length > 0) {
+/** Retire les anciens fichiers du cache et enregistre son nouvel index. */
+async function saveFileCache() {
   const currentCachePaths = new Set(
     Object.values(nextCachedFiles).map(({ relativePath }) => relativePath),
   );
@@ -997,37 +622,54 @@ if (cacheAllFiles || Object.keys(previousCachedFiles).length > 0) {
   await writeFile(cacheMetadataFile, JSON.stringify(nextCachedFiles, null, 2));
 }
 
-await mkdir(embeddedImagesDirectory, { recursive: true });
-await removeUnusedEmbeddedImages(
-  embeddedImagesDirectory,
-  new Set(Object.values(nextEmbeddedImages).flatMap(({ images = [] }) => images.flatMap(imageCachePaths))),
-);
-await writeFile(embeddedImagesMetadataFile, JSON.stringify(nextEmbeddedImages, null, 2));
-
-await rm(buildContentDirectory, { recursive: true, force: true });
-await mkdir(buildContentDirectory, { recursive: true });
-await cp(contentDirectory, buildContentDirectory, { recursive: true });
-for (const folder of cacheFolderPaths) {
-  const source = path.resolve(folderCacheDirectory, ...folder.split("/"));
-  const destinationPath = folder.split("/").map((segment) => safeSegment(segment)).join(path.sep);
-  const destination = path.resolve(buildContentDirectory, destinationPath);
-  if (!destination.startsWith(`${buildContentDirectory}${path.sep}`)) {
-    throw new Error(`Unsafe Google Drive build path: ${folder}`);
-  }
-  await rm(destination, { recursive: true, force: true });
-  await mkdir(path.dirname(destination), { recursive: true });
-  await copyCachedDirectory(source, destination);
-  const fallback = path.resolve(fallbackCacheDirectory, ...folder.split("/"));
-  try {
-    await copyMissingDirectory(fallback, destination);
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
+/** Nettoie les images inutilisées puis enregistre leur index. */
+async function saveImageCache() {
+  await mkdir(embeddedImagesDirectory, { recursive: true });
+  await removeUnusedEmbeddedImages(
+    embeddedImagesDirectory,
+    new Set(Object.values(nextEmbeddedImages).flatMap(({ images = [] }) => images.flatMap(imageCachePaths))),
+  );
+  await writeFile(embeddedImagesMetadataFile, JSON.stringify(nextEmbeddedImages, null, 2));
 }
-// Embedded image paths already begin with "images/" so that Markdown can use
-// /assets/images/… after the normal content mapping.  Copying into the build
-// root avoids accidentally producing content/images/images/… .
-await copyCachedDirectory(embeddedImagesDirectory, buildContentDirectory);
-await rm(fallbackCacheDirectory, { recursive: true, force: true });
-console.log("Google Drive content synchronization complete.");
 
+/** Assemble les documents, les dossiers rclone et les images pour le build. */
+async function prepareBuildContent() {
+  await rm(buildContentDirectory, { recursive: true, force: true });
+  await mkdir(buildContentDirectory, { recursive: true });
+  await cp(contentDirectory, buildContentDirectory, { recursive: true });
+  for (const folder of cacheFolderPaths) {
+    const source = path.resolve(folderCacheDirectory, ...folder.split("/"));
+    const destinationPath = folder.split("/").map((segment) => safeSegment(segment)).join(path.sep);
+    const destination = path.resolve(buildContentDirectory, destinationPath);
+    if (!destination.startsWith(`${buildContentDirectory}${path.sep}`)) {
+      throw new Error(`Unsafe Google Drive build path: ${folder}`);
+    }
+    await rm(destination, { recursive: true, force: true });
+    await mkdir(path.dirname(destination), { recursive: true });
+    await copyCachedDirectory(source, destination);
+    const fallback = path.resolve(fallbackCacheDirectory, ...folder.split("/"));
+    try {
+      await copyMissingDirectory(fallback, destination);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+  // Embedded image paths already begin with "images/" so that Markdown can use
+  // /assets/images/… after the normal content mapping.  Copying into the build
+  // root avoids accidentally producing content/images/images/… .
+  await copyCachedDirectory(embeddedImagesDirectory, buildContentDirectory);
+  await rm(fallbackCacheDirectory, { recursive: true, force: true });
+}
+
+/** Point d'entrée : les étapes sont exécutées dans cet ordre, une seule fois. */
+async function main() {
+  await prepareContentDirectory();
+  await mkdir(contentDirectory, { recursive: true });
+  await syncFolder(folderId, "", new Set());
+  await saveFileCache();
+  await saveImageCache();
+  await prepareBuildContent();
+  console.log("Google Drive content synchronization complete.");
+}
+
+await main();

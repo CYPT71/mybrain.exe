@@ -1,6 +1,7 @@
 /**
- * Domain: Google Drive.
- * Ensures each generated image reference exists in build content and the site.
+ * Vérifie les images référencées dans le contenu et dans le site généré.
+ * Arguments : dossier du contenu, dossier du site, préfixe public facultatif.
+ * Une image absente ou un préfixe incorrect provoque une erreur de build.
  */
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
@@ -9,8 +10,9 @@ const [contentArgument, siteArgument, basePathArgument] = process.argv.slice(2);
 const contentDirectory = path.resolve(contentArgument || ".cache/google-drive-build-content");
 const siteDirectory = path.resolve(siteArgument || "_site");
 const basePath = (basePathArgument || "").replace(/\/+$/, "");
-const embeddedAssetPattern = /\/assets\/images\/([a-z0-9-]+-[a-f0-9]{64}(?:-\d+w)?\.(?:avif|gif|jpe?g|png|svg|webp))/gi;
+const embeddedAssetPattern = /\/assets\/images\/((?:[a-z0-9-]+-)?[a-f0-9]{64}(?:-\d+w)?\.(?:avif|gif|jpe?g|png|svg|webp))/gi;
 
+/** Liste récursivement les fichiers ordinaires ; ne suit pas les liens symboliques. */
 async function filesIn(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
   const nested = await Promise.all(entries.map(async (entry) => {
@@ -21,6 +23,7 @@ async function filesIn(directory) {
   return nested.flat();
 }
 
+/** Vérifie qu'un chemin existe ; les erreurs autres qu'un fichier absent sont remontées. */
 async function exists(file) {
   try {
     await stat(file);
@@ -55,6 +58,9 @@ if (basePath && referencedImages.size) {
   for (const htmlFile of htmlFiles) {
     const html = await readFile(htmlFile, "utf8");
     const imageAttributes = [...html.matchAll(/\b(?:src|href|srcset)=(["'])(.*?)\1/gi)].map((match) => match[2]);
+    if (imageAttributes.some((value) => value.split(/[\s,]+/).some((url) => url.startsWith(`${basePath}${basePath}/`)))) {
+      missing.push(`site base path duplicated in image URL: ${htmlFile}`);
+    }
     if (imageAttributes.some((value) => {
       rootImageUrl.lastIndex = 0;
       return rootImageUrl.test(value);

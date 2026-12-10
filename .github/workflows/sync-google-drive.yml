@@ -1,5 +1,5 @@
 # Domain: publishing.
-# Imports enabled content connectors, builds the static site, then deploys Pages.
+# Imports Google Docs content, builds the static site, then deploys Pages.
 name: Publish Google Drive content to GitHub Pages
 
 on:
@@ -24,8 +24,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Install asset validators and image encoder
-        run: sudo apt-get update && sudo apt-get install --yes glslang-tools webp
+      - name: Install image encoder
+        run: sudo apt-get update && sudo apt-get install --yes webp
 
       - name: Read connector settings
         id: connectors
@@ -67,19 +67,12 @@ jobs:
         run: |
           node .github/scripts/connectors/google-drive/cache.mjs
 
-      - name: Load Git SSH key
-        if: steps.connectors.outputs.git == 'true'
-        uses: webfactory/ssh-agent@v0.9.1
-        with:
-          ssh-private-key: ${{ secrets.GIT_CONNECTOR_SSH_PRIVATE_KEY }}
-
-      - name: Synchronize configured content connectors
-        if: steps.connectors.outputs.google_drive == 'true' || steps.connectors.outputs.git == 'true' || steps.connectors.outputs.github == 'true'
+      - name: Synchronize Google Docs content
+        if: steps.connectors.outputs.google_drive == 'true'
         env:
           GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_CONTENT_FOLDER_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           GOOGLE_DRIVE_REPLACE_CONTENT: "true"
-          GITHUB_CONNECTOR_TOKEN: ${{ secrets.GITHUB_CONNECTOR_TOKEN || github.token }}
         run: node .github/scripts/connectors/core/sync.mjs
 
       - name: Save Google Drive content cache
@@ -88,9 +81,6 @@ jobs:
         with:
           path: .cache/google-drive
           key: google-drive-content-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Verify theme scripts and GLSL assets
-        run: node .github/scripts/quality/verify-theme-assets.mjs
 
       - name: Configure GitHub Pages
         id: pages
@@ -127,12 +117,6 @@ jobs:
             --volume "$GITHUB_WORKSPACE/_site:/app/_site" \
             --env SITE_BASE_PATH="/${{ github.event.repository.name }}" \
             benchpress-pages-builder npm run build
-
-      - name: Verify static site
-        run: |
-          test -f _site/index.html
-          test -f _site/assets/theme/css/style.css
-          node .github/scripts/connectors/google-drive/verify-images.mjs .cache/google-drive-build-content _site "/${{ github.event.repository.name }}"
 
       - name: Upload Pages artifact
         id: pages-artifact

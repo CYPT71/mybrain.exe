@@ -1,8 +1,8 @@
 # Synchroniser un dossier Google Drive
 
 Le workflow **Publish Google Drive content to GitHub Pages** récupère
-temporairement le contenu depuis Google Drive, construit le site avec l'image
-`ghcr.io/association-mallouestan/benchpress:latest`, puis le publie sur GitHub
+temporairement le contenu depuis Google Drive, construit le site avec une image
+Benchpress compilée depuis ses sources, puis le publie sur GitHub
 Pages. Les fichiers Markdown générés ne sont pas commités dans `content/` ; le
 contenu de publication est construit dans le cache temporaire. Le dossier Drive
 fourni doit reproduire l'arborescence attendue, par exemple :
@@ -20,15 +20,7 @@ désactivée par défaut. Si elle vaut `true`, seuls les Google Docs qui commenc
 par un tableau de métadonnées sont importés ; les autres sont ignorés et ne
 sont ni commités dans `content/`, ni publiés.
 
-`connectors.google-drive.documents` active les Google Docs (par défaut). Le
-sous-module `google-slides` est piloté par `connectors.google-drive.slides`,
-désactivé par défaut. Lorsqu'il vaut `true`, chaque présentation Google Slides devient une page Markdown : le texte
-et les éléments de la présentation sont soumis aux mêmes options de front
-matter, métadonnées, flatten, tags et cache qu'un Google Doc. Les titres,
-paragraphes, listes, gras, italique, liens, tableaux et images sont convertis.
-Les images suivent la même arborescence cache que les images intégrées aux
-Google Docs. La mise en page absolue, les animations et les transitions ne
-peuvent pas être représentées en Markdown.
+`connectors.google-drive.documents` active les Google Docs (par défaut).
 
 L'action exporte les Google Docs en Markdown et télécharge les fichiers
 ordinaires (WebP, PNG, PDF, etc.) dans l'espace de travail temporaire du build.
@@ -39,8 +31,7 @@ Elle ne crée aucun commit dans le dépôt.
 GitHub Actions ne peut pas ouvrir une fenêtre « Connect to Google » pendant une
 exécution. Le connecteur utilise donc un compte de service en lecture seule :
 
-1. Dans Google Cloud, activer les **Google Drive API**, **Google Docs API** et
-   **Google Slides API**
+1. Dans Google Cloud, activer les **Google Drive API** et **Google Docs API**
    et créer un compte de service.
 2. Créer une clé JSON pour ce compte de service.
 3. Partager le dossier Google Drive avec l'adresse e-mail du compte de service,
@@ -77,6 +68,9 @@ Les secrets `GOOGLE_SERVICE_ACCOUNT_JSON` et
 La liste complète des secrets est documentée dans
 [`CONNECTORS.md`](CONNECTORS.md).
 
+Le [journal des modifications](CHANGELOG_GOOGLE_DRIVE.md) détaille les
+corrections de dates, d'images et de rendu des rencontres, avec des schémas Mermaid.
+
 ## Périmètre de l'import
 
 - Les Google Docs du dossier choisi et de ses sous-dossiers sont exportés en
@@ -100,6 +94,19 @@ La liste complète des secrets est documentée dans
 
   `cover-picture` est la clé canonique. `cover-image` est accepté à l'import
   pour compatibilité et est réécrit sous `cover-picture`.
+  Une image insérée dans le tableau de métadonnées est publiée sous forme
+  d'URL locale dans le front matter, sans HTML ni duplication dans le corps.
+  Les couvertures utilisent `/assets/images/...` sans le préfixe du site :
+  le thème l'ajoute lors du rendu. Un lien Markdown `[Photo](URL)` vers une
+  image est également accepté comme valeur de couverture.
+  Les valeurs de `date`, `startDate` et `endDate` sont conservées telles
+  qu'elles sont saisies : le connecteur ne les parse pas, ne les valide pas
+  et ne les convertit pas en ISO. Il n'ajoute ni heure ni fuseau.
+  Dans les tableaux, les noms `startdate` / `start-date` et `enddate` /
+  `end-date` sont réécrits en `startDate` / `endDate`, sans modifier les valeurs.
+  Le front matter YAML existant conserve ses champs et valeurs de dates.
+  Sans champ `date`, le front matter généré utilise la date de modification
+  Drive, ou la date courante en dernier recours.
   Sa valeur peut être un chemin d'image publié (`/assets/images/...`), une URL
   d'image HTTPS ou un lien de partage Google Drive vers un fichier image
   (`https://drive.google.com/file/d/<id>/view`). Ce dernier est converti en
@@ -153,32 +160,16 @@ La liste complète des secrets est documentée dans
 - Chaque publication repart d'un dossier `content/` temporaire et vide : un
   élément supprimé de Drive disparaît donc de la publication suivante, sans
   modifier l'historique Git.
-- Les images intégrées dans un Google Doc sont téléchargées sous un nom qui
-  associe le chemin aplati de son document et son SHA-256 complet (64
-  caractères) : une image de `articles/kubernetes/etcd.md` devient par exemple
-  `images/articles-kubernetes-etcd-<sha256-complet>.png`. Les références
-  Markdown de Google Docs, y compris `![][image1]`, sont réécrites vers
-  `/assets/images/articles-kubernetes-etcd-<sha256-complet>.png`. Le build
+- Les images intégrées dans un Google Doc sont téléchargées sous un nom basé
+  sur leur SHA-256 complet (64 caractères), par exemple
+  `images/<sha256-complet>.png`. Les références Markdown de Google Docs,
+  y compris `![][image1]`, deviennent des insertions Markdown ordinaires :
+  `![Description](/alpha.mallouestan.io/assets/images/<sha256-complet>.png)`.
+  Le connecteur ne génère aucune balise HTML pour ces insertions. Le build
   vérifie ensuite que chaque image référencée existe dans le site final. La
   Google Docs API doit être activée dans le projet Google Cloud, en plus de la
-  Google Drive API. Le connecteur extrait également les dimensions PNG, GIF et
-  JPEG et les ajoute aux balises `img` publiées afin de réserver l'espace de
-  l'illustration avant son chargement.
-  Les PNG et JPEG dont la largeur dépasse 768 px reçoivent aussi des variantes
-  WebP à 768 px puis 1280 px, servies par l'attribut `srcset` de l'image tout
-  en conservant le fichier d'origine comme repli.
+  Google Drive API. Les dimensions et variantes WebP sont conservées dans le
+  cache ; les insertions Markdown utilisent le fichier d'origine.
   Les images positionnées, fixes, avec habillage de texte ou situées dans un
   en-tête/pied de page, que l'export Markdown de Google peut omettre, sont
   ajoutées à la fin de l'article afin de ne pas être perdues.
-- Chaque Google Slides activé est rendu sous forme d'images PNG locales, une
-  par diapositive, avec le même nom haché et le même contrôle de présence au
-  build. La page publiée ne dépend donc pas d'une iframe Google externe.
-
-## Connecteur Git SSH
-
-Le connecteur `connectors.git` est désactivé par défaut. Lorsqu'il est activé,
-il clone `repository` et copie son sous-dossier `source` vers `destination`.
-La clé privée est chargée uniquement dans un agent SSH temporaire depuis le
-secret `GIT_CONNECTOR_SSH_PRIVATE_KEY`.
-Ne placez jamais cette clé dans `config/main.yml`.
-

@@ -1,7 +1,5 @@
-/**
- * Domain: Google Drive.
- * Parses and applies configured Markdown code-fence language mappings.
- */
+/** Lit et applique les correspondances de langages des blocs Markdown. */
+/** Retire le commentaire de fin de ligne et les guillemets d'une valeur de configuration. */
 function yamlScalar(value) {
   const trimmed = value.trim().replace(/\s+#.*$/, "").trim();
   if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
@@ -10,6 +8,7 @@ function yamlScalar(value) {
   return trimmed;
 }
 
+/** Accepte un nom de langage ou une liste de noms entre crochets. */
 function sourceLanguages(value) {
   const scalar = yamlScalar(value);
   const values = scalar.startsWith("[") && scalar.endsWith("]")
@@ -18,16 +17,16 @@ function sourceLanguages(value) {
   return values.map(yamlScalar).map((language) => language.trim()).filter(Boolean);
 }
 
-/**
- * Parses the deliberately small `code-mapping` YAML subset used by the Drive
- * connector. Keeping this dependency-free lets the sync script run before the
- * site image installs its npm dependencies.
- */
+/** Lit code-mapping sans dépendance externe : source, sources et target seulement. */
 export function parseCodeMappings(config) {
   const mappings = [];
   let inCodeMappings = false;
   let current;
 
+  /**
+   * Validates and records the pending mapping, then resets it.
+   * @returns {void}
+   */
   const saveCurrent = () => {
     if (!current) return;
     if (!current.target || current.sources.length === 0) {
@@ -68,6 +67,7 @@ export function parseCodeMappings(config) {
   return new Map(mappings);
 }
 
+/** Change le langage des blocs de code configurés, en conservant leur contenu. */
 export function replaceCodeFenceLanguages(markdown, mappings) {
   return markdown.replace(
     /^(`{3,})([^\r\n`]+)\r?\n([\s\S]*?)^\1[ \t]*$/gm,
@@ -77,4 +77,3 @@ export function replaceCodeFenceLanguages(markdown, mappings) {
     },
   );
 }
-

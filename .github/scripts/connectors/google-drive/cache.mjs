@@ -1,7 +1,4 @@
-/**
- * Domain: Google Drive.
- * Synchronizes explicitly configured Drive folders into the local build cache.
- */
+/** Synchronise les dossiers Drive configurés dans le cache local avec rclone. */
 import { lstat, mkdir, rm } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import path from "node:path";
@@ -12,6 +9,7 @@ const fileCacheDirectory = path.join(googleDriveCacheDirectory, "files");
 const folderCacheDirectory = path.join(googleDriveCacheDirectory, "folders");
 const cacheConfig = yamlBlock(await connectorConfig("google-drive"), "cache");
 
+/** Nettoie un chemin de dossier Drive et refuse les chemins vides ou contenant '..'. */
 function normalizeFolder(folder) {
   const segments = folder
     .replace(/\\/g, "/")
@@ -23,6 +21,7 @@ function normalizeFolder(folder) {
   return segments.join("/");
 }
 
+/** Lance rclone avec les arguments reçus et signale tout échec du processus. */
 function runRclone(args) {
   return new Promise((resolve, reject) => {
     const child = spawn("rclone", args, { stdio: "inherit" });
@@ -38,6 +37,7 @@ function runRclone(args) {
   });
 }
 
+/** Retire un ancien dossier de cache sans toucher aux répertoires de cache protégés. */
 async function removeLegacyCache(folder) {
   const legacyPath = path.resolve(googleDriveCacheDirectory, ...folder.split("/"));
   const protectedRoots = [fileCacheDirectory, folderCacheDirectory];
@@ -84,4 +84,3 @@ if (folders.length === 0) {
     ]);
   }
 }
-
