@@ -1,20 +1,11 @@
 import { loadGlsl } from "./glsl-loader.js";
 import { webglPixelRatio } from "./webgl-budget.js";
-import {
-  pauseWebGlScene,
-  registerWebGlScene,
-  renderWebGlScene,
-  resumeWebGlScene,
-  setWebGlSceneVisible,
-  webGlScenePriority,
-} from "./webgl-registry.js";
 
 const [vertexShader, fragmentShader, neuralNetworkFragmentShader] = await Promise.all([
   loadGlsl("../glsl/three-card.vert.glsl", import.meta.url),
   loadGlsl("../glsl/three-card.frag.glsl", import.meta.url),
   loadGlsl("../glsl/neural-network.frag.glsl", import.meta.url),
 ]);
-let cardSceneNumber = 0;
 
 function createCard(root, THREE) {
   const previousCanvas = root.querySelector("canvas");
@@ -34,9 +25,6 @@ function createCard(root, THREE) {
   let enabled = document.documentElement.dataset.shadersActive === "true";
   let visible = false;
   let animationFrame = 0;
-  let paused = false;
-  let sceneId;
-  let unregisterScene;
   let disposed = false;
   let renderedWidth = 0;
   let renderedHeight = 0;
@@ -46,7 +34,6 @@ function createCard(root, THREE) {
     uPointer: { value: new THREE.Vector2(0.56, 0.42) },
     uRotation: { value: 0 },
   };
-  const targetPointer = uniforms.uPointer.value.clone();
   const material = new THREE.ShaderMaterial({
     vertexShader,
     fragmentShader: root.dataset.variant === "neural-network" ? neuralNetworkFragmentShader : fragmentShader,
@@ -75,27 +62,25 @@ function createCard(root, THREE) {
     // otherwise exposes empty margins on wide article cards.
     mesh.scale.set(camera.aspect * 1.04, 1.04, 1);
     uniforms.uResolution.value.set(width, height);
+    if (reducedMotion) render();
   }
 
   function render(time = performance.now()) {
     if (!enabled || disposed) return;
-    // Scroll events can arrive in uneven bursts.  Damping the virtual light
-    // keeps the surface anchored instead of making it visibly chatter.
-    uniforms.uPointer.value.lerp(targetPointer, reducedMotion ? 1 : 0.085);
     uniforms.uTime.value = reducedMotion ? 0 : (time - startedAt) * 0.001;
     renderer.render(scene, camera);
   }
 
   function animate(time) {
     animationFrame = 0;
-    renderWebGlScene(sceneId, time);
-    if (enabled && !paused && !reducedMotion && visible && !document.hidden && !disposed) {
+    render(time);
+    if (enabled && !reducedMotion && visible && !document.hidden && !disposed) {
       animationFrame = requestAnimationFrame(animate);
     }
   }
 
   function startAnimation() {
-    if (!enabled || paused || reducedMotion || !visible || document.hidden || disposed || animationFrame) return;
+    if (!enabled || reducedMotion || !visible || document.hidden || disposed || animationFrame) return;
     animationFrame = requestAnimationFrame(animate);
   }
 
@@ -114,87 +99,62 @@ function createCard(root, THREE) {
     const centerY = bounds.top + bounds.height * 0.5;
     const offsetX = (centerX - viewportWidth * 0.5) / viewportWidth;
     const offsetY = (centerY - viewportHeight * 0.5) / viewportHeight;
-    targetPointer.set(
+    uniforms.uPointer.value.set(
       THREE.MathUtils.clamp(0.62 - offsetX * 0.18, 0.42, 0.82),
       THREE.MathUtils.clamp(0.42 + offsetY * 0.14, 0.28, 0.62),
     );
-    if (reducedMotion && sceneId) renderWebGlScene(sceneId, performance.now());
+    if (reducedMotion) render();
   }
 
   const resizeObserver = new ResizeObserver(resize);
   const intersectionObserver = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
-    setWebGlSceneVisible(sceneId, visible);
     if (visible) {
       resize();
       updatePageLight();
-      renderWebGlScene(sceneId, performance.now());
+      render();
+      startAnimation();
+    } else {
+      stopAnimation();
     }
   }, { rootMargin: "80px" });
   const rotationControl = root.querySelector("[data-neural-rotation]");
   const updateRotation = () => {
     uniforms.uRotation.value = Number(rotationControl.value) * 1.15;
-    if (reducedMotion && sceneId) renderWebGlScene(sceneId, performance.now());
-  };
-  const updateDocumentVisibility = () => {
-    if (document.hidden) pauseWebGlScene(sceneId);
-    else resumeWebGlScene(sceneId);
+    if (reducedMotion) render();
   };
   rotationControl?.addEventListener("input", updateRotation);
   updateRotation();
   window.addEventListener("scroll", updatePageLight, { passive: true });
   window.addEventListener("resize", resize, { passive: true });
-  document.addEventListener("visibilitychange", updateDocumentVisibility);
+  document.addEventListener("visibilitychange", startAnimation);
   resizeObserver.observe(root);
   intersectionObserver.observe(root);
+  resize();
+  render();
 
-  sceneId = `three-shader-card-${cardSceneNumber += 1}`;
-  unregisterScene = registerWebGlScene(sceneId, {
-    mount() {},
-    render,
-    pause() {
-      paused = true;
-      stopAnimation();
+  return {
+    setEnabled(value) {
+      enabled = value;
+      if (enabled && visible) {
+        render();
+        startAnimation();
+      } else {
+        stopAnimation();
+      }
     },
-    resume() {
-      paused = false;
-      if (!enabled || !visible || disposed) return;
-      render();
-      startAnimation();
-    },
-    resize,
-    destroy() {
+    dispose() {
       disposed = true;
       stopAnimation();
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       window.removeEventListener("scroll", updatePageLight);
       window.removeEventListener("resize", resize);
-      document.removeEventListener("visibilitychange", updateDocumentVisibility);
+      document.removeEventListener("visibilitychange", startAnimation);
       rotationControl?.removeEventListener("input", updateRotation);
       geometry.dispose();
       material.dispose();
       renderer.dispose();
-    },
-    onContextLost() {
-      paused = true;
-      stopAnimation();
-    },
-    onContextRestored() { resize(); },
-  }, { canvas, priority: webGlScenePriority.card, visible: false });
-
-  return {
-    setEnabled(value) {
-      enabled = value;
-      if (enabled && visible) {
-        resumeWebGlScene(sceneId);
-        renderWebGlScene(sceneId, performance.now());
-      } else {
-        pauseWebGlScene(sceneId);
-      }
-    },
-    dispose() {
-      unregisterScene?.();
     },
   };
 }

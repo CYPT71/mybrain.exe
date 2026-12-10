@@ -5,9 +5,10 @@ block content
   - const published = date ? new Date(date) : null
   - const tagHue = tagData.find((tag) => Number.isFinite(tag.metadata.hue))?.metadata.hue
   - const sourceUrl = locals["source-url"] || ""
-  - const publishedContent = basePath ? content.replace(/\b(src|href|srcset)=(["'])(.*?)\2/gi, (_, name, quote, value) => `${name}=${quote}${value.replace(/\/assets\//g, withBasePath("/assets/"))}${quote}`) : content
   - const googleSlidesMatch = sourceUrl.match(/^https:\/\/docs\.google\.com\/presentation\/d\/([^/?#]+)/i)
   - const isPresentation = Boolean(googleSlidesMatch)
+  - const googleSlidesId = googleSlidesMatch?.[1]
+  - const presentationEmbedUrl = googleSlidesId ? `https://docs.google.com/presentation/d/${googleSlidesId}/embed?start=false&loop=false&delayms=3000` : null
   article.article-page(class=[tagHue !== undefined ? "has-tag-hue" : null, isPresentation ? "presentation-article" : null] style=tagHue !== undefined ? `--tag-hue: ${tagHue}` : null data-journal-root=withBasePath("/r/"))
     .paper-actions(aria-label="Actions sur la feuille")
       button.paper-corner(type="button" data-paper-back aria-label="Refermer la feuille et revenir à la page précédente")
@@ -27,8 +28,8 @@ block content
           .presentation-book-running-head
             span MyBrain
             span Présentation
-          .presentation-screen.presentation-screen--images.prose
-            != publishedContent
+          .presentation-screen
+            iframe(src=presentationEmbedUrl title=articleTitle allow="fullscreen; autoplay" allowfullscreen loading="eager" referrerpolicy="strict-origin-when-cross-origin")
           .presentation-book-page-edges(aria-hidden="true")
         .presentation-book-actions
           button.presentation-action(type="button" data-presentation-fullscreen aria-pressed="false" aria-label="Afficher la présentation en plein écran")
@@ -84,7 +85,7 @@ block content
         if coverPicture
           figure.article-cover.reader-cover-page
             img(src=coverSource alt=articleTitle)
-        != publishedContent
+        != content
       if folderData.length
         section.course-playlist.shell--narrow(data-folder-playlist data-storage-key="fieldnotes:last-folder")
           h2 Ressources du cours

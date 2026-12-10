@@ -8,9 +8,6 @@ block content
       h1 Des idées à garder.
       p.page-description Des notes sur les systèmes, les idées et les détails qui méritent d’être compris.
       p.journal-counter #{articles.length} notes à explorer · flèches pour parcourir · Entrée pour ouvrir
-      label.journal-search-label(for="journal-search") Rechercher dans le journal
-      input#journal-search.journal-search-input(type="search" data-journal-search placeholder="Titre, auteur ou année" autocomplete="off")
-      p.journal-search-status(data-journal-search-status aria-live="polite")
       if collections.articlesTags.length
         nav.article-list-filters(aria-label="Filtrer les articles par thème")
           span.article-list-filter-label Thèmes

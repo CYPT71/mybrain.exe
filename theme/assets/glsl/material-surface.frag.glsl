@@ -1,6 +1,6 @@
 precision mediump float;
-uniform mediump float uHover;
-uniform mediump float uTime;
+uniform float uHover;
+uniform float uTime;
 uniform vec3 uTone;
 uniform float uDaylight;
 uniform vec2 uLight;

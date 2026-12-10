@@ -1,8 +1,6 @@
-precision mediump float;
-
 attribute vec2 aPosition;
-uniform mediump float uProgress;
-uniform mediump float uDirection;
+uniform float uProgress;
+uniform float uDirection;
 varying vec2 vUv;
 varying float vBend;
 varying float vDepth;

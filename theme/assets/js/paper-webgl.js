@@ -1,20 +1,21 @@
 import { loadGlsl } from "./glsl-loader.js";
 import { webglPixelRatio } from "./webgl-budget.js";
-import {
-  bindPositionAttribute,
-  createStaticBuffer,
-  createWebGlProgram,
-  destroyWebGlResources,
-  resizeWebGlCanvas,
-} from "./webgl-utils.js";
-import {
-  registerWebGlScene,
-  renderWebGlScene,
-  webGlScenePriority,
-} from "./webgl-registry.js";
 
 const vertices = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
-let paperSceneNumber = 0;
+
+function compileShader(gl, type, source) {
+  const shader = gl.createShader(type);
+  if (!shader) throw new Error("WebGL could not allocate a paper shader.");
+
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const message = gl.getShaderInfoLog(shader) || "Unknown GLSL compilation error.";
+    gl.deleteShader(shader);
+    throw new Error(message);
+  }
+  return shader;
+}
 
 export async function createPaperRenderer(page) {
   const canvas = document.createElement("canvas");
@@ -33,109 +34,96 @@ export async function createPaperRenderer(page) {
   }
 
   let program;
-  let buffer;
   let observer;
   let isContextLost = false;
-  let paused = false;
-  let progress = 0;
-  let pointer = { x: 0, y: 0 };
-  let elapsed = 0;
-  let vertexSource;
-  let fragmentSource;
-
-  function disposeResources() {
-    destroyWebGlResources(gl, { buffers: [buffer], program });
-    buffer = undefined;
-    program = undefined;
-  }
-
-  function initializeResources() {
-    program = createWebGlProgram(gl, vertexSource, fragmentSource, "Paper WebGL");
-    gl.useProgram(program);
-    gl.enable(gl.BLEND);
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    buffer = createStaticBuffer(gl, gl.ARRAY_BUFFER, vertices, "Paper WebGL");
-    bindPositionAttribute(gl, program, buffer);
-    program.uniforms = {
-      resolution: gl.getUniformLocation(program, "uResolution"),
-      pointer: gl.getUniformLocation(program, "uPointer"),
-      progress: gl.getUniformLocation(program, "uProgress"),
-      time: gl.getUniformLocation(program, "uTime"),
-    };
-  }
-
   try {
-    [vertexSource, fragmentSource] = await Promise.all([
+    const [vertexSource, fragmentSource] = await Promise.all([
       loadGlsl("../glsl/paper-crumple.vert.glsl", import.meta.url),
       loadGlsl("../glsl/paper-crumple.frag.glsl", import.meta.url),
     ]);
-    initializeResources();
+    const vertexShader = compileShader(gl, gl.VERTEX_SHADER, vertexSource);
+    const fragmentShader = compileShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
+    program = gl.createProgram();
+    if (!program) throw new Error("WebGL could not allocate a paper program.");
+    gl.attachShader(program, vertexShader);
+    gl.attachShader(program, fragmentShader);
+    gl.linkProgram(program);
+    gl.deleteShader(vertexShader);
+    gl.deleteShader(fragmentShader);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(program) || "Unknown WebGL link error.");
+    }
   } catch (error) {
-    disposeResources();
+    if (program) gl.deleteProgram(program);
     canvas.remove();
     console.error("Paper WebGL effect unavailable; using the CSS fold instead.", error);
     return null;
   }
 
-  const resize = (force = false) => {
+  gl.useProgram(program);
+  gl.enable(gl.BLEND);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const buffer = gl.createBuffer();
+  if (!buffer) {
+    gl.deleteProgram(program);
+    canvas.remove();
+    console.error("WebGL could not allocate the paper geometry buffer.");
+    return null;
+  }
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+  const position = gl.getAttribLocation(program, "aPosition");
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+  const uniforms = {
+    resolution: gl.getUniformLocation(program, "uResolution"),
+    pointer: gl.getUniformLocation(program, "uPointer"),
+    progress: gl.getUniformLocation(program, "uProgress"),
+    time: gl.getUniformLocation(program, "uTime"),
+  };
+  const resize = () => {
     const pixelRatio = webglPixelRatio("interaction");
     const areaScale = Math.sqrt(1000000 / Math.max(1, page.clientWidth * page.clientHeight));
     const scale = Math.min(pixelRatio, areaScale);
     const width = Math.max(1, Math.round(page.clientWidth * scale));
     const height = Math.max(1, Math.round(page.clientHeight * scale));
-    if (!force && !resizeWebGlCanvas(gl, canvas, width, height)) return;
-    if (force) resizeWebGlCanvas(gl, canvas, width, height);
+    if (canvas.width === width && canvas.height === height) return;
+    canvas.width = width;
+    canvas.height = height;
+    gl.viewport(0, 0, width, height);
   };
 
   if ("ResizeObserver" in window) {
-    observer = new window.ResizeObserver(() => resize());
+    observer = new window.ResizeObserver(resize);
     observer.observe(page);
   } else {
     window.addEventListener("resize", resize, { passive: true });
   }
-  const sceneId = `paper-crumple-${paperSceneNumber += 1}`;
-  const unregister = registerWebGlScene(sceneId, {
-    mount() {},
-    render() {
-      if (isContextLost || paused || !page.isConnected || !program) return;
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    isContextLost = true;
+  });
+  resize();
+
+  return {
+    render(progress, pointer, elapsed) {
+      if (isContextLost || !page.isConnected) return;
       resize();
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.uniform2f(program.uniforms.resolution, canvas.width, canvas.height);
-      gl.uniform2f(program.uniforms.pointer, pointer.x, pointer.y);
-      gl.uniform1f(program.uniforms.progress, progress);
-      gl.uniform1f(program.uniforms.time, elapsed);
+      gl.uniform2f(uniforms.resolution, canvas.width, canvas.height);
+      gl.uniform2f(uniforms.pointer, pointer.x, pointer.y);
+      gl.uniform1f(uniforms.progress, progress);
+      gl.uniform1f(uniforms.time, elapsed);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
-    pause() { paused = true; },
-    resume() { paused = false; },
-    resize,
     destroy() {
       observer?.disconnect();
       if (!observer) window.removeEventListener("resize", resize);
-      disposeResources();
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(program);
       canvas.remove();
     },
-    onContextLost() { isContextLost = true; },
-    onContextRestored() {
-      try {
-        disposeResources();
-        initializeResources();
-        isContextLost = false;
-        resize(true);
-      } catch (error) {
-        console.warn("Paper WebGL effect could not be restored; using the CSS fold instead.", error);
-      }
-    },
-  }, { canvas, priority: webGlScenePriority.interaction });
-
-  return {
-    render(nextProgress, nextPointer, nextElapsed) {
-      progress = nextProgress;
-      pointer = nextPointer;
-      elapsed = nextElapsed;
-      renderWebGlScene(sceneId, elapsed);
-    },
-    destroy: unregister,
   };
 }
