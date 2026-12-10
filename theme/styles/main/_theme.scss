@@ -2214,39 +2214,51 @@ body.is-code-reader-open { overflow: hidden; }
 
 .article-page.is-discarded .paper-crumple-canvas { opacity: .9; }
 
+.article-page.is-paper-discarding {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .article-page.is-paper-discarding { transition: none; }
+}
+
 .paper-discard-scene {
   position: fixed;
-  z-index: 999;
+  z-index: 31;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
 }
-.paper-discard-webgl { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.paper-discard-scene.has-webgl-trash .paper-trashcan { visibility: hidden; }
 
 .paper-trashcan {
   position: absolute;
-  right: clamp(16px, 3vw, 48px);
-  bottom: clamp(18px, 4vh, 34px);
+  z-index: 4;
+  right: 18px;
+  bottom: 22px;
   width: 94px;
   height: 112px;
-  opacity: 0;
   transform-origin: 50% 100%;
 }
 
-.paper-discard-scene.is-active .paper-trashcan {
-  animation: paper-trashcan-appear 260ms cubic-bezier(.2, .75, .2, 1) both;
+.paper-discard-scene.is-active .paper-trashcan { opacity: 1; animation: none; }
+.paper-discard-scene.is-active .paper-trashcan.is-receiving {
+  animation: paper-trashcan-receive 240ms ease-out both;
+}
+@keyframes paper-trashcan-receive {
+  0%, 100% { transform: none; }
+  30% { transform: translateX(2px) rotate(1.5deg); }
+  65% { transform: translateX(-1px) rotate(-.8deg); }
 }
 
-@keyframes paper-trashcan-appear {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(.94);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.paper-ball-shadow {
+  position: absolute;
+  z-index: 1;
+  width: 88px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(24, 13, 6, .75), transparent 70%);
+  pointer-events: none;
 }
 
 .paper-trashcan-body {
@@ -2302,7 +2314,7 @@ body.is-code-reader-open { overflow: hidden; }
 
 .paper-ball-flight {
   position: absolute;
-  z-index: 5;
+  z-index: 3;
   width: 96px;
   height: 96px;
   transform: translate(-50%, -50%);
@@ -2324,8 +2336,8 @@ body.is-code-reader-open { overflow: hidden; }
   height: 100%;
   pointer-events: none;
 }
-.paper-ball:has(.paper-ball-webgl) .paper-ball-sheet,
-.paper-ball:has(.paper-ball-webgl) .paper-ball-core { visibility: hidden; }
+.paper-ball.has-webgl-ball .paper-ball-sheet,
+.paper-ball.has-webgl-ball .paper-ball-core { visibility: hidden; }
 
 .paper-ball-sheet {
   position: absolute;

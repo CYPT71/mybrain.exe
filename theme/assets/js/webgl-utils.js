@@ -44,12 +44,12 @@ export function createStaticBuffer(gl, target, data, label = "WebGL") {
   return buffer;
 }
 
-export function bindPositionAttribute(gl, program, buffer, attribute = "aPosition") {
+export function bindPositionAttribute(gl, program, buffer, attribute = "aPosition", size = 2) {
   const position = gl.getAttribLocation(program, attribute);
   if (position < 0) throw new Error(`WebGL position attribute ${attribute} is missing.`);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.enableVertexAttribArray(position);
-  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribPointer(position, size, gl.FLOAT, false, 0, 0);
 }
 
 // Returns whether the drawing buffer changed so callers can skip redundant

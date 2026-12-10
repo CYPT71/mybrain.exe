@@ -1,14 +1,4 @@
 /** Prépare le texte et le front matter ; les dates sont lues par JavaScript. */
-import { yamlScalarValue } from "./frontmatter.mjs";
-
-/** Convertit une date saisie en chaîne ISO compatible avec Eleventy. */
-export function documentDate(value, fieldName) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    throw new Error(`Date invalide pour ${fieldName} : ${JSON.stringify(value)}`);
-  }
-  return date.toISOString();
-}
 
 
 function yamlString(value) {
@@ -63,7 +53,7 @@ export function generatedFrontMatter(document, metadata, folderTags) {
   for (const field of ["date", "startDate", "endDate"]) {
     const value = metadata[field];
     if (value !== undefined && value !== null && value !== "") {
-      metadata[field] = documentDate(value, field);
+      metadata[field] = value;
     }
   }
   const coverPicture = metadata["cover-picture"] || metadata["cover-image"];

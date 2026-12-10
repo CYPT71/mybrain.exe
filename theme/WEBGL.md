@@ -162,3 +162,47 @@ node .github/scripts/quality/verify-reader-browser.mjs --mermaid-only
 Une capture de la visionneuse peut être exportée en définissant
 `MERMAID_SCREENSHOT=/chemin/apercu.png`. Cette recette ne valide pas à elle
 seule la génération Benchpress ni le plein écran natif dans Safari/Chrome.
+
+
+## Boulette et corbeille
+
+`paper-discard.js` possède la trajectoire et son contrôleur `cancel` / `finish`.
+La fermeture est un estompage du livre, sans shader ni transformation appliquée
+au texte. La boulette suit un arc vers l’ouverture réelle de la corbeille,
+rebondit légèrement sur le bord, puis disparaît derrière la paroi. Le journal
+est ouvert à la réception. Le retour par le coin du papier utilise également
+une transition annulable.
+
+La scène est montée sous `document.documentElement` : la perspective du bureau
+sur `body` ne doit pas décaler les coordonnées fixes. Le placement évite les
+zones `.site-header`, `.site-nav`, `.reader-toolbar`, `.reader-close-book` et
+`[data-paper-navigation]`. Faute d’espace, l’interaction termine directement
+la navigation. La scène est décorative (`aria-hidden`, `pointer-events: none`).
+
+Corbeille, ombre au sol et repli de la boulette sont en CSS. Seule la boulette
+peut créer un contexte WebGL, de priorité interaction et de DPR maximal 1,4.
+Son maillage comprend 1 617 sommets et 3 072 triangles ; les plis restent fixés
+sur la matière et leur variante change à chaque interaction. La durée du vol
+(1 740 ms) et la densité du maillage sont dans `webgl-budget.js`.
+
+Les shaders sont optionnels et se chargent sans bloquer les commandes. Une
+annulation interrompt aussi l’attente des ressources de la boulette : une
+réponse tardive ne crée pas de contexte après la fermeture. Une navigation
+interne détruit la scène sans valider l’ancienne destination ; un redimensionnement
+ou le masquage de l’onglet termine le retour. La réduction de mouvement utilise
+le lien immédiatement, sans scène ni contexte. La désactivation des shaders
+ou une perte de contexte expose la boulette CSS et conserve la réception.
+
+La recette inclut des modes desktop et mobile, une barre de navigation fixe,
+la géométrie indexée réelle, l’annulation sans navigation tardive, la perte de
+contexte, la désactivation pendant le vol, l’absence de WebGL et des GLSL en
+404 ou sans réponse. Les contextes créés doivent tous être libérés.
+
+```sh
+node .github/scripts/quality/verify-reader-browser.mjs --paper-only
+```
+
+Définir `PAPER_SCREENSHOT=/chemin/apercu.png` permet d’exporter une vue du vol.
+Le garde-fou `verify-theme-assets.mjs` vérifie également l’existence des modules
+JavaScript importés par chemin relatif, en plus de leur syntaxe et des shaders.
+La validation visuelle Safari/Chrome sur GPU physique reste distincte.

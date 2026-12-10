@@ -16,4 +16,7 @@ export function webglPixelRatio(profile) {
 export const webglBudget = Object.freeze({
   pixelRatioCaps,
   materialSettleThreshold: .002,
+  paperFlightDuration: 1740,
+  paperBallColumns: 48,
+  paperBallRows: 32,
 });

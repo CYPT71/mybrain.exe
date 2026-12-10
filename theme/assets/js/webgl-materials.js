@@ -16,13 +16,19 @@ import {
   webGlScenePriority,
 } from "./webgl-registry.js";
 
-const [vertexSource, fragmentSource, ballVertexSource, ballFragmentSource, discardFragmentSource] = await Promise.all([
-  loadGlsl("../glsl/material-surface.vert.glsl", import.meta.url),
-  loadGlsl("../glsl/material-surface.frag.glsl", import.meta.url),
+let vertexSource;
+let fragmentSource;
+const ballSources = Promise.all([
   loadGlsl("../glsl/paper-ball.vert.glsl", import.meta.url),
   loadGlsl("../glsl/paper-ball.frag.glsl", import.meta.url),
-  loadGlsl("../glsl/discard-scene.frag.glsl", import.meta.url),
-]);
+]).catch(() => null);
+Promise.all([
+  loadGlsl("../glsl/material-surface.vert.glsl", import.meta.url),
+  loadGlsl("../glsl/material-surface.frag.glsl", import.meta.url),
+]).then((sources) => {
+  [vertexSource, fragmentSource] = sources;
+  initializeMaterials();
+}).catch(() => { /* Keep the CSS surfaces if their optional material fails. */ });
 
 const materialSurfaces = new Map();
 let materialFrame;
@@ -76,7 +82,7 @@ function toneFor(element) {
 }
 
 function createMaterialStage() {
-  if (materialStage || !document.body) return materialStage;
+  if (materialStage || !document.body || !vertexSource || !fragmentSource) return materialStage;
   const canvas = document.createElement("canvas");
   canvas.className = "webgl-material-stage";
   canvas.setAttribute("aria-hidden", "true");
@@ -204,147 +210,127 @@ function attachMaterial(element) {
   scheduleMaterialFrame();
 }
 
-export function createCrumpledBallRenderer(root, duration = 1700) {
+function createBallMesh() {
+  const columns = webglBudget.paperBallColumns;
+  const rows = webglBudget.paperBallRows;
+  const vertices = [];
+  const indices = [];
+  for (let row = 0; row <= rows; row++) {
+    const latitude = row / rows * Math.PI;
+    for (let column = 0; column <= columns; column++) {
+      const longitude = column / columns * Math.PI * 2;
+      vertices.push(Math.sin(latitude) * Math.cos(longitude), Math.cos(latitude), Math.sin(latitude) * Math.sin(longitude));
+    }
+  }
+  for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
+    const first = row * (columns + 1) + column;
+    indices.push(first, first + columns + 1, first + 1, first + 1, first + columns + 1, first + columns + 2);
+  }
+  return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
+}
+
+export async function createCrumpledBallRenderer(root, duration = webglBudget.paperFlightDuration, signal) {
+  const allowed = () => root.isConnected && !document.hidden
+    && document.documentElement.dataset.shadersActive !== "false"
+    && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!allowed()) return null;
+  if (signal?.aborted) return null;
+  let onAbort;
+  const cancelled = new Promise(resolve => {
+    onAbort = () => resolve(null);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+  const sources = await Promise.race([ballSources, cancelled]);
+  signal?.removeEventListener("abort", onAbort);
+  if (!sources || signal?.aborted || !allowed()) return null;
+  const [ballVertexSource, ballFragmentSource] = sources;
   const canvas = document.createElement("canvas");
   canvas.className = "paper-ball-webgl";
   canvas.setAttribute("aria-hidden", "true");
   root.append(canvas);
-  const gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "high-performance" });
+  const gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "low-power" });
   if (!gl) { canvas.remove(); return null; }
   let program;
-  let buffer;
+  let vertexBuffer;
+  let indexBuffer;
   let contextLost = false;
   let paused = false;
   let frame;
   let unregister;
   const started = performance.now();
-  const sceneId = `paper-ball-${transientSceneNumber += 1}`;
+  const sceneNumber = ++transientSceneNumber;
+  const sceneId = `paper-ball-${sceneNumber}`;
+  const mesh = createBallMesh();
   const disposeResources = () => {
-    destroyWebGlResources(gl, { buffers: [buffer], program });
-    buffer = undefined;
+    destroyWebGlResources(gl, { buffers: [vertexBuffer, indexBuffer], program });
+    vertexBuffer = undefined;
+    indexBuffer = undefined;
     program = undefined;
   };
   const initializeResources = () => {
     program = createWebGlProgram(gl, ballVertexSource, ballFragmentSource, "Paper ball");
-    buffer = createQuadBuffer(gl);
+    vertexBuffer = createStaticBuffer(gl, gl.ARRAY_BUFFER, mesh.vertices, "Paper ball");
+    indexBuffer = createStaticBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, mesh.indices, "Paper ball");
     gl.useProgram(program);
-    bindPositionAttribute(gl, program, buffer);
+    bindPositionAttribute(gl, program, vertexBuffer, "aPosition", 3);
     program.time = gl.getUniformLocation(program, "uTime");
+    gl.uniform1f(gl.getUniformLocation(program, "uSeed"), sceneNumber * .731);
+    gl.enable(gl.DEPTH_TEST);
   };
-  try {
-    initializeResources();
-  } catch (error) { disposeResources(); releaseWebGlContext(gl); canvas.remove(); return null; }
+  try { initializeResources(); }
+  catch { disposeResources(); releaseWebGlContext(gl); canvas.remove(); return null; }
   const resize = () => {
     const ratio = webglPixelRatio("interaction");
     const side = Math.max(1, Math.round(root.clientWidth * ratio));
     resizeWebGlCanvas(gl, canvas, side, side);
   };
   const render = (now) => {
-    if (contextLost || paused || !root.isConnected || !program) return;
-    resize(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(program);
-    gl.uniform1f(program.time, now - started); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  };
-  const schedule = () => {
-    if (frame || paused || contextLost) return;
-    frame = requestAnimationFrame((now) => {
-      frame = undefined;
-      if (!root.isConnected || now - started > duration + 120) return unregister?.();
-      renderWebGlScene(sceneId, now);
-      schedule();
-    });
-  };
-  unregister = registerWebGlScene(sceneId, {
-    mount() {},
-    render,
-    pause() { paused = true; cancelAnimationFrame(frame); frame = undefined; },
-    resume() { paused = false; schedule(); },
-    resize,
-    destroy() { cancelAnimationFrame(frame); disposeResources(); releaseWebGlContext(gl); canvas.remove(); },
-    onContextLost() { contextLost = true; },
-    onContextRestored() {
-      try { disposeResources(); initializeResources(); contextLost = false; resize(); }
-      catch (error) { console.warn("Paper ball WebGL effect could not be restored.", error); }
-    },
-  }, { canvas, priority: webGlScenePriority.interaction });
-  return { destroy: unregister };
-}
-
-export function createDiscardSceneRenderer(scene, track, trashPoint, duration = 1740) {
-  const canvas = document.createElement("canvas");
-  canvas.className = "paper-discard-webgl";
-  canvas.setAttribute("aria-hidden", "true");
-  scene.prepend(canvas);
-  const gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "high-performance" });
-  if (!gl) { canvas.remove(); return null; }
-  let program;
-  let buffer;
-  let contextLost = false;
-  let paused = false;
-  let frame;
-  let unregister;
-  const start = performance.now();
-  const sceneId = `paper-discard-${transientSceneNumber += 1}`;
-  const disposeResources = () => {
-    destroyWebGlResources(gl, { buffers: [buffer], program });
-    buffer = undefined;
-    program = undefined;
-  };
-  const initializeResources = () => {
-    program = createWebGlProgram(gl, ballVertexSource, discardFragmentSource, "Discard scene");
-    buffer = createQuadBuffer(gl);
+    if (contextLost || paused || !allowed() || !program) return;
+    resize();
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(program);
-    bindPositionAttribute(gl, program, buffer);
-    program.uniforms = ["uResolution", "uBall", "uTrash"].map((name) => gl.getUniformLocation(program, name));
+    gl.uniform1f(program.time, now - started);
+    gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0);
   };
-  try {
-    initializeResources();
-  } catch (error) { disposeResources(); releaseWebGlContext(gl); canvas.remove(); return null; }
-  scene.classList.add("has-webgl-trash");
-  const sample = (progress) => {
-    const scaled = progress * (track.length - 1);
-    const first = Math.floor(scaled);
-    const second = Math.min(track.length - 1, first + 1);
-    const mix = scaled - first;
-    return {
-      x: track[first].x + (track[second].x - track[first].x) * mix,
-      y: track[first].y + (track[second].y - track[first].y) * mix,
-    };
-  };
-  const render = (now) => {
-    if (contextLost || paused || !scene.isConnected || !program) return;
-    const ratio = webglPixelRatio("ambient");
-    const width = Math.max(1, Math.round(innerWidth * ratio));
-    const height = Math.max(1, Math.round(innerHeight * ratio));
-    resizeWebGlCanvas(gl, canvas, width, height);
-    const point = sample(Math.min(1, (now - start) / duration));
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(program);
-    gl.uniform2f(program.uniforms[0], width, height); gl.uniform2f(program.uniforms[1], point.x / innerWidth, point.y / innerHeight);
-    gl.uniform2f(program.uniforms[2], trashPoint.x / innerWidth, trashPoint.y / innerHeight);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  };
-  const resize = () => render(performance.now());
   const schedule = () => {
     if (frame || paused || contextLost) return;
     frame = requestAnimationFrame((now) => {
       frame = undefined;
-      if (!scene.isConnected || now - start > duration + 80) return unregister?.();
+      if (!allowed() || now - started > duration + 120) return unregister?.();
       renderWebGlScene(sceneId, now);
       schedule();
     });
   };
+  const onShadersChange = event => { if (event.detail?.active === false) unregister?.(); };
   unregister = registerWebGlScene(sceneId, {
-    mount() {},
+    mount() { root.classList.add("has-webgl-ball"); },
     render,
     pause() { paused = true; cancelAnimationFrame(frame); frame = undefined; },
     resume() { paused = false; schedule(); },
     resize,
-    destroy() { cancelAnimationFrame(frame); disposeResources(); releaseWebGlContext(gl); canvas.remove(); },
-    onContextLost() { contextLost = true; },
+    destroy() {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("mybrain:shaders-change", onShadersChange);
+      root.classList.remove("has-webgl-ball");
+      disposeResources();
+      releaseWebGlContext(gl);
+      canvas.remove();
+    },
+    onContextLost() {
+      contextLost = true;
+      cancelAnimationFrame(frame);
+      frame = undefined;
+      root.classList.remove("has-webgl-ball");
+    },
     onContextRestored() {
-      try { disposeResources(); initializeResources(); contextLost = false; resize(); }
-      catch (error) { console.warn("Paper discard WebGL effect could not be restored.", error); }
+      try {
+        disposeResources(); initializeResources(); contextLost = false; resize();
+        root.classList.add("has-webgl-ball");
+      } catch { unregister?.(); }
     },
   }, { canvas, priority: webGlScenePriority.interaction });
+  window.addEventListener("mybrain:shaders-change", onShadersChange);
   return { destroy: unregister };
 }
 
