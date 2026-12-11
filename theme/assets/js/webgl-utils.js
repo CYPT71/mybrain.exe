@@ -1,3 +1,5 @@
+import { releaseWebGlContext } from "./webgl-contexts.js";
+
 export function createWebGlProgram(gl, vertexSource, fragmentSource) {
   const shaders = [];
   let program;
@@ -54,5 +56,5 @@ export function destroyWebGlResources(gl, program, buffers = [], { loseContext =
   if (!gl) return;
   buffers.forEach((buffer) => { if (buffer) gl.deleteBuffer(buffer); });
   if (program) gl.deleteProgram(program);
-  if (loseContext) gl.getExtension("WEBGL_lose_context")?.loseContext();
+  if (loseContext) releaseWebGlContext(gl);
 }

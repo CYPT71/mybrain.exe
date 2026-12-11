@@ -1,0 +1,15 @@
+header.page-intro
+  p.eyebrow Le carnet
+  h1 Des idées à garder.
+  p.page-description Des notes sur les systèmes, les idées et les détails qui méritent d’être compris.
+  p.journal-counter #{articles.length} notes · #{activeTag || "Tous les thèmes"}
+  if collections.articlesTags.length
+    nav.article-list-filters(aria-label="Filtrer les articles par thème")
+      span.article-list-filter-label Thèmes
+      a.article-filter-chip.article-filter-chip--all(aria-current=!activeTag ? "page" : null href=withBasePath(journalPath)) Tous les articles
+      each tag in collections.articlesTags
+        a.article-filter-chip(aria-current=activeTag === tag.name ? "page" : null href=withBasePath(tag.url))= tag.name
+
+  label.library-search
+    span Rechercher
+    input(type="search" data-library-search placeholder="Titre, auteur, année…" aria-label="Rechercher un livre")

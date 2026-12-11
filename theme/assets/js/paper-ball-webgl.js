@@ -1,57 +1,47 @@
+import { mountWebGlContext } from "./webgl-contexts.js";
+import { loadPaperBallMesh } from "./glb-mesh.js";
 import { loadGlsl } from "./glsl-loader.js";
 import { webglPixelRatio } from "./webgl-budget.js";
 import { registerWebGlScene, renderWebGlScene, webGlContextLost, webGlContextRestored } from "./webgl-registry.js";
 import { createWebGlProgram, createWebGlBuffer, bindWebGlPosition, resizeWebGlCanvas, destroyWebGlResources } from "./webgl-utils.js";
 
-function sphereMesh(columns = 48, rows = 32) {
-  const vertices = [], indices = [];
-  for (let row = 0; row <= rows; row += 1) {
-    const latitude = row / rows * Math.PI;
-    for (let column = 0; column <= columns; column += 1) {
-      const longitude = column / columns * Math.PI * 2;
-      vertices.push(Math.sin(latitude) * Math.cos(longitude), Math.cos(latitude), Math.sin(latitude) * Math.sin(longitude));
-    }
-  }
-  for (let row = 0; row < rows; row += 1) for (let column = 0; column < columns; column += 1) {
-    const first = row * (columns + 1) + column;
-    indices.push(first, first + 1, first + columns + 1, first + 1, first + columns + 2, first + columns + 1);
-  }
-  return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
-}
 let nextBallId = 0;
 export function createCrumpledBallRenderer(root) {
   const id = `paper-ball-${++nextBallId}`;
-  const mesh = sphereMesh();
+  let mesh;
   const seed = Math.random() * 6.28;
   let disposed = false;
   let unregister;
-  let canvas, gl, program, vertexBuffer, indexBuffer, uniforms, sources;
+  let canvas, gl, program, vertexBuffer, normalBuffer, indexBuffer, uniforms, sources;
   function buildResources() {
     program = createWebGlProgram(gl, sources[0], sources[1]);
     vertexBuffer = createWebGlBuffer(gl, mesh.vertices);
+    normalBuffer = createWebGlBuffer(gl, mesh.normals);
     indexBuffer = createWebGlBuffer(gl, mesh.indices, gl.ELEMENT_ARRAY_BUFFER);
     bindWebGlPosition(gl, program, vertexBuffer, "aPosition", 3);
-    uniforms = ["uSeed", "uProgress"].map((name) => gl.getUniformLocation(program, name));
+    bindWebGlPosition(gl, program, normalBuffer, "aNormal", 3);
+    uniforms = ["uSeed", "uProgress", "uColor"].map((name) => gl.getUniformLocation(program, name));
   }
   function onLost(event) { webGlContextLost(id, event); }
   function onRestored() { webGlContextRestored(id); }
   Promise.all([
-    loadGlsl("../glsl/paper-ball.vert.glsl", import.meta.url),
-    loadGlsl("../glsl/paper-ball.frag.glsl", import.meta.url),
+    loadPaperBallMesh(),
+    loadGlsl("../glsl/paper/paper-ball.vert.glsl", import.meta.url),
+    loadGlsl("../glsl/paper/paper-ball.frag.glsl", import.meta.url),
   ]).then((loaded) => {
     if (disposed || !root.isConnected) return;
-    sources = loaded;
+    [mesh, ...sources] = loaded;
     unregister = registerWebGlScene(id, {
-      mount() {
-        canvas = document.createElement("canvas");
-        canvas.className = "paper-ball-webgl";
-        canvas.setAttribute("aria-hidden", "true");
-        root.append(canvas);
-        gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "low-power" });
-        if (!gl) return false;
-        buildResources();
-        canvas.addEventListener("webglcontextlost", onLost);
-        canvas.addEventListener("webglcontextrestored", onRestored);
+      mount(signal) {
+        return mountWebGlContext("webgl", signal, context => {
+          canvas = context.canvas;
+          gl = context.gl;
+          canvas.className = "paper-ball-webgl";
+          root.append(canvas);
+          buildResources();
+          canvas.addEventListener("webglcontextlost", onLost);
+          canvas.addEventListener("webglcontextrestored", onRestored);
+        });
       },
       render(progress) {
         resizeWebGlCanvas(gl, canvas, root.clientWidth, root.clientHeight, webglPixelRatio("interaction"));
@@ -62,6 +52,7 @@ export function createCrumpledBallRenderer(root) {
         gl.useProgram(program);
         gl.uniform1f(uniforms[0], seed);
         gl.uniform1f(uniforms[1], progress);
+        gl.uniform3fv(uniforms[2], mesh.color);
         gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0);
         root.classList.add("is-webgl-ready");
       },
@@ -69,9 +60,9 @@ export function createCrumpledBallRenderer(root) {
         root.classList.remove("is-webgl-ready");
         canvas?.removeEventListener("webglcontextlost", onLost);
         canvas?.removeEventListener("webglcontextrestored", onRestored);
-        destroyWebGlResources(gl, program, [vertexBuffer, indexBuffer]);
+        destroyWebGlResources(gl, program, [vertexBuffer, normalBuffer, indexBuffer]);
         canvas?.remove();
-        canvas = gl = program = vertexBuffer = indexBuffer = undefined;
+        canvas = gl = program = vertexBuffer = normalBuffer = indexBuffer = undefined;
       },
       onContextLost() { root.classList.remove("is-webgl-ready"); },
       onContextRestored: buildResources,

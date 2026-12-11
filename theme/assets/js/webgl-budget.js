@@ -17,6 +17,7 @@ export function webglPixelRatio(profile) {
 export const webglBudget = Object.freeze({
   pixelRatioCaps,
   maximumContexts: 4,
+  contextRestoreTimeout: 2000,
   slowFrameMs: 24,
   materialSettleThreshold: .002,
 });

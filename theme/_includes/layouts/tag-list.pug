@@ -1,31 +1,29 @@
 extends ../base.pug
 
 block content
-  - const articles = tagPage.articles || []
+  - const articles = [...(tagPage.articles || [])].sort((a, b) => new Date(b.data.date || 0) - new Date(a.data.date || 0))
   - const tagHue = tagPage.metadata.hue
   section.archive-page.shell(class=tagHue !== undefined ? "has-tag-hue" : null style=tagHue !== undefined ? `--tag-hue: ${tagHue}` : null)
-    header.page-intro
-      a.back-link(href=withBasePath(journalPath)) ← Tous les articles
-      p.eyebrow Le thème
-      h1= tagPage.name
-      p.page-description= tagPage.metadata.description || "Articles associés à ce thème."
-      a.article-filter-chip.article-filter-chip--all(href=withBasePath(journalPath)) Voir tous les articles
+    - const activeTag = tagPage.name
+    include ../partials/library-header.pug
 
     if articles.length
       .post-grid.bookcase(role="list" aria-label=`Livres du thème ${tagPage.name}`)
         each article, index in articles
           - const articleTitle = article.data.title || article.fileSlug.replace(/-/g, " ")
+          - const rawAuthor = article.data.authors || article.data.author || "MyBrain"
+          - const articleAuthor = Array.isArray(rawAuthor) ? rawAuthor.map(author => typeof author === "object" ? author.name || "MyBrain" : author).join(", ") : typeof rawAuthor === "object" ? rawAuthor.name || "MyBrain" : rawAuthor
           - const published = article.data.date ? new Date(article.data.date) : null
           - const articleUrl = article.data["external-url"] || article.url
           - const externalTarget = article.data["external-url"] ? "_blank" : null
           - const articleHref = externalTarget ? articleUrl : withBasePath(articleUrl)
           article.post-card.book-spine(role="listitem" style=`--book-order: ${index}`)
-            a.book-spine-link(href=articleHref target=externalTarget rel=externalTarget ? "noopener noreferrer" : null aria-label=`Ouvrir ${articleTitle}`)
+            a.book-spine-link(href=articleHref target=externalTarget rel=externalTarget ? "noopener noreferrer" : null aria-label=`Ouvrir ${articleTitle}, par ${articleAuthor}`)
               span.book-spine-cap(aria-hidden="true")
               span.book-spine-title= articleTitle
               if published
                 time.book-spine-date(datetime=published.toISOString().slice(0, 10))= published.getFullYear()
               span.book-spine-rule(aria-hidden="true")
-              span.book-spine-author= article.data.author || "MyBrain"
+              span.book-spine-author(title=articleAuthor)= articleAuthor
     else
       p.empty-state Aucun article n’est encore associé à ce thème.

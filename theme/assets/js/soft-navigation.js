@@ -1,40 +1,60 @@
 (() => {
-  let navigating = false;
+  let pending;
   async function navigate(url, { replace = false, pop = false } = {}) {
     const target = new URL(url, location.href);
     if (target.origin !== location.origin || target.hash) return location.assign(target);
-    if ((target.href === location.href && !pop) || navigating) return;
+    if (target.href === location.href && !pop) {
+      pending?.abort();
+      pending = undefined;
+      document.documentElement.classList.remove("is-navigating");
+      return;
+    }
+    pending?.abort();
+    const controller = new AbortController();
+    pending = controller;
+    const filterScroll = document.querySelector('.article-list-filters')?.scrollLeft || 0;
+    const filterFocus = document.activeElement?.closest('.article-filter-chip')?.getAttribute('href');
     document.dispatchEvent(new CustomEvent("site:before-navigation"));
-    navigating = true;
     document.documentElement.classList.add("is-navigating");
     try {
-      const response = await fetch(target.href, { headers: { "X-Requested-With": "soft-navigation" } });
+      const response = await fetch(target.href, { signal: controller.signal, headers: { "X-Requested-With": "soft-navigation" } });
       if (!response.ok) throw new Error(`Unable to load ${target.href}`);
       const nextDocument = new DOMParser().parseFromString(await response.text(), "text/html");
       const nextMain = nextDocument.querySelector("main#main-content");
       if (!nextMain) throw new Error("No page content found");
-      const swap = () => document.querySelector("main#main-content").replaceWith(nextMain);
-      if (document.startViewTransition) {
+      if (controller.signal.aborted) return;
+      const swap = () => {
+        if (!controller.signal.aborted) document.querySelector("main#main-content").replaceWith(nextMain);
+      };
+      if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches && !filterFocus) {
         const transition = document.startViewTransition(swap);
         await transition.updateCallbackDone;
       } else {
         swap();
       }
+      if (controller.signal.aborted) return;
       const currentNavigation = document.querySelector("#main-navigation");
       const nextNavigation = nextDocument.querySelector("#main-navigation");
       if (currentNavigation && nextNavigation) currentNavigation.replaceWith(nextNavigation);
       document.title = nextDocument.title;
       if (!pop) history[replace ? "replaceState" : "pushState"]({}, "", target);
       window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-      document.dispatchEvent(new CustomEvent("site:navigation"));
       const main = document.querySelector("main#main-content");
       main.setAttribute("tabindex", "-1");
       main.focus({ preventScroll: true });
-    } catch {
-      location.assign(target);
+      document.dispatchEvent(new CustomEvent("site:navigation"));
+      if (filterFocus) {
+        const filters = document.querySelector('.article-list-filters');
+        if (filters) filters.scrollLeft = filterScroll;
+      }
+      if (filterFocus) [...document.querySelectorAll('.article-filter-chip')].find(link => link.getAttribute('href') === filterFocus)?.focus({ preventScroll: true });
+    } catch (error) {
+      if (error.name !== "AbortError") location.assign(target);
     } finally {
-      navigating = false;
-      document.documentElement.classList.remove("is-navigating");
+      if (pending === controller) {
+        pending = undefined;
+        document.documentElement.classList.remove("is-navigating");
+      }
     }
   }
   window.siteNavigate = navigate;

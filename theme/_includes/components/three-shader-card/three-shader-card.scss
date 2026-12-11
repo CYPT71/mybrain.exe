@@ -146,3 +146,24 @@
   width: 100%;
   accent-color: #77e7c0;
 }
+
+/* Each text block owns a row, even when a long title or status wraps. */
+.three-shader-card-content {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.three-shader-card-content > * { min-width: 0; max-width: 100%; }
+.three-shader-card h2 { line-height: 1.18; overflow-wrap: anywhere; }
+.three-shader-card-status {
+  display: flex;
+  width: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  line-height: 1.45;
+}
+.three-shader-card-status-dot { flex: 0 0 .5rem; margin-top: .25em; }
+.three-shader-card-status [data-shader-status] { flex: 1 1 9rem; min-width: 0; overflow-wrap: anywhere; }
+.three-shader-card-control { min-width: 0; line-height: 1.45; }
+.three-shader-card-description { overflow-wrap: anywhere; }
+.three-shader-card-control input { display: block; min-width: 0; max-width: 100%; margin: 0; box-sizing: border-box; }

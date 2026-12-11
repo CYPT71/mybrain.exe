@@ -25,6 +25,8 @@ function release(entry) {
   }
   if (entry.mounted) {
     entry.mounted = false;
+    entry.mounting = false;
+    entry.controller?.abort();
     entry.lost = false;
     entry.scene.unmount?.();
   }
@@ -45,9 +47,25 @@ function reconcile() {
       try {
         if (!entry.mounted) {
           entry.mounted = true;
-          if (entry.scene.mount?.() === false) throw new Error("WebGL scene could not be mounted.");
+          const controller = entry.controller = new AbortController();
+          const mounted = entry.scene.mount?.(controller.signal);
+          if (mounted?.then) {
+            entry.mounting = true;
+            Promise.resolve(mounted).then(result => {
+              if (controller.signal.aborted) return;
+              entry.mounting = false;
+              if (result === false) throw new Error("WebGL scene could not be mounted.");
+              reconcile();
+            }).catch(error => {
+              if (controller.signal.aborted) return;
+              entry.failed = true;
+              release(entry);
+              entry.scene.onError?.(error);
+              reconcile();
+            });
+          } else if (mounted === false) throw new Error("WebGL scene could not be mounted.");
         }
-        if (!entry.running && !entry.lost) {
+        if (!entry.running && !entry.lost && !entry.mounting) {
           entry.running = true;
           entry.scene.resume?.();
         }
@@ -71,7 +89,7 @@ export function registerWebGlScene(id, scene, options = {}) {
   const entry = {
     id, scene, priority: options.priority ?? 50,
     visible: options.visible !== false, paused: options.paused === true,
-    mounted: false, running: false, lost: false, failed: false,
+    mounted: false, mounting: false, running: false, lost: false, failed: false,
     frames: 0, lastFrameMs: 0,
   };
   scenes.set(id, entry);

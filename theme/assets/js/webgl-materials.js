@@ -1,3 +1,5 @@
+import { mountWebGlContext } from "./webgl-contexts.js";
+import { materialViewport } from "./material-viewport.js";
 import { loadGlsl } from "./glsl-loader.js";
 import { webglBudget, webglPixelRatio } from "./webgl-budget.js";
 import { registerWebGlScene, setWebGlSceneVisible, isWebGlSceneActive, renderWebGlScene, webGlContextLost, webGlContextRestored } from "./webgl-registry.js";
@@ -7,8 +9,8 @@ let sourceRequest;
 let sources;
 function prepareSources() {
   sourceRequest ??= Promise.all([
-    loadGlsl("../glsl/material-surface.vert.glsl", import.meta.url),
-    loadGlsl("../glsl/material-surface.frag.glsl", import.meta.url),
+    loadGlsl("../glsl/materials/material-surface.vert.glsl", import.meta.url),
+    loadGlsl("../glsl/materials/material-surface.frag.glsl", import.meta.url),
   ]).then((loaded) => { sources = loaded; return loaded; }).catch((error) => {
     sourceRequest = undefined;
     throw error;
@@ -82,16 +84,16 @@ function createMaterialStage() {
   function onRestored() { webGlContextRestored(stageId); }
   const stage = {
     needsAnotherFrame: false,
-    mount() {
-      canvas = document.createElement("canvas");
-      canvas.className = "webgl-material-stage";
-      canvas.setAttribute("aria-hidden", "true");
-      document.body.append(canvas);
-      gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
-      if (!gl) return false;
-      buildResources();
-      canvas.addEventListener("webglcontextlost", onLost);
-      canvas.addEventListener("webglcontextrestored", onRestored);
+    mount(signal) {
+      return mountWebGlContext("webgl", signal, context => {
+        canvas = context.canvas;
+        gl = context.gl;
+        canvas.className = "webgl-material-stage";
+        document.body.append(canvas);
+        buildResources();
+        canvas.addEventListener("webglcontextlost", onLost);
+        canvas.addEventListener("webglcontextrestored", onRestored);
+      });
     },
     resize() {
       if (gl) resizeWebGlCanvas(gl, canvas, innerWidth, innerHeight, webglPixelRatio("material"));
@@ -114,12 +116,11 @@ function createMaterialStage() {
         if (bounds.bottom <= 0 || bounds.top >= innerHeight || bounds.right <= 0 || bounds.left >= innerWidth) return;
         surface.hover += (surface.targetHover - surface.hover) * .11;
         stage.needsAnotherFrame ||= Math.abs(surface.targetHover - surface.hover) > webglBudget.materialSettleThreshold;
-        const x = Math.round(Math.max(0, bounds.left) * ratio);
-        const y = Math.round(Math.max(0, innerHeight - bounds.bottom) * ratio);
-        const width = Math.max(1, Math.round(Math.min(innerWidth, bounds.right) * ratio) - x);
-        const height = Math.max(1, Math.round(Math.min(innerHeight, bounds.bottom) * ratio) - y);
-        gl.viewport(x, y, width, height);
-        gl.scissor(x, y, width, height);
+        const container = element.closest('.bookcase, .reader-pages');
+        const region = materialViewport(bounds, container?.getBoundingClientRect(), innerWidth, innerHeight, ratio);
+        if (!region) return;
+        gl.viewport(...region.viewport);
+        gl.scissor(...region.scissor);
         gl.uniform1f(uniforms.uHover, surface.hover);
         gl.uniform1f(uniforms.uTime, now * .001);
         gl.uniform3fv(uniforms.uTone, surface.tone);

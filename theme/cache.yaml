@@ -7,26 +7,33 @@ precache:
   - /assets/theme/js/glsl-loader.js
   - /assets/theme/js/webgl-budget.js
   - /assets/theme/js/webgl-registry.js
+  - /assets/theme/js/webgl-contexts.js
   - /assets/theme/js/webgl-utils.js
   - /assets/theme/js/paper-ball-webgl.js
   - /assets/theme/js/reader-experience.js
   - /assets/theme/js/reader-page-curl-webgl.js
+  - /assets/theme/js/glb-page-animation.js
+  - /assets/theme/js/reader-page-texture.js
   - /assets/theme/js/webgl-materials.js
   - /assets/theme/js/shader-activation.js
   - /assets/theme/js/living-room-shader.js
   - /assets/theme/js/three-shader-card.js
   - /assets/theme/js/external-link-shader.js
-  - /assets/theme/glsl/living-room.frag.glsl
-  - /assets/theme/glsl/living-room.vert.glsl
-  - /assets/theme/glsl/material-surface.frag.glsl
-  - /assets/theme/glsl/material-surface.vert.glsl
-  - /assets/theme/glsl/neural-network.frag.glsl
-  - /assets/theme/glsl/paper-ball.frag.glsl
-  - /assets/theme/glsl/paper-ball.vert.glsl
-  - /assets/theme/glsl/reader-page-curl.frag.glsl
-  - /assets/theme/glsl/reader-page-curl.vert.glsl
-  - /assets/theme/glsl/three-card.frag.glsl
-  - /assets/theme/glsl/three-card.vert.glsl
+  - /assets/theme/glsl/room/living-room.frag.glsl
+  - /assets/theme/glsl/room/living-room.vert.glsl
+  - /assets/theme/glsl/materials/material-surface.frag.glsl
+  - /assets/theme/glsl/materials/material-surface.vert.glsl
+  - /assets/theme/glsl/cards/neural-network.frag.glsl
+  - /assets/theme/glsl/paper/paper-ball.glb
+  - /assets/theme/glsl/paper/paper-ball.frag.glsl
+  - /assets/theme/glsl/paper/paper-ball.vert.glsl
+  - /assets/theme/glsl/reader/reader-page-curl.frag.glsl
+  - /assets/theme/glsl/reader/reader-page-curl.vert.glsl
+  - /assets/theme/glsl/reader/storybook-page.glb
+  - /assets/theme/glsl/reader/storybook-page.vert.glsl
+  - /assets/theme/glsl/reader/storybook-page.frag.glsl
+  - /assets/theme/glsl/cards/three-card.frag.glsl
+  - /assets/theme/glsl/cards/three-card.vert.glsl
   - /assets/theme/js/mermaid.js
   - /assets/theme/js/mermaid-viewer.js
   - /assets/theme/js/service-worker-loader.js

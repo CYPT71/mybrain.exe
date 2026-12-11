@@ -536,6 +536,9 @@ body:has(.reader-toolbar) .site-header {
 }
 
 .article-page.is-discarded {
+  transform: none;
+  transform-style: flat;
+  filter: none;
   transition: none;
   pointer-events: none;
 }
@@ -2258,6 +2261,12 @@ body.is-code-reader-open {
 }
 
 .article-page.is-discarded {
+  transform: none;
+  transform-style: flat;
+  filter: none;
+  transform: none;
+  transform-style: flat;
+  filter: none;
   opacity: var(--paper-opacity, 1);
   pointer-events: none;
 }
@@ -2473,6 +2482,9 @@ body.is-code-reader-open {
     transition: none;
   }
   .article-page.is-discarded {
+    transform: none;
+    transform-style: flat;
+    filter: none;
     transform: none;
     filter: none;
     clip-path: none;
@@ -4068,8 +4080,7 @@ body.is-reader-fullscreen .site-footer {
   .article-page.is-reader-expanded .reader-reading-state,
   .article-page.is-reader-expanded .reader-progress,
   .article-page.is-reader-expanded .reader-navigation-hint,
-  .article-page.is-reader-expanded [data-reader-font],
-  .article-page.is-reader-expanded .reader-outline {
+  .article-page.is-reader-expanded [data-reader-font] {
     display: none;
   }
   .article-page.is-reader-expanded .reader-return {
@@ -4468,6 +4479,519 @@ body.is-reader-fullscreen .site-footer {
     transition: none;
   }
 }
+/* A stable viewport cabinet; books paginate inside the available shelf. */
+body:has(.bookcase) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  perspective: none;
+}
+
+body:has(.bookcase) .site-header {
+  flex: 0 0 auto;
+  transform: none;
+}
+
+body:has(.bookcase) .site-footer {
+  display: none;
+}
+
+body:has(.bookcase) #main-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.archive-page:has(.bookcase) {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(1320px, 100% - 24px);
+  margin: 12px auto;
+  padding: clamp(10px, 2vw, 24px);
+  transform: none;
+  perspective: none;
+}
+
+.archive-page:has(.bookcase):hover {
+  transform: none;
+}
+
+.archive-page:has(.bookcase) .page-intro {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  margin: 0 0 12px;
+  padding: 0 0 8px;
+  border-top: 0;
+  background: transparent;
+}
+
+.archive-page:has(.bookcase) .page-intro h1 {
+  font-size: clamp(24px, 3.2vw, 42px);
+  margin-block: 0;
+}
+
+.archive-page:has(.bookcase) .eyebrow {
+  margin: 0;
+}
+
+.archive-page:has(.bookcase) .page-description {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.archive-page:has(.bookcase) .journal-counter {
+  margin-block: 6px;
+}
+
+.article-list-filters {
+  max-width: none;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  margin-top: 8px;
+  padding: 2px;
+}
+
+.article-list-filter-label {
+  flex-basis: auto;
+}
+
+.article-filter-chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  transform: none !important;
+  font-weight: 650;
+}
+
+.library-search {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.library-search input {
+  width: min(300px, 70%);
+  min-width: 0;
+  padding: 5px 10px;
+  font: inherit;
+  border: 1px solid #aa926e;
+  border-radius: 3px;
+}
+
+.post-grid.bookcase[data-paginated] {
+  --library-book-width: 80;
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex: 1;
+  min-height: 90px;
+  margin: 0;
+  padding: 18px 24px 28px;
+  overflow: hidden;
+}
+
+.post-grid.bookcase[data-paginated] .book-spine {
+  flex: 0 0 80px;
+  min-width: 0;
+  width: 80px;
+  max-width: 80px;
+  height: min(100%, 320px);
+  transform: none;
+  animation: none;
+  opacity: 1;
+  transition: box-shadow 180ms ease, filter 180ms ease;
+}
+
+.post-grid.bookcase[data-paginated] .book-spine[hidden] {
+  display: none !important;
+}
+
+.post-grid.bookcase[data-paginated] .book-spine:hover,
+.post-grid.bookcase[data-paginated] .book-spine:focus-within,
+.post-grid.bookcase[data-paginated] .book-spine.is-selected {
+  transform: none;
+  filter: brightness(1.12);
+}
+
+.post-grid.bookcase[data-paginated] .book-spine.is-opening {
+  animation: book-pull 430ms ease both;
+}
+
+.post-grid.bookcase[data-paginated]::before {
+  display: none;
+}
+
+.bookcase[data-paginated] .book-spine-link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 8px;
+  overflow: hidden;
+}
+
+.bookcase[data-paginated] .book-spine-title {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.library-pagination {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.library-pagination button {
+  padding: 6px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.library-pagination button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-height: 650px) {
+  .archive-page:has(.bookcase) .page-description,
+  .archive-page:has(.bookcase) .eyebrow {
+    display: none;
+  }
+  .archive-page:has(.bookcase) .page-intro {
+    margin-bottom: 4px;
+  }
+  .post-grid.bookcase[data-paginated] {
+    padding-block: 8px 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-grid.bookcase[data-paginated] .book-spine.is-opening {
+    animation: none;
+  }
+}
+@media (max-width: 699px) {
+  .post-grid.bookcase[data-paginated] .book-spine {
+    background: linear-gradient(90deg, #623425, #874937 20%, #482215);
+    color: #f5dfb1;
+    border-radius: 3px;
+  }
+  .post-grid.bookcase[data-paginated] .book-spine-link {
+    color: inherit;
+  }
+  .bookcase[data-paginated] .book-spine-date,
+  .bookcase[data-paginated] .book-spine-author {
+    font-size: 10px;
+  }
+}
+@media (max-height: 400px) {
+  .archive-page:has(.bookcase) {
+    margin-block: 4px;
+    padding-block: 6px;
+  }
+  .archive-page:has(.bookcase) .journal-counter {
+    display: none;
+  }
+  .post-grid.bookcase[data-paginated] {
+    min-height: 48px;
+  }
+  .library-pagination {
+    margin-top: 4px;
+  }
+}
+/* The paged reader reserves its commands and gives the remaining space to paper. */
+body:has(.reader-toolbar) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  perspective: none;
+}
+
+body:has(.reader-toolbar) .site-header {
+  flex: 0 0 auto;
+  transform: none;
+}
+
+body:has(.reader-toolbar) .site-footer {
+  display: none;
+}
+
+body:has(.reader-toolbar) #main-content {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.article-page:not(.is-reader-expanded):has(.reader-toolbar) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1320px, 100% - 20px);
+  min-height: 0;
+  margin: 8px auto;
+  padding: 8px 12px 20px;
+  transform: none;
+}
+
+.article-page:not(.is-reader-expanded):has(.reader-toolbar) > :is(.article-header, .article-footer, .paper-actions, .course-playlist) {
+  display: none;
+}
+
+.article-page:not(.is-reader-expanded) > .reader-toolbar {
+  position: static;
+  flex: 0 0 auto;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 6px 145px 6px 6px;
+}
+
+.article-page:not(.is-reader-expanded):has(.reader-toolbar) > .article-content {
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  flex: 1;
+  margin: 0;
+}
+
+.article-page:not(.is-reader-expanded) .reader-pages {
+  height: calc(100% - 2px);
+}
+
+.article-page:not(.is-reader-expanded) .reader-close-book {
+  display: inline-flex;
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 25;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+@media (max-width: 699px), (max-height: 500px) {
+  .article-page:not(.is-reader-expanded) .reader-reading-state,
+  .article-page:not(.is-reader-expanded) .reader-progress,
+  .article-page:not(.is-reader-expanded) .reader-navigation-hint {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-grid.bookcase[data-paginated] .book-spine {
+    transition: none;
+  }
+}
+.archive-page:has(.bookcase[data-paginated]) > .pagination {
+  display: none;
+}
+
+.archive-page:has(.bookcase) :is(.library-search, .library-pagination) {
+  color: #f5dfb1;
+}
+
+.library-pagination button {
+  border: 1px solid #aa926e;
+  border-radius: 3px;
+  background: #482817;
+  color: #fff1d8;
+}
+
+.article-page .reader-close-book {
+  width: auto;
+  min-height: 36px;
+  height: auto;
+  padding: 4px 10px;
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.article-page .reader-close-book > span:last-child {
+  display: inline;
+}
+
+.article-page:not(.is-reader-expanded) > .reader-toolbar {
+  padding-right: 170px;
+}
+
+.article-page.is-reader-expanded {
+  padding-top: 60px;
+}
+
+.article-page.is-reader-expanded .reader-pages {
+  height: min(760px, 100dvh - 110px);
+}
+
+.article-page.is-reader-expanded > .reader-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  min-height: 32px;
+  width: min(1180px, 100%);
+  padding: 2px 6px;
+  margin: 0 auto 6px;
+}
+
+.article-page.is-reader-expanded .reader-tool-controls {
+  margin-left: auto;
+}
+
+body:has(.bookcase) .shader-debug-panel {
+  bottom: 58px;
+}
+
+@media (max-width: 699px) {
+  .article-page.is-reader-expanded > .reader-toolbar {
+    flex-wrap: wrap;
+  }
+}
+/* A refused fullscreen exit keeps the scene inside the fullscreen root. Only
+   the book content fades, otherwise its child scene would disappear with it. */
+.article-page.is-discarded:has(> .paper-discard-scene) {
+  opacity: 1;
+}
+
+.article-page.is-discarded:has(> .paper-discard-scene) > :not(.paper-discard-scene) {
+  opacity: var(--paper-opacity, 1);
+}
+
+/* Static depth keeps the pointer hit area stable throughout hover and focus. */
+.post-grid.bookcase[data-paginated] {
+  perspective: 1600px;
+  transform-style: preserve-3d;
+}
+
+.post-grid.bookcase[data-paginated] .book-spine,
+.post-grid.bookcase[data-paginated] .book-spine:hover,
+.post-grid.bookcase[data-paginated] .book-spine:focus-within,
+.post-grid.bookcase[data-paginated] .book-spine.is-selected {
+  transform: rotateY(-12deg);
+  transform-style: preserve-3d;
+}
+
+.post-grid.bookcase[data-paginated]::before {
+  display: block;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  width: 12px;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(90deg, #1d0a03, #643617);
+  box-shadow: -8px 0 16px rgba(0, 0, 0, 0.28);
+  transform: none;
+}
+
+.article-page .reader-close-book {
+  min-height: 32px;
+  padding: 3px 8px;
+  border: 1px solid rgba(112, 82, 48, 0.18);
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+  color: #705337;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.article-page .reader-close-book-mark {
+  width: 16px;
+  height: 20px;
+  background: none;
+  font-size: 18px;
+}
+
+.article-page .reader-close-book:hover,
+.article-page .reader-close-book:focus-visible {
+  background: rgba(136, 104, 64, 0.09);
+  transform: none;
+}
+
+.article-page .reader-close-book:focus-visible {
+  outline: 2px solid #aa844e;
+  outline-offset: 3px;
+}
+
+.article-page:not(.is-reader-expanded) > .reader-toolbar {
+  padding-right: 110px;
+}
+
+.article-page.is-reader-expanded .reader-close-book {
+  color: #e6d3b6;
+  border-color: rgba(230, 211, 182, 0.22);
+}
+
+.article-page.is-reader-expanded .reader-close-book:hover,
+.article-page.is-reader-expanded .reader-close-book:focus-visible {
+  background: rgba(230, 211, 182, 0.09);
+}
+
+/* The neutral sheet bridges book and GLB; editorial text is never warped. */
+.paper-discard-fold {
+  position: absolute;
+  z-index: 3;
+  border: 1px solid rgba(123, 92, 54, 0.24);
+  border-radius: 3px;
+  background: linear-gradient(105deg, #f8f2e7, #e6dbc5 48%, #fff8e9 51%, #eee4cf);
+  box-shadow: 0 12px 25px rgba(34, 15, 5, 0.18);
+  pointer-events: none;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.reader-pages[data-layout=single] > .reader-page {
+  width: calc(100% - 20px);
+}
+
+.reader-spread.reader-spread--single {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.article-page:not(.is-reader-expanded) > .reader-toolbar {
+  padding-right: 60px;
+}
+
+@media (max-width: 699px) {
+  .reader-page-content :is(h1, h2, h3, h4) {
+    overflow-wrap: anywhere;
+  }
+  .reader-page-content h1 {
+    font-size: calc(28px * var(--reader-scale, 1));
+    line-height: 1.2;
+  }
+}
+/* A chapter jump fans a bounded stack of blank leaves around one content leaf. */
+.reader-turn-leaf--jump {
+  z-index: 25;
+  animation-duration: 880ms;
+}
+
+.reader-turn-leaf--stack {
+  z-index: calc(24 - var(--stack-order, 1));
+}
+
+.reader-turn-leaf--stack .reader-turn-leaf-face {
+  box-shadow: 0 2px 6px rgba(44, 27, 15, 0.16);
+}
+
+.article-page.is-reader-expanded .reader-outline:not([hidden]) {
+  display: block;
+}
+
 .prose pre.code-highlight {
   margin: 1.75em 0;
   padding: 1.25rem 1.4rem;
@@ -4673,7 +5197,7 @@ body.is-reader-fullscreen .site-footer {
 .mermaid-diagram .node rect,
 .mermaid-diagram .node polygon,
 .mermaid-diagram .node circle {
-  filter: drop-shadow(0 2px 2px rgba(47, 57, 34, 0.1));
+  filter: none;
 }
 
 .mermaid-diagram .edgePath .path {
@@ -4881,30 +5405,17 @@ body.is-reader-fullscreen .site-footer {
 @keyframes mermaid-dialog-in {
   from {
     opacity: 0;
-    filter: brightness(0.72);
-    transform: perspective(1600px) translateY(30px) rotateX(-4deg) scale(0.94);
-  }
-  68% {
-    opacity: 1;
-    filter: brightness(1.04);
-    transform: perspective(1600px) translateY(-2px) rotateX(0.4deg) scale(1.006);
   }
   to {
     opacity: 1;
-    filter: brightness(1);
-    transform: perspective(1600px) translateY(0) rotateX(0) scale(1);
   }
 }
 @keyframes mermaid-dialog-out {
   from {
     opacity: 1;
-    filter: brightness(1);
-    transform: perspective(1600px) translateY(0) scale(1);
   }
   to {
     opacity: 0;
-    filter: brightness(0.72);
-    transform: perspective(1600px) translateY(22px) scale(0.965);
   }
 }
 @media (max-width: 640px) {
@@ -4957,6 +5468,155 @@ body.is-reader-fullscreen .site-footer {
     animation: none;
     transition: none;
     transform: none;
+  }
+}
+.mermaid-diagram svg, .mermaid-diagram svg *,
+.mermaid-lightbox-canvas svg, .mermaid-lightbox-canvas svg * {
+  filter: none !important;
+  mix-blend-mode: normal !important;
+}
+
+/* The GLB is drawn across the spread; the DOM leaf remains an immediate fallback. */
+.reader-page-curl-webgl.reader-page-curl-webgl--glb {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: normal;
+  pointer-events: none;
+}
+
+.reader-pages.is-glb-turn > .reader-turn-leaf {
+  visibility: hidden;
+}
+
+.reader-pages.is-glb-turn {
+  box-shadow: inset 0 1px rgba(255, 231, 184, 0.38), 0 4px 0 #3f2011, 0 9px 0 #e0ceb0, 0 12px 0 #735034, 0 18px 0 #28140b, 0 30px 60px rgba(20, 8, 2, 0.4);
+}
+
+/* An illuminated fore-edge and substantial boards keep the resting book solid. */
+.article-page .reader-pages {
+  border-bottom: 5px solid #55321e;
+  box-shadow: inset 0 1px rgba(255, 231, 184, 0.38), 0 3px 0 #e5d7bd, 0 5px 0 #ae9470, 0 7px 0 #e5d7bd, 0 10px 0 #4a2b17, 0 15px 25px rgba(28, 11, 4, 0.32);
+}
+
+/* The hit area stays fixed. All relief belongs to the individual binding. */
+.post-grid.bookcase[data-paginated] {
+  --library-book-width: 108;
+  gap: 22px;
+  perspective: 1300px;
+  padding-top: 24px;
+}
+
+.post-grid.bookcase[data-paginated] .book-spine {
+  flex: 0 0 calc(var(--library-book-width) * 1px);
+  width: calc(var(--library-book-width) * 1px);
+  max-width: calc(var(--library-book-width) * 1px);
+  border-radius: 7px 3px 4px 7px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.4), rgba(255, 244, 211, 0.13) 20%, transparent 36% 76%, rgba(0, 0, 0, 0.4)), linear-gradient(0deg, transparent 10%, rgba(233, 191, 110, 0.48) 10% 10.7%, transparent 10.7% 84%, rgba(233, 191, 110, 0.48) 84% 84.7%, transparent 84.7%), var(--book-cover, #78412e);
+  box-shadow: inset 3px 0 3px rgba(255, 229, 178, 0.18), inset -3px 0 4px rgba(0, 0, 0, 0.35), -3px 3px 0 #29150c, 12px 10px 13px rgba(0, 0, 0, 0.46);
+}
+
+.post-grid.bookcase[data-paginated] .book-spine,
+.post-grid.bookcase[data-paginated] .book-spine:hover,
+.post-grid.bookcase[data-paginated] .book-spine:focus-within,
+.post-grid.bookcase[data-paginated] .book-spine.is-selected {
+  transform: rotateX(5deg) rotateY(-22deg);
+  transform-style: preserve-3d;
+}
+
+.post-grid.bookcase[data-paginated] .book-spine::before {
+  content: "";
+  position: absolute;
+  display: block;
+  top: 3px;
+  right: -32px;
+  width: 32px;
+  height: calc(100% - 3px);
+  border: 1px solid rgba(255, 224, 171, 0.2);
+  background: linear-gradient(90deg, rgba(255, 228, 176, 0.17), rgba(0, 0, 0, 0.42)), var(--book-cover, #78412e);
+  box-shadow: 6px 6px 10px rgba(0, 0, 0, 0.28);
+  transform: rotateY(90deg);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.post-grid.bookcase[data-paginated] .book-spine::after {
+  content: "";
+  position: absolute;
+  display: block;
+  top: -11px;
+  left: 3px;
+  width: calc(100% - 3px);
+  height: 12px;
+  background: repeating-linear-gradient(0deg, #f1e4c6 0 1px, #bba17b 1px 2px);
+  border: 2px solid var(--book-cover, #78412e);
+  border-bottom: 0;
+  transform: rotateX(90deg);
+  transform-origin: bottom center;
+  pointer-events: none;
+}
+
+.bookcase[data-paginated] .book-spine-link {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 14px 10px;
+  color: #ffe8ad;
+}
+
+.bookcase[data-paginated] .book-spine-title {
+  flex: 1 1 0;
+  max-height: none;
+  font-size: clamp(16px, 1.3vw, 20px);
+  line-height: 1.12;
+  text-shadow: 0 1px 1px #241008;
+}
+
+.bookcase[data-paginated] .book-spine-date {
+  flex: 0 0 auto;
+  writing-mode: horizontal-tb;
+  transform: none;
+  font-size: 11px;
+  color: #f0d7a4;
+}
+
+.bookcase[data-paginated] .book-spine-rule {
+  flex: 0 0 1px;
+  width: 72%;
+  height: 1px;
+}
+
+.bookcase[data-paginated] .book-spine-author {
+  flex: 0 0 auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  max-height: 3em;
+  writing-mode: horizontal-tb;
+  transform: none;
+  color: #fff3d4;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: 0.015em;
+  text-transform: none;
+  text-align: center;
+  text-shadow: 0 1px 2px #160903;
+}
+
+@media (max-height: 400px) {
+  .bookcase[data-paginated] .book-spine-link {
+    padding: 5px 8px;
+    gap: 3px;
+  }
+  .bookcase[data-paginated] :is(.book-spine-date, .book-spine-cap, .book-spine-rule) {
+    display: none;
+  }
+  .bookcase[data-paginated] .book-spine-author {
+    font-size: 12px;
   }
 }
 .featured-story {
@@ -5359,4 +6019,57 @@ body.is-reader-fullscreen .site-footer {
 .three-shader-card-control input {
   width: 100%;
   accent-color: #77e7c0;
+}
+
+/* Each text block owns a row, even when a long title or status wraps. */
+.three-shader-card-content {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.three-shader-card-content > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.three-shader-card h2 {
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.three-shader-card-status {
+  display: flex;
+  width: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  line-height: 1.45;
+}
+
+.three-shader-card-status-dot {
+  flex: 0 0 0.5rem;
+  margin-top: 0.25em;
+}
+
+.three-shader-card-status [data-shader-status] {
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.three-shader-card-control {
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.three-shader-card-description {
+  overflow-wrap: anywhere;
+}
+
+.three-shader-card-control input {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  box-sizing: border-box;
 }

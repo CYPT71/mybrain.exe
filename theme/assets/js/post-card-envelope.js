@@ -1,7 +1,7 @@
 (() => {
   let cancelOpening;
 
-  const openingDuration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 430;
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
 
   function openingLink(event) {
     const link = event.target instanceof Element && event.target.closest(".post-card a[href]");
@@ -24,6 +24,7 @@
 
   function openCard(card, event, href) {
     cancelOpening?.();
+    const openingDuration = motion.matches ? 0 : 430;
     if (openingDuration === 0) {
       navigate(href);
       return;

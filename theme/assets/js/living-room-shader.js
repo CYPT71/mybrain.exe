@@ -1,3 +1,4 @@
+import { mountWebGlContext } from "./webgl-contexts.js";
 import { loadGlsl } from "./glsl-loader.js";
 import { webglPixelRatio } from "./webgl-budget.js";
 import { registerWebGlScene, isWebGlSceneActive, renderWebGlScene, webGlContextLost, webGlContextRestored } from "./webgl-registry.js";
@@ -49,29 +50,31 @@ function render(now = performance.now()) {
 function initializeRoom() {
   if (registered || loading || !canvas || document.documentElement.dataset.shadersActive === "false") return;
   loading = Promise.all([
-    loadGlsl("../glsl/living-room.vert.glsl", import.meta.url),
-    loadGlsl("../glsl/living-room.frag.glsl", import.meta.url),
+    loadGlsl("../glsl/room/living-room.vert.glsl", import.meta.url),
+    loadGlsl("../glsl/room/living-room.frag.glsl", import.meta.url),
   ]).then((loaded) => {
     sources = loaded;
     registered = true;
     registerWebGlScene(id, {
-      mount() {
-        const nextCanvas = canvas.cloneNode(false);
-        canvas.replaceWith(nextCanvas);
-        canvas = nextCanvas;
-        gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
-        if (!gl) return false;
-        buildResources();
-        canvas.addEventListener("webglcontextlost", onLost);
-        canvas.addEventListener("webglcontextrestored", onRestored);
+      mount(signal) {
+        return mountWebGlContext("webgl", signal, context => {
+          document.querySelector("#ink-grain")?.remove();
+          canvas = context.canvas;
+          gl = context.gl;
+          canvas.id = "ink-grain";
+          document.body.prepend(canvas);
+          buildResources();
+          canvas.addEventListener("webglcontextlost", onLost);
+          canvas.addEventListener("webglcontextrestored", onRestored);
+        });
       },
       render, pause, resume,
       resize() { if (isWebGlSceneActive(id)) renderWebGlScene(id); },
       unmount() {
         pause();
         document.documentElement.classList.remove("ink-experience-ready");
-        canvas.removeEventListener("webglcontextlost", onLost);
-        canvas.removeEventListener("webglcontextrestored", onRestored);
+        canvas?.removeEventListener("webglcontextlost", onLost);
+        canvas?.removeEventListener("webglcontextrestored", onRestored);
         destroyWebGlResources(gl, program, [buffer]);
         gl = program = buffer = undefined;
       },

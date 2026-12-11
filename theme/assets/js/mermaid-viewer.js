@@ -10,6 +10,8 @@ let panY = 0;
 let activePointer;
 let lastPointer;
 let closeTimer;
+let fitFrame;
+let lastTrigger;
 
 function activeSvg() {
   return canvas?.querySelector("svg");
@@ -93,6 +95,10 @@ function createDialog() {
   });
   dialog.addEventListener("close", () => {
     window.clearTimeout(closeTimer);
+    cancelAnimationFrame(fitFrame);
+    canvas.replaceChildren();
+    if (lastTrigger?.isConnected) lastTrigger.focus({ preventScroll: true });
+    lastTrigger = undefined;
     dialog.classList.remove("is-closing");
   });
   dialog.addEventListener("keydown", (event) => {
@@ -147,6 +153,8 @@ function openDiagram(figure) {
   if (!original) return;
 
   if (!dialog) createDialog();
+  lastTrigger = figure;
+  cancelAnimationFrame(fitFrame);
   window.clearTimeout(closeTimer);
   dialog.classList.remove("is-closing");
   const svg = original.cloneNode(true);
@@ -157,7 +165,7 @@ function openDiagram(figure) {
   }
   canvas.replaceChildren(svg);
   dialog.showModal();
-  requestAnimationFrame(fitView);
+  fitFrame = requestAnimationFrame(fitView);
 }
 
 document.addEventListener("click", (event) => {
@@ -174,8 +182,11 @@ document.addEventListener("keydown", (event) => {
   openDiagram(figure);
 });
 
-document.addEventListener("site:navigation", () => {
+document.addEventListener("site:before-navigation", () => {
   window.clearTimeout(closeTimer);
+  cancelAnimationFrame(fitFrame);
+  lastTrigger = undefined;
   if (dialog?.open) dialog.close();
+  canvas?.replaceChildren();
   dialog?.classList.remove("is-closing");
 });

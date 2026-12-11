@@ -1,0 +1,101 @@
+/* The hit area stays fixed. All relief belongs to the individual binding. */
+.post-grid.bookcase[data-paginated] {
+  --library-book-width: 108;
+  gap: 22px;
+  perspective: 1300px;
+  padding-top: 24px;
+}
+.post-grid.bookcase[data-paginated] .book-spine {
+  flex: 0 0 calc(var(--library-book-width) * 1px);
+  width: calc(var(--library-book-width) * 1px);
+  max-width: calc(var(--library-book-width) * 1px);
+  border-radius: 7px 3px 4px 7px;
+  background:
+    linear-gradient(90deg, rgba(0,0,0,.4), rgba(255,244,211,.13) 20%, transparent 36% 76%, rgba(0,0,0,.4)),
+    linear-gradient(0deg, transparent 10%, rgba(233,191,110,.48) 10% 10.7%, transparent 10.7% 84%, rgba(233,191,110,.48) 84% 84.7%, transparent 84.7%),
+    var(--book-cover, #78412e);
+  box-shadow: inset 3px 0 3px rgba(255,229,178,.18), inset -3px 0 4px rgba(0,0,0,.35),
+    -3px 3px 0 #29150c, 12px 10px 13px rgba(0,0,0,.46);
+}
+.post-grid.bookcase[data-paginated] .book-spine,
+.post-grid.bookcase[data-paginated] .book-spine:hover,
+.post-grid.bookcase[data-paginated] .book-spine:focus-within,
+.post-grid.bookcase[data-paginated] .book-spine.is-selected {
+  transform: rotateX(5deg) rotateY(-22deg);
+  transform-style: preserve-3d;
+}
+.post-grid.bookcase[data-paginated] .book-spine::before {
+  content: "";
+  position: absolute;
+  display: block;
+  top: 3px;
+  right: -32px;
+  width: 32px;
+  height: calc(100% - 3px);
+  border: 1px solid rgba(255,224,171,.2);
+  background: linear-gradient(90deg, rgba(255,228,176,.17), rgba(0,0,0,.42)), var(--book-cover, #78412e);
+  box-shadow: 6px 6px 10px rgba(0,0,0,.28);
+  transform: rotateY(90deg);
+  transform-origin: left center;
+  pointer-events: none;
+}
+.post-grid.bookcase[data-paginated] .book-spine::after {
+  content: "";
+  position: absolute;
+  display: block;
+  top: -11px;
+  left: 3px;
+  width: calc(100% - 3px);
+  height: 12px;
+  background: repeating-linear-gradient(0deg, #f1e4c6 0 1px, #bba17b 1px 2px);
+  border: 2px solid var(--book-cover, #78412e);
+  border-bottom: 0;
+  transform: rotateX(90deg);
+  transform-origin: bottom center;
+  pointer-events: none;
+}
+.bookcase[data-paginated] .book-spine-link {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 14px 10px;
+  color: #ffe8ad;
+}
+.bookcase[data-paginated] .book-spine-title {
+  flex: 1 1 0;
+  max-height: none;
+  font-size: clamp(16px, 1.3vw, 20px);
+  line-height: 1.12;
+  text-shadow: 0 1px 1px #241008;
+}
+.bookcase[data-paginated] .book-spine-date {
+  flex: 0 0 auto;
+  writing-mode: horizontal-tb;
+  transform: none;
+  font-size: 11px;
+  color: #f0d7a4;
+}
+.bookcase[data-paginated] .book-spine-rule { flex: 0 0 1px; width: 72%; height: 1px; }
+.bookcase[data-paginated] .book-spine-author {
+  flex: 0 0 auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  max-height: 3em;
+  writing-mode: horizontal-tb;
+  transform: none;
+  color: #fff3d4;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: .015em;
+  text-transform: none;
+  text-align: center;
+  text-shadow: 0 1px 2px #160903;
+}
+@media (max-height: 400px) {
+  .bookcase[data-paginated] .book-spine-link { padding: 5px 8px; gap: 3px; }
+  .bookcase[data-paginated] :is(.book-spine-date, .book-spine-cap, .book-spine-rule) { display: none; }
+  .bookcase[data-paginated] .book-spine-author { font-size: 12px; }
+}

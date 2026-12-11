@@ -1,3 +1,4 @@
+import { mountWebGlContext, releaseWebGlContext } from "./webgl-contexts.js";
 import { loadGlsl } from "./glsl-loader.js";
 import { webglPixelRatio } from "./webgl-budget.js";
 import { observeWebGlScene, isWebGlSceneActive, renderWebGlScene, webGlContextLost, webGlContextRestored } from "./webgl-registry.js";
@@ -78,14 +79,20 @@ function createCard(root, THREE, sources) {
     renderWebGlScene(id);
     if (!motion.matches && isWebGlSceneActive(id)) animationFrame = requestAnimationFrame(animate);
   }
-  function onLost(event) { webGlContextLost(id, event); }
+  function onLost(event) {
+    // Drop Three.js listeners/caches before this context can be restored or lent
+    // to another renderer. Disposed geometry/material objects remain reusable.
+    geometry.dispose();
+    material.dispose();
+    webGlContextLost(id, event);
+  }
   function onRestored() { webGlContextRestored(id); }
   function unmount() {
     pause();
     canvas.removeEventListener("webglcontextlost", onLost);
     canvas.removeEventListener("webglcontextrestored", onRestored);
-    renderer?.dispose();
-    renderer?.forceContextLoss();
+    if (renderer) { geometry.dispose(); material.dispose(); renderer.dispose(); }
+    if (renderer) releaseWebGlContext(renderer.getContext());
     renderer = undefined;
     renderedWidth = renderedHeight = 0;
   }
@@ -103,17 +110,18 @@ function createCard(root, THREE, sources) {
   updateRotation();
 
   const unregister = observeWebGlScene(id, root, {
-    mount() {
-      const nextCanvas = document.createElement("canvas");
-      nextCanvas.className = "three-shader-card-canvas";
-      nextCanvas.setAttribute("aria-hidden", "true");
-      canvas.replaceWith(nextCanvas);
-      canvas = nextCanvas;
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-      canvas.addEventListener("webglcontextlost", onLost);
-      canvas.addEventListener("webglcontextrestored", onRestored);
-      root.classList.remove("three-shader-card--fallback");
-      root.dataset.shaderState = "active";
+    mount(signal) {
+      return mountWebGlContext("webgl2", signal, context => {
+        root.querySelector("canvas")?.remove();
+        canvas = context.canvas;
+        canvas.className = "three-shader-card-canvas";
+        root.prepend(canvas);
+        renderer = new THREE.WebGLRenderer({ canvas, context: context.gl, antialias: true, alpha: false });
+        canvas.addEventListener("webglcontextlost", onLost);
+        canvas.addEventListener("webglcontextrestored", onRestored);
+        root.classList.remove("three-shader-card--fallback");
+        root.dataset.shaderState = "active";
+      });
     },
     render, pause, resume, resize, unmount,
     onContextLost() { root.classList.add("three-shader-card--fallback"); },
@@ -147,9 +155,9 @@ function loadCardDependencies() {
         import("https://unpkg.com/three@0.181.0/build/three.module.js"),
       ]),
       Promise.all([
-        loadGlsl("../glsl/three-card.vert.glsl", import.meta.url),
-        loadGlsl("../glsl/three-card.frag.glsl", import.meta.url),
-        loadGlsl("../glsl/neural-network.frag.glsl", import.meta.url),
+        loadGlsl("../glsl/cards/three-card.vert.glsl", import.meta.url),
+        loadGlsl("../glsl/cards/three-card.frag.glsl", import.meta.url),
+        loadGlsl("../glsl/cards/neural-network.frag.glsl", import.meta.url),
       ]),
     ]).catch((error) => { cardDependencies = undefined; throw error; });
   }

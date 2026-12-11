@@ -1,6 +1,7 @@
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const root = document.documentElement;
-const revealSelector = ".article-cover, .post-card, .prose h2, .prose h3, .prose blockquote, .prose table, .prose pre, .course-playlist, .mermaid-diagram";
+// Editorial nodes remain readable immediately, including below the desktop reset.
+const revealSelector = ".post-card:not(.book-spine)";
 let revealObserver;
 
 function updateReadingPosition() {
@@ -12,6 +13,7 @@ function initializeReveals() {
   if (reducedMotion) return;
   document.body.classList.add("reading-ready");
   document.querySelectorAll(revealSelector).forEach((item, index) => {
+    if (item.closest(".three-shader-card")) return;
     item.dataset.roomReveal = "";
     // Keep the entrance rhythmic without making a long page wait for its last item.
     item.style.setProperty("--scene-index", String(index % 8));

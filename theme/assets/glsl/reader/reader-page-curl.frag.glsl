@@ -18,8 +18,9 @@ void main() {
   float rim = smoothstep(.0, .055, vUv.x) * smoothstep(.0, .055, 1.0 - vUv.x);
   float grain = fract(sin(dot(vUv * vec2(223.17, 147.31), vec2(12.9898, 78.233)) + uTime * .002) * 43758.5453) - .5;
   float shade = fold * (.42 + vBend * .42) + (1.0 - rim) * .12;
-  float highlight = gaussian(vUv.x, foldCenter - uDirection * .035, .025) * vBend * .34;
+  // Light stays on the window side, independently of navigation direction.
+  float highlight = gaussian(vUv.x, foldCenter - .035, .025) * vBend * .34;
   vec3 ink = mix(vec3(.18, .105, .047), vec3(.98, .84, .54), highlight);
   float alpha = clamp(shade + highlight + abs(grain) * .022 * vBend, 0.0, .55);
-  gl_FragColor = vec4(ink, alpha);
+  gl_FragColor = vec4(ink, alpha * sin(uProgress * 3.14159265));
 }

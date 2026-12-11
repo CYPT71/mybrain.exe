@@ -80,8 +80,10 @@ function createTransition(page, finishAction) {
     if (settled) return;
     settled = true;
     cancelAnimationFrame(frame);
-    cleanups.reverse().forEach((cleanup) => cleanup());
-    if (!commit) {
+    cleanups.reverse().forEach((cleanup) => {
+      try { cleanup(); } catch (error) { console.warn("Paper cleanup failed.", error); }
+    });
+    {
       page.classList.remove("is-discarded", "is-folding");
       page.style.removeProperty("--paper-opacity");
     }
@@ -98,7 +100,7 @@ function createTransition(page, finishAction) {
         if (settled) return;
         if (!page.isConnected) return settle(false);
         const progress = Math.min(1, (now - started) / duration);
-        render(progress);
+        try { render(progress); } catch { return settle(true); }
         if (progress === 1) settle(true);
         else frame = requestAnimationFrame(tick);
       };
@@ -169,8 +171,13 @@ function createDiscardScene(pageBounds, transition) {
   ball.append(shape);
   const shadow = document.createElement("span");
   shadow.className = "paper-ball-shadow";
-  scene.append(trashcan, shadow, ball);
-  document.body.append(scene);
+  const fold = document.createElement("span");
+  fold.className = "paper-discard-fold";
+  fold.style.width = `${pageBounds.width}px`;
+  fold.style.height = `${pageBounds.height}px`;
+  ball.style.opacity = shadow.style.opacity = fold.style.opacity = "0";
+  scene.append(fold, trashcan, shadow, ball);
+  (document.fullscreenElement || document.webkitFullscreenElement || document.body).append(scene);
   transition.cleanup(() => scene.remove());
   if (!placeTrash(scene, trashcan)) return null;
   const renderer = createCrumpledBallRenderer(shape);
@@ -182,8 +189,13 @@ function createDiscardScene(pageBounds, transition) {
   const startX = Math.max(52, Math.min(innerWidth - 52, pageBounds.left + pageBounds.width * .52));
   const startY = Math.max(64, Math.min(innerHeight - 100, pageBounds.top + Math.min(pageBounds.height * .45, innerHeight * .4)));
   const lift = Math.min(180, Math.abs(endX - startX) * .2 + 80);
-  return (progress) => {
-    let x, y, scale = .82, opacity = 1;
+  return (progress, emergence = 1, closing = 1) => {
+    const easedClosing = closing * closing * (3 - 2 * closing);
+    fold.style.left = `${pageBounds.left + pageBounds.width / 2 + (startX - pageBounds.left - pageBounds.width / 2) * easedClosing}px`;
+    fold.style.top = `${pageBounds.top + pageBounds.height / 2 + (startY - pageBounds.top - pageBounds.height / 2) * easedClosing}px`;
+    fold.style.opacity = String(Math.sin(Math.PI * closing));
+    fold.style.transform = `translate(-50%, -50%) scale(${1 - easedClosing * .92}, ${1 - easedClosing * .88}) rotate(${-12 * easedClosing}deg)`;
+    let x, y, scale = .82 * (.18 + .82 * emergence), opacity = emergence;
     if (progress < .84) {
       const t = progress / .84;
       x = startX + (endX - 8 - startX) * t;
@@ -197,7 +209,7 @@ function createDiscardScene(pageBounds, transition) {
       x = endX + 2;
       y = endY - 10 + t * 40;
       scale *= 1 - t * .85;
-      opacity = 1 - t;
+      opacity *= 1 - t;
     }
     ball.style.left = `${x}px`;
     ball.style.top = `${y}px`;
@@ -215,21 +227,25 @@ function createDiscardScene(pageBounds, transition) {
 function discardPaper(page, rootUrl) {
   if (activeTransition || !page.isConnected) return;
   playPaperSound();
-  const bounds = page.getBoundingClientRect();
+  const bounds = (page.querySelector(".reader-pages") || page).getBoundingClientRect();
   const transition = createTransition(page, () => navigateAfterDiscard(page, rootUrl));
   if (reducedMotion.matches || document.hidden) { transition.finish(); return; }
-  const renderScene = createDiscardScene(bounds, transition);
+  let renderScene;
+  try { renderScene = createDiscardScene(bounds, transition); } catch { transition.finish(); return; }
   if (!renderScene) { transition.finish(); return; }
   page.classList.add("is-discarded");
   transition.run(paperBallDuration, (progress) => {
-    page.style.setProperty("--paper-opacity", String(1 - Math.min(1, progress / .32)));
-    renderScene(progress);
+    const closing = Math.min(1, progress / .24);
+    const fade = Math.min(1, closing / .65);
+    const emergence = Math.max(0, Math.min(1, (closing - .45) / .55));
+    page.style.setProperty("--paper-opacity", String(1 - fade * fade * (3 - 2 * fade)));
+    renderScene(Math.max(0, (progress - .24) / .76), emergence, closing);
   });
 }
 
 document.addEventListener("site:before-navigation", () => activeTransition?.cancel());
 document.addEventListener("site:navigation", () => { activeTransition?.cancel(); syncSoundControls(); });
-window.addEventListener("resize", () => activeTransition?.cancel(), { passive: true });
+window.addEventListener("resize", () => activeTransition?.finish(), { passive: true });
 document.addEventListener("visibilitychange", () => { if (document.hidden) activeTransition?.finish(); });
 reducedMotion.addEventListener("change", () => { if (reducedMotion.matches) activeTransition?.finish(); });
 window.addEventListener("mybrain:discard-reader", (event) => {
