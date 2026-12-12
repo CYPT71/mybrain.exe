@@ -19,7 +19,16 @@ preparePageTurn();
 
 export function createPageCurlRenderer(leaf, turnsForward, { pages = leaf, turningPage, landingPage, stackSize = 0 } = {}) {
   if (document.documentElement.dataset.shadersActive === "false") return null;
-  if (!prepared) { preparePageTurn(); return null; }
+  if (!prepared) {
+    let cancelled = false, delegate;
+    preparePageTurn().then(ready => {
+      if (!cancelled && ready && leaf.isConnected) delegate = createPageCurlRenderer(leaf, turnsForward, { pages, turningPage, landingPage, stackSize });
+    });
+    return {
+      render: progress => delegate?.render(progress),
+      destroy() { cancelled = true; delegate?.destroy(); },
+    };
+  }
   const { asset, vertex, fragment } = prepared;
   const id = `page-curl-${++nextTurnId}`;
   const positions = new Float32Array(asset.positions.length), normals = new Float32Array(asset.normals.length);
@@ -89,7 +98,7 @@ export function createPageCurlRenderer(leaf, turnsForward, { pages = leaf, turni
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers[1]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, normals);
         gl.uniform1f(uniforms.uLayer, stackSize - sheet);
         gl.uniform1f(uniforms.uProgress, local);
-        gl.uniform1f(uniforms.uTextured, sheet === 0 ? 1 : 0);
+        gl.uniform1f(uniforms.uTextured, sheet === 0 ? 1 : .55);
         gl.uniform1f(uniforms.uShadow, 1); gl.depthMask(false);
         gl.drawElements(gl.TRIANGLES, asset.indices.length, gl.UNSIGNED_SHORT, 0);
         gl.uniform1f(uniforms.uShadow, 0); gl.depthMask(true);

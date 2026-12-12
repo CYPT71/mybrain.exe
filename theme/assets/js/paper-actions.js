@@ -80,15 +80,23 @@ function createTransition(page, finishAction) {
     if (settled) return;
     settled = true;
     cancelAnimationFrame(frame);
-    cleanups.reverse().forEach((cleanup) => {
-      try { cleanup(); } catch (error) { console.warn("Paper cleanup failed.", error); }
-    });
-    {
+    if (activeTransition === transition) activeTransition = undefined;
+    const cleanup = () => {
+      cleanups.reverse().forEach(callback => {
+        try { callback(); } catch (error) { console.warn("Paper cleanup failed.", error); }
+      });
       page.classList.remove("is-discarded", "is-folding");
       page.style.removeProperty("--paper-opacity");
+    };
+    // The disappearing article must stay hidden until the destination replaces
+    // it. Restoring it before fetch/view-transition completion flashes white.
+    if (commit && page.isConnected) {
+      try {
+        const navigation = finishAction();
+        if (navigation?.then) { Promise.resolve(navigation).then(cleanup, cleanup); return; }
+      } catch (error) { cleanup(); throw error; }
     }
-    if (activeTransition === transition) activeTransition = undefined;
-    if (commit && page.isConnected) finishAction();
+    cleanup();
   }
   const transition = {
     cancel: () => settle(false),
@@ -115,7 +123,7 @@ function journalDestination(page, rootUrl) {
 }
 function navigateAfterDiscard(page, rootUrl) {
   const destination = journalDestination(page, rootUrl);
-  if (window.siteNavigate) window.siteNavigate(destination);
+  if (window.siteNavigate) return window.siteNavigate(destination, { viewTransition: false });
   else location.assign(destination);
 }
 function returnAfterFold(page) {

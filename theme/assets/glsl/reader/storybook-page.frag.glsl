@@ -21,7 +21,7 @@ void main() {
   paper.rgb = mix(vec3(.958, .928, .861), paper.rgb, uTextured);
   vec3 normal = normalize(vNormal) * (front ? 1.0 : -1.0);
   float diffuse = max(0.0, dot(normal, normalize(vec3(-.48, .55, 1.0))));
-  float light = .72 + .28 * diffuse;
+  float light = .86 + .14 * diffuse;
   float grain = (fract(sin(dot(vUv * 900.0, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .012;
   vec3 color = paper.rgb * light + grain;
   color = mix(vec3(.67, .49, .24), color, smoothstep(0.0, .0025, edge));

@@ -10,12 +10,13 @@ varying vec3 vNormal;
 varying float vHeight;
 void main() {
   vec3 p = aPosition;
-  vec2 flat = vec2(uPage.x + p.x * uPage.z * uDirection, uPage.y + p.y * uPage.w);
+  vec2 projected = vec2(uPage.x + p.x * uPage.z * uDirection, uPage.y + p.y * uPage.w);
   float height = max(0.0, p.z);
-  float perspective = 1.0 - height * .21 * (1.0 - uShadow);
-  flat.x -= height * .18 * uShadow;
-  flat.y += height * (.08 + .12 * uShadow);
-  gl_Position = vec4(flat, -.20 - height * .45 - uLayer * .002, perspective);
+  float perspective = 1.0 - height * .10 * (1.0 - uShadow);
+  projected.x += height * .14 * uShadow;
+  projected.y = uPage.y + p.y * uPage.w * (1.0 - height * .22 * (1.0 - uShadow));
+  projected.y += height * (.025 - .12 * uShadow);
+  gl_Position = vec4(projected, -.20 - height * .45 - uLayer * .002, perspective);
   vUv = aUv;
   vNormal = vec3(aNormal.x * uDirection, aNormal.y, aNormal.z);
   vHeight = height;
