@@ -10,20 +10,6 @@ block content
     if articles.length
       .post-grid.bookcase(role="list" aria-label=`Livres du thème ${tagPage.name}`)
         each article, index in articles
-          - const articleTitle = article.data.title || article.fileSlug.replace(/-/g, " ")
-          - const rawAuthor = article.data.authors || article.data.author || "MyBrain"
-          - const articleAuthor = Array.isArray(rawAuthor) ? rawAuthor.map(author => typeof author === "object" ? author.name || "MyBrain" : author).join(", ") : typeof rawAuthor === "object" ? rawAuthor.name || "MyBrain" : rawAuthor
-          - const published = article.data.date ? new Date(article.data.date) : null
-          - const articleUrl = article.data["external-url"] || article.url
-          - const externalTarget = article.data["external-url"] ? "_blank" : null
-          - const articleHref = externalTarget ? articleUrl : withBasePath(articleUrl)
-          article.post-card.book-spine(role="listitem" style=`--book-order: ${index}`)
-            a.book-spine-link(href=articleHref target=externalTarget rel=externalTarget ? "noopener noreferrer" : null aria-label=`Ouvrir ${articleTitle}, par ${articleAuthor}`)
-              span.book-spine-cap(aria-hidden="true")
-              span.book-spine-title= articleTitle
-              if published
-                time.book-spine-date(datetime=published.toISOString().slice(0, 10))= published.getFullYear()
-              span.book-spine-rule(aria-hidden="true")
-              span.book-spine-author(title=articleAuthor)= articleAuthor
+          include ../partials/library-book.pug
     else
       p.empty-state Aucun article n’est encore associé à ce thème.

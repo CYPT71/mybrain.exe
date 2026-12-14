@@ -13,3 +13,13 @@ header.page-intro
   label.library-search
     span Rechercher
     input(type="search" data-library-search placeholder="Titre, auteur, année…" aria-label="Rechercher un livre")
+  .library-classification
+    label
+      span Couleur
+      select(data-library-color aria-label="Filtrer par couleur")
+        option(value="") Toutes les couleurs
+    label
+      span Classer par
+      select(data-library-sort aria-label="Classer les livres")
+        option(value="date") Les plus récents
+        option(value="color") Couleur

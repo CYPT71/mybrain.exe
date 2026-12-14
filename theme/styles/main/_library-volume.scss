@@ -99,3 +99,91 @@
   .bookcase[data-paginated] :is(.book-spine-date, .book-spine-cap, .book-spine-rule) { display: none; }
   .bookcase[data-paginated] .book-spine-author { font-size: 12px; }
 }
+
+/* Frontal cabinet: the room stays straight; the shelf recedes into its niche. */
+.archive-page:has(.bookcase) { perspective: none; transform-style: flat; isolation: isolate; }
+.post-grid.bookcase[data-paginated] {
+  width: 100%; margin: 0; padding: 32px 32px 42px;
+  overflow: hidden; perspective: 1300px; transform: none;
+  border: 14px solid #32180c;
+  background:
+    linear-gradient(90deg, #160b04cc, transparent 14% 86%, #160b04cc),
+    linear-gradient(180deg, #160a04aa, transparent 35%),
+    repeating-linear-gradient(90deg, #482612 0 2px, #4f2a15 2px 48px);
+  box-shadow: inset 0 20px 42px #120803aa, inset 0 -12px 25px #160903aa, 0 18px 30px #16090370;
+}
+.post-grid.bookcase[data-paginated]::before {
+  display: block; inset: 0; width: auto; height: auto; border: 0;
+  background: linear-gradient(90deg, #814f2a, #311607 45%, transparent 46% 54%, #311607 55%, #814f2a);
+  clip-path: polygon(0 0, 7% 9%, 7% 91%, 93% 91%, 93% 9%, 100% 0, 100% 100%, 0 100%);
+  transform: none; box-shadow: none; z-index: 0;
+}
+.post-grid.bookcase[data-paginated]::after {
+  inset: auto 0 0; height: 42px;
+  background: repeating-linear-gradient(90deg, #8b5a31 0 2px, #724320 2px 50px);
+  clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%);
+  border: 0; border-bottom: 8px solid #39200f;
+  transform: none; box-shadow: inset 0 12px 16px #241005aa; z-index: 0;
+}
+.post-grid.bookcase[data-paginated] .book-spine,
+.post-grid.bookcase[data-paginated] .book-spine:hover,
+.post-grid.bookcase[data-paginated] .book-spine:focus-within,
+.post-grid.bookcase[data-paginated] .book-spine.is-selected { transform: rotateX(5deg) rotateY(-22deg); z-index: 1; }
+.post-grid.bookcase[data-paginated] .book-spine.is-opening { animation: none; }
+.library-classification { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px; font-size: 12px; color: #f5dfb1; }
+.library-classification label { display: flex; align-items: center; gap: 8px; }
+.library-classification select { max-width: 180px; padding: 4px 8px; border: 1px solid #aa926e; border-radius: 3px; font: inherit; background: #f5eddd; color: #38281b; }
+@media (max-width: 600px) {
+  .post-grid.bookcase[data-paginated] { width: 100%; padding-inline: 24px; transform: none; margin: 0; }
+  .library-classification { gap: 8px; }
+  .library-classification label { gap: 5px; }
+  .library-classification select { max-width: 145px; }
+}
+@media (max-height: 450px) {
+  .library-classification { position: absolute; right: 0; top: 0; margin: 0; }
+  .library-classification label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .library-classification select { max-width: 120px; }
+  .post-grid.bookcase[data-paginated] { padding-block: 8px 16px; margin-block: 4px 12px; min-height: 48px; }
+}
+
+.library-stage { position: relative; display: flex; flex: 1; min-height: 60px; width: 100%; isolation: isolate; }
+.library-stage > .post-grid.bookcase[data-paginated] { width: 100%; min-height: 48px; margin: 0; transform: none; }
+
+/* One horizontal contact plane, shared by every binding and the wooden lip.
+   The visible tablet extends behind the books, never below floating feet. */
+.post-grid.bookcase[data-paginated] {
+  --library-shelf-depth: 42px;
+  --library-lip-height: 8px;
+  padding-bottom: var(--library-lip-height);
+  perspective: none;
+}
+.post-grid.bookcase[data-paginated]::before {
+  clip-path: polygon(0 0,7% 36px,7% calc(100% - var(--library-shelf-depth)),93% calc(100% - var(--library-shelf-depth)),93% 36px,100% 0,100% 100%,0 100%);
+}
+.post-grid.bookcase[data-paginated]::after {
+  height: var(--library-shelf-depth);
+  border-bottom-width: var(--library-lip-height);
+  box-shadow: inset 0 6px 12px #24100588, inset 0 -2px #c08b4a66;
+}
+.post-grid.bookcase[data-paginated] .book-spine,
+.post-grid.bookcase[data-paginated] .book-spine:hover,
+.post-grid.bookcase[data-paginated] .book-spine:focus-within,
+.post-grid.bookcase[data-paginated] .book-spine.is-selected {
+  transform: rotateY(-12deg);
+  transform-origin: bottom center;
+  box-shadow: inset 3px 0 3px #ffe5b22e, inset -3px 0 4px #0005,
+    0 2px 2px #100703c9, 5px 0 8px #0005;
+}
+/* The ambient room reveal must not lift or tilt a volume off its support. */
+body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-reveal],
+body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-reveal]:is(.is-in-view, .is-selected, :hover, :focus-within) {
+  transform: rotateY(-12deg);
+  opacity: 1;
+  filter: none;
+  transition: box-shadow 100ms ease;
+}
+
+.bookcase[data-paginated] .book-spine :is(.book-spine-link, .book-spine-title, .book-spine-author, .book-spine-date) {
+  color: var(--book-ink, #ffe8ad);
+  text-shadow: none;
+}

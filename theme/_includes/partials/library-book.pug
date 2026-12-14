@@ -1,0 +1,17 @@
+- const articleTitle = article.data.title || article.fileSlug.replace(/-/g, " ")
+- const rawAuthor = article.data.authors || article.data.author || "MyBrain"
+include book-author.pug
+- const published = article.data.date ? new Date(article.data.date) : null
+- const articleUrl = article.data["external-url"] || article.url
+- const externalTarget = article.data["external-url"] ? "_blank" : null
+- const articleHref = externalTarget ? articleUrl : withBasePath(articleUrl)
+- const rawBookColor = article.data.color
+include book-color.pug
+article.post-card.book-spine(role="listitem" data-book-color=bookColor data-color-label=colorName style=`--book-order: ${index};--book-cover: ${bookCoverColor};--book-ink: ${coverInk}`)
+  a.book-spine-link(href=articleHref target=externalTarget rel=externalTarget ? "noopener noreferrer" : null aria-label=`Ouvrir ${articleTitle}, par ${articleAuthor}`)
+    span.book-spine-cap(aria-hidden="true")
+    span.book-spine-title= articleTitle
+    if published
+      time.book-spine-date(datetime=published.toISOString().slice(0, 10))= published.getFullYear()
+    span.book-spine-rule(aria-hidden="true")
+    span.book-spine-author(title=articleAuthor)= articleAuthor
