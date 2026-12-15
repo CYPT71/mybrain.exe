@@ -243,7 +243,7 @@ export async function run(
     configValue(googleDocsConfig, "enabled", "true") === "true";
   const frontmatterBoardForced =
     configValue(googleDocsConfig, "frontmatter-table-required") === "true";
-  
+
   console.log(
     `Importing Google Docs: ${googleDocsEnabled}. Requiring a leading metadata table: ${frontmatterBoardForced}.`,
   );
@@ -341,6 +341,15 @@ export async function run(
     if (frontmatterBoardForced && !tableFrontMatter) return null;
     const metadata =
       tableFrontMatter?.metadata || contentMetadata[document.id] || {};
+    
+    metadata.date = metadata.date || document.modifiedTime;
+    for (const field of ["date", "startDate", "endDate"]) {
+      const value = metadata[field];
+      if (value !== undefined && value !== null && value !== "") {
+        metadata[field] = new Date(value).toISOString();
+      }
+    }
+    
     const body = tableFrontMatter?.markdown || markdown;
     return `${generatedFrontMatter(document, metadata, folderTags)}${body.trimEnd()}`;
   }
