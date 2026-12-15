@@ -1,9 +1,7 @@
-import { mountWebGlContext } from "../engine/webgl/webgl-contexts.js";
-import { materialViewport } from "./material-viewport.js";
-import { loadGlsl } from "../engine/resources/glsl-loader.js";
-import { webglBudget, webglPixelRatio } from "./webgl-budget.js";
-import { registerWebGlScene, setWebGlSceneVisible, isWebGlSceneActive, renderWebGlScene, webGlContextLost, webGlContextRestored } from "./webgl-registry.js";
-import { createWebGlProgram, createWebGlBuffer, bindWebGlPosition, resizeWebGlCanvas, destroyWebGlResources } from "../engine/webgl/webgl-utils.js";
+import { mountWebGlContext, loadGlsl, createWebGlProgram, createWebGlBuffer, bindWebGlPosition, resizeWebGlCanvas, destroyWebGlResources } from "@/engine/index.js";
+import { materialViewport } from "@/scene/material-viewport.js";
+import { webglBudget, webglPixelRatio } from "@/scene/webgl-budget.js";
+import { registerWebGlScene, setWebGlSceneVisible, isWebGlSceneActive, renderWebGlScene, webGlContextLost, webGlContextRestored } from "@/scene/webgl-registry.js";
 
 let sourceRequest;
 let sources;

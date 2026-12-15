@@ -1,5 +1,4 @@
-import { parseMorphAnimation as parsePageAnimation } from '../engine/animation/morph-animation.js';
-import { loadGlsl } from '../engine/resources/glsl-loader.js';
+import { parseMorphAnimation as parsePageAnimation, loadGlsl } from "@/engine/index.js";
 const assets = new Map();
 const models = { book: '../../glsl/book/book-journey.glb', paper: '../../glsl/paper/paper-discard.glb' };
 export function prepareAnimatedProp(model = 'book') {

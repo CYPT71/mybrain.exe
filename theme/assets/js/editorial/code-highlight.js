@@ -1,4 +1,4 @@
-import { loadRuntimeDependency } from '../system/runtime-dependencies.js';
+import { loadRuntimeDependency } from '@/system/runtime-dependencies.js';
 let hljs = { highlightElement() {} };
 loadRuntimeDependency('highlight').then(module => { hljs = module.default; enhanceCodeBlocks(); }).catch(error => console.warn('Coloration indisponible ; le code reste lisible.', error));
 

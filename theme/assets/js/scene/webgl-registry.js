@@ -1,4 +1,4 @@
-import { webglBudget } from "./webgl-budget.js";
+import { webglBudget } from "@/scene/webgl-budget.js";
 
 const scenes = new Map();
 const maximumContexts = webglBudget.maximumContexts;
@@ -32,20 +32,7 @@ function release(entry) {
   }
 }
 
-function reconcile() {
-  if (reconciling) return;
-  reconciling = true;
-  let retry = false;
-  try {
-    const candidates = [...scenes.values()]
-      .filter((entry) => shadersEnabled && !document.hidden && entry.visible && !entry.paused && !entry.failed)
-      .sort((left, right) => right.priority - left.priority);
-    const selected = new Set(candidates.slice(0, maximumContexts));
-    // Release lower-priority resources before allocating any replacement context.
-    for (const entry of scenes.values()) if (!selected.has(entry)) release(entry);
-    for (const entry of selected) {
-      try {
-        if (!entry.mounted) {
+function mountScene(entry) {
           entry.mounted = true;
           const controller = entry.controller = new AbortController();
           const mounted = entry.scene.mount?.(controller.signal);
@@ -64,7 +51,22 @@ function reconcile() {
               reconcile();
             });
           } else if (mounted === false) throw new Error("WebGL scene could not be mounted.");
-        }
+}
+
+function reconcile() {
+  if (reconciling) return;
+  reconciling = true;
+  let retry = false;
+  try {
+    const candidates = [...scenes.values()]
+      .filter((entry) => shadersEnabled && !document.hidden && entry.visible && !entry.paused && !entry.failed)
+      .sort((left, right) => right.priority - left.priority);
+    const selected = new Set(candidates.slice(0, maximumContexts));
+    // Release lower-priority resources before allocating any replacement context.
+    for (const entry of scenes.values()) if (!selected.has(entry)) release(entry);
+    for (const entry of selected) {
+      try {
+        if (!entry.mounted) mountScene(entry);
         if (!entry.running && !entry.lost && !entry.mounting) {
           entry.running = true;
           entry.scene.resume?.();

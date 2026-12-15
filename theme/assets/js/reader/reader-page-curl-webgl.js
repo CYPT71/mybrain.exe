@@ -1,12 +1,9 @@
-import { createMorphMesh } from "../engine/webgl/morph-mesh.js";
-import { readGltfPageParameters } from "./gltf-page-parameters.js";
-import { mountWebGlContext } from "../engine/webgl/webgl-contexts.js";
-import { loadGlsl } from "../engine/resources/glsl-loader.js";
-import { loadPageAnimation } from "./glb-page-animation.js";
-import { createGlbPageContent } from "../editorial/glb-page-content.js";
-import { webglPixelRatio } from "../scene/webgl-budget.js";
-import { registerWebGlScene, renderWebGlScene, webGlContextLost, webGlContextRestored } from "../scene/webgl-registry.js";
-import { createWebGlProgram, resizeWebGlCanvas, destroyWebGlResources } from "../engine/webgl/webgl-utils.js";
+import { createMorphMesh, mountWebGlContext, loadGlsl, createWebGlProgram, resizeWebGlCanvas, destroyWebGlResources } from "@/engine/index.js";
+import { readGltfPageParameters } from "@/reader/gltf-page-parameters.js";
+import { loadPageAnimation } from "@/reader/glb-page-animation.js";
+import { createGlbPageContent } from "@/editorial/glb-page-content.js";
+import { webglPixelRatio } from "@/scene/webgl-budget.js";
+import { registerWebGlScene, renderWebGlScene, webGlContextLost, webGlContextRestored } from "@/scene/webgl-registry.js";
 let prepared, preparation, nextTurnId = 0;
 export function preparePageTurn() {
   preparation ??= Promise.all([
@@ -76,6 +73,8 @@ export function createPageCurlRenderer(leaf, turnsForward, { pages = leaf, turni
         canvas.dataset.progress = "0";
         canvas.dataset.turnId = id;
         canvas.dataset.sheets = String(stackSize + 1);
+        canvas.dataset.frontTextLength = String(snapshots.filter((_,index)=>index%2===0).reduce((count,face)=>count+(face?.pageText?.length||0),0));
+        canvas.dataset.backTextLength = String(snapshots.filter((_,index)=>index%2===1).reduce((count,face)=>count+(face?.pageText?.length||0),0));
         canvas.dataset.textureBytes = String(snapshots.reduce((bytes, source) => bytes + (source?.width || 1) * (source?.height || 1) * 4, 0));
         pages.append(canvas);
         buildResources(); resize();
@@ -96,7 +95,7 @@ export function createPageCurlRenderer(leaf, turnsForward, { pages = leaf, turni
       const hinge = turnsForward ? bounds.left : bounds.right;
       gl.useProgram(program);
       gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
       gl.uniform4f(uniforms.uPage, (hinge - area.left) / area.width * 2 - 1, 1 - ((bounds.top + bounds.height / 2) - area.top) / area.height * 2, bounds.width / area.width * 2, bounds.height / area.height * 2);
       gl.uniform1f(uniforms.uDirection, turnsForward ? 1 : -1);
       gl.uniform3fv(uniforms.uPaperColor,parameters.paperColor);

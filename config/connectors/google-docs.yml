@@ -1,0 +1,26 @@
+# ── Google Docs ───────────────────────────────────────────────────────────────
+# Sous-module appelé par google-drive : exporte les Google Docs vers Markdown.
+# google-drive.yml doit être activé pour que ce module soit exécuté.
+
+# ── Activation ────────────────────────────────────────────────────────────────
+# false : traverser Drive normalement (images, PDF…) sans exporter les Docs.
+enabled: true
+
+# ── Frontmatter ───────────────────────────────────────────────────────────────
+# true  : ignorer les documents sans tableau frontmatter en première ligne
+#         (recommandé — protège contre les docs vides ou créés par accident).
+# false : accepter tous les documents, même sans métadonnées.
+frontmatter-table-required: false
+
+# ── Correspondances de langages de code ───────────────────────────────────────
+# Remplace les langages des blocs de code à l'export Markdown.
+# Utile pour corriger les langages mal reconnus par Google Docs.
+# source : langage tel que renvoyé par l'API Google (ex. "textproto")
+# target : langage à utiliser dans le Markdown final    (ex. "component")
+code-mapping:
+  - source: textproto
+    target: component
+  - source: swift
+    target: glsl
+  - source: xml
+    target: yaml

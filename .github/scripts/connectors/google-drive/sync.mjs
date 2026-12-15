@@ -3,7 +3,8 @@
  *
  * 1. Lire la configuration et les anciens index de cache.
  * 2. Parcourir Drive et écrire les documents et leurs images.
- * 3. Nettoyer le cache et préparer .cache/google-drive-build-content/.
+ * 3. Déléguer l'export Google Docs à google-docs/sync.mjs via run(files, context).
+ * 4. Nettoyer le cache et préparer .cache/google-drive-build-content/.
  *
  * Ce script s'exécute depuis la racine du dépôt. Les accès Google nécessitent
  * GOOGLE_DRIVE_FOLDER_ID et GOOGLE_SERVICE_ACCOUNT_JSON. Le mode
@@ -12,24 +13,17 @@
  * des fichiers déjà écrits. Voir .github/GOOGLE_DRIVE_SETUP.md pour les options.
  */
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { execFile as executeFile } from "node:child_process";
-import { promisify } from "node:util";
 import path from "node:path";
-import {
-  coerceFrontMatterArrays,
-  extractLeadingTableFrontMatter,
-  moveComponentAfterFirstHeading,
-} from "./frontmatter.mjs";
 import { connectToGoogleDrive } from "./google-api.mjs";
-import { generatedFrontMatter, cleanGoogleMarkdown } from "./document-content.mjs";
-import {
-  embeddedImageExtension, embeddedImagePath, markdownAltText,
-  imageDimensions, responsiveImagePath, imageCachePaths,
-} from "./image-metadata.mjs";
-import { rewriteEmbeddedImageLinks } from "./image-links.mjs";
-import { parseCodeMappings, replaceCodeFenceLanguages } from "./code-fence-mapping.mjs";
 import { configList, configValue, connectorConfig, yamlBlock } from "../core/config.mjs";
-import { connectorSubmodule } from "../core/modules.mjs";
+import {
+  run as runGoogleDocs,
+  embeddedImagesDirectory,
+  embeddedImagesMetadataFile,
+  removeUnusedEmbeddedImages,
+} from "../google-docs/sync.mjs";
+import { googleDocsMimeType } from "../google-docs/modules.mjs";
+import { imageCachePaths } from "../google-docs/image-metadata.mjs";
 
 /**
  * Drive metadata requested by listFolder; optional fields depend on file type.
@@ -40,26 +34,6 @@ import { connectorSubmodule } from "../core/modules.mjs";
  * @property {string} [modifiedTime] RFC 3339 modification timestamp for cache invalidation.
  * @property {string} [md5Checksum] MD5 checksum provided for regular binary files.
  * @property {string} [webViewLink] Browser URL used in generated source metadata.
- */
-
-/**
- * Generated responsive WebP variant stored under the embedded-image cache.
- * @typedef {Object} ImageVariant
- * @property {string} relativePath Forward-slash path beginning with images/.
- * @property {number} width Encoded image width in pixels.
- */
-
-/**
- * Metadata for an original embedded image and its generated variants.
- * @typedef {Object} CachedImage
- * @property {string} digest Full lowercase SHA-256 digest of the original bytes.
- * @property {string} relativePath Content-addressed path relative to the embedded-image cache.
- * @property {string} extension Original normalized extension such as png or jpg.
- * @property {number} [width] Display width in pixels, adjusted for EXIF orientation.
- * @property {number} [height] Display height in pixels, adjusted for EXIF orientation.
- * @property {number} [orientation] JPEG EXIF orientation from 1 to 8, when read.
- * @property {ImageVariant[]} variants Generated responsive variants; may be empty.
- * @property {string} [alt] Cleaned description or title from Google Docs.
  */
 
 /**
@@ -78,14 +52,7 @@ import { connectorSubmodule } from "../core/modules.mjs";
  * @typedef {Object} EmbeddedImageRecord
  * @property {number} version Image extraction and rendering contract version.
  * @property {string} [modifiedTime] Owning document modification timestamp.
- * @property {CachedImage[]} images Original images and their generated variants.
- */
-
-/**
- * Front matter accepted from an authored table or optional per-document registry.
- * Additional keys are preserved unless reserved or empty. Values obtained from
- * the table are strings or string lists; this object is not a full YAML schema.
- * @typedef {Object<string, *>} DocumentMetadata
+ * @property {Array} images Original images and their generated variants.
  */
 
 const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim();
@@ -96,23 +63,23 @@ const googleDriveCacheDirectory = path.resolve(".cache/google-drive");
 const cacheDirectory = path.join(googleDriveCacheDirectory, "files");
 const folderCacheDirectory = path.join(googleDriveCacheDirectory, "folders");
 const fallbackCacheDirectory = path.join(googleDriveCacheDirectory, "content-fallback");
-const embeddedImagesDirectory = path.join(googleDriveCacheDirectory, "embedded-images");
 const buildContentDirectory = path.resolve(".cache/google-drive-build-content");
 const metadataFile = path.resolve(".github/google-drive-content-metadata.json");
 const cacheMetadataFile = path.join(googleDriveCacheDirectory, "metadata.json");
-const embeddedImagesMetadataFile = path.join(googleDriveCacheDirectory, "embedded-images.json");
 const arrayFieldsFile = path.join(googleDriveCacheDirectory, "array-fields.json");
 const googleFolderMimeType = "application/vnd.google-apps.folder";
-const embeddedImagesMetadataVersion = 14;
-const createProcess = promisify(executeFile);
-const responsiveImageWidths = Object.freeze([768, 1280]);
-const responsiveImageExtensions = new Set(["jpg", "png"]);
-const baseUrl = "/mybrain.exe";
 if (!folderId || !serviceAccountJson) {
   throw new Error("GOOGLE_DRIVE_FOLDER_ID and GOOGLE_SERVICE_ACCOUNT_JSON are required.");
 }
 
-const { request: driveRequest, listFolder, exportMarkdown, downloadFile } = await connectToGoogleDrive(serviceAccountJson);
+const { request: driveRequest, listFolder } = await connectToGoogleDrive(serviceAccountJson);
+
+async function downloadFile(fileId) {
+  const response = await driveRequest(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
+  );
+  return Buffer.from(await response.arrayBuffer());
+}
 
 /** Un cache absent est normal ; un JSON invalide reste une erreur à corriger. */
 async function readOptionalJson(file, fallback) {
@@ -126,18 +93,10 @@ async function readOptionalJson(file, fallback) {
 
 await mkdir(googleDriveCacheDirectory, { recursive: true });
 
-/** @type {Object<string, DocumentMetadata>} */
+/** @type {Object<string, Object>} */
 const contentMetadata = await readOptionalJson(metadataFile, {});
 
 const googleConfig = await connectorConfig("google-drive");
-const googleDocsModule = connectorSubmodule("google-drive", "google-docs");
-const codeMappings = parseCodeMappings(googleConfig);
-const googleDocsEnabled = configValue(
-  googleConfig,
-  googleDocsModule.configKey,
-  String(googleDocsModule.defaultEnabled),
-) === "true";
-const frontmatterBoardForced = configValue(googleConfig, "frontmatter-table-required") === "true";
 const flattenConfig = yamlBlock(googleConfig, "flatten");
 const cacheConfig = yamlBlock(googleConfig, "cache");
 const excludedFlattenPaths = new Set(configList(flattenConfig, "exclude"));
@@ -150,25 +109,16 @@ const cacheFolderPaths = configList(cacheConfig, "folders").map((folder) => {
 });
 const cachedFolders = new Set(cacheFolderPaths);
 const cacheAllFiles = true;
-const addFlattenFolderTags = /^true\s*(?:#.*)?$/mi.test(
-  flattenConfig.match(/^\s*tag-accordingly:\s*(.*)$/mi)?.[1] || "",
-);
+const addFlattenFolderTags = configValue(flattenConfig, "tag-accordingly") === "true";
 /** @type {Object<string, CachedDriveFile>} */
 const previousCachedFiles = await readOptionalJson(cacheMetadataFile, {});
 /** @type {Object<string, CachedDriveFile>} */
 const nextCachedFiles = {};
-/** @type {Object<string, EmbeddedImageRecord>} */
-const previousEmbeddedImages = await readOptionalJson(embeddedImagesMetadataFile, {});
-/** @type {Object<string, EmbeddedImageRecord>} */
-const nextEmbeddedImages = {};
 const learnedArrayFields = await readOptionalJson(arrayFieldsFile, []);
 if (!Array.isArray(learnedArrayFields) || learnedArrayFields.some((field) => typeof field !== "string")) {
   throw new Error(`${arrayFieldsFile} must contain a JSON array of field names.`);
 }
 const arrayFields = new Set(learnedArrayFields);
-console.log(`Loaded ${codeMappings.size} code language mapping(s).`);
-console.log(`Importing Google Docs: ${googleDocsEnabled}.`);
-console.log(`Requiring a leading metadata table: ${frontmatterBoardForced}.`);
 console.log(`Keeping ${excludedFlattenPaths.size} path(s) unflattened.`);
 console.log(`Caching all files: ${cacheAllFiles}; rclone folders: ${cachedFolders.size}.`);
 
@@ -176,7 +126,7 @@ console.log(`Caching all files: ${cacheAllFiles}; rclone folders: ${cachedFolder
 function safeSegment(value, fallback, preserveExtension = false) {
   const normalized = value
     .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .trim();
   const extension = preserveExtension ? path.extname(normalized) : "";
@@ -207,7 +157,13 @@ function isFlattenExcluded(relativePath) {
 /** Copie un dossier de cache existant. Un dossier absent est simplement ignoré. */
 async function copyCachedDirectory(source, destination) {
   await mkdir(destination, { recursive: true });
-  const entries = await readdir(source, { withFileTypes: true });
+  let entries;
+  try {
+    entries = await readdir(source, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT") { console.log(`Skipped missing cache directory: ${source}`); return; }
+    throw error;
+  }
   const writtenNames = new Set();
 
   for (const entry of entries) {
@@ -276,206 +232,12 @@ function insideCache(relativePath) {
   return destination;
 }
 
-/** Résout un chemin dans le cache des images et refuse toute sortie de ce dossier. */
-function insideEmbeddedImagesCache(relativePath) {
-  const destination = path.resolve(embeddedImagesDirectory, relativePath);
-  if (destination !== embeddedImagesDirectory && !destination.startsWith(`${embeddedImagesDirectory}${path.sep}`)) {
-    throw new Error(`Unsafe embedded image cache path: ${relativePath}`);
-  }
-  return destination;
-}
-
-/** Crée les variantes WebP manquantes avec cwebp ; les images déjà présentes sont réutilisées. */
-async function cacheResponsiveImages(image) {
-  if (!responsiveImageExtensions.has(image.extension) || !Number.isInteger(image.width)) return [];
-  // cwebp has no portable auto-orient option in the CI image. Keep the original
-  // JPEG for rotated captures instead of generating a visually incorrect WebP.
-  if (image.orientation && image.orientation !== 1) return [];
-  const source = insideEmbeddedImagesCache(image.relativePath);
-  const widths = responsiveImageWidths.filter((width) => width < image.width);
-  const variants = [];
-  for (const width of widths) {
-    const relativePath = responsiveImagePath(image.relativePath, width);
-    const destination = insideEmbeddedImagesCache(relativePath);
-    try {
-      await stat(destination);
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-      await mkdir(path.dirname(destination), { recursive: true });
-      await createProcess("cwebp", ["-quiet", "-resize", String(width), "0", source, "-o", destination]);
-    }
-    variants.push({ relativePath, width });
-  }
-  return variants;
-}
-
-/** Enregistre l'image, lit ses dimensions puis prépare ses variantes. */
-async function cacheEmbeddedImage(content, extension) {
-  const image = embeddedImagePath(content, extension);
-  const destination = insideEmbeddedImagesCache(image.relativePath);
-
-  try {
-    await stat(destination);
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-    await writeContentFile(destination, content);
-  }
-
-  const imageWithDimensions = {
-    ...image,
-    extension,
-    ...imageDimensions(content, extension),
-  };
-
-  return {
-    ...imageWithDimensions,
-    variants: await cacheResponsiveImages(imageWithDimensions),
-  };
-}
-
-/** Vérifie que chaque image du cache et chacune de ses variantes existent encore. */
-async function cachedImagesAreAvailable(images) {
-  const available = await Promise.all(images.flatMap(image => imageCachePaths(image)).map(async (relativePath) => {
-    try {
-      await stat(insideEmbeddedImagesCache(relativePath));
-      return true;
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-      return false;
-    }
-  }));
-  return available.every(Boolean);
-}
-
-/** Parcourt le contenu Google Docs, y compris les tableaux, pour retrouver les images intégrées. */
-function inlineObjectIds(content = []) {
-  const ids = [];
-  for (const element of content) {
-    for (const part of element.paragraph?.elements || []) {
-      if (part.inlineObjectElement?.inlineObjectId) ids.push(part.inlineObjectElement.inlineObjectId);
-    }
-    for (const row of element.table?.tableRows || []) {
-      for (const cell of row.tableCells || []) ids.push(...inlineObjectIds(cell.content));
-    }
-    if (element.tableOfContents?.content) ids.push(...inlineObjectIds(element.tableOfContents.content));
-  }
-  return ids;
-}
-
-/** Lit les onglets Google Docs ; accepte aussi l'ancien format sans onglets. */
-function documentTabs(document) {
-  const tabs = (document.tabs || [])
-    .map((tab) => tab.documentTab)
-    .filter(Boolean);
-  // `tabs` is returned only when includeTabsContent=true. Retain the legacy
-  // top-level shape for older Google Docs responses.
-  return tabs.length ? tabs : [document];
-}
-
-/** Supprime les doublons d'images entre les groupes en conservant leur premier ordre d'apparition. */
-function uniqueEmbeddedObjects(...groups) {
-  const seenObjects = new Set();
-  return groups.flat().filter((embeddedObject) => {
-    const contentUri = embeddedObject?.imageProperties?.contentUri;
-    if (!contentUri || seenObjects.has(embeddedObject)) return false;
-    seenObjects.add(embeddedObject);
-    return true;
-  });
-}
-
-/** Réutilise les images à jour ou les télécharge depuis Google Docs, puis actualise leur index. */
-async function documentInlineImages(file, documentPath) {
-  const existing = previousEmbeddedImages[file.id];
-  if (
-    existing?.version === embeddedImagesMetadataVersion
-    && existing.modifiedTime === file.modifiedTime
-    && Array.isArray(existing.images)
-  ) {
-    if (await cachedImagesAreAvailable(existing.images)) {
-      nextEmbeddedImages[file.id] = existing;
-      return existing.images;
-    }
-  }
-
-  const response = await driveRequest(
-    `https://docs.googleapis.com/v1/documents/${encodeURIComponent(file.id)}?includeTabsContent=true`,
-  );
-  const document = await response.json();
-  const tabs = documentTabs(document);
-  const inlineObjects = tabs.flatMap((tab) => inlineObjectIds(tab.body?.content)
-    .map((objectId) => tab.inlineObjects?.[objectId]?.inlineObjectProperties?.embeddedObject));
-  // Images with a text-wrapping layout are positioned objects rather than
-  // inline objects. Google Markdown can omit their reference entirely.
-  const positionedObjects = tabs.flatMap((tab) => Object.values(tab.positionedObjects || {})
-    .map((object) => object.positionedObjectProperties?.embeddedObject));
-  // Header/footer images are not part of body.content. Keep them as a final
-  // fallback too, so fixed or anchored images can never disappear from export.
-  const auxiliaryInlineObjects = tabs.flatMap((tab) => Object.values(tab.inlineObjects || {})
-    .map((object) => object.inlineObjectProperties?.embeddedObject));
-  const embeddedObjects = uniqueEmbeddedObjects(inlineObjects, positionedObjects, auxiliaryInlineObjects);
-  console.log(`Found ${inlineObjects.length} inline, ${positionedObjects.length} positioned, and ${auxiliaryInlineObjects.length} auxiliary image object(s) in ${file.name}.`);
-  const images = [];
-
-  for (const embeddedObject of embeddedObjects) {
-    const contentUri = embeddedObject?.imageProperties?.contentUri;
-    if (!contentUri) continue;
-    const imageResponse = await driveRequest(contentUri);
-    const extension = embeddedImageExtension(imageResponse.headers.get("content-type"));
-    const image = await cacheEmbeddedImage(
-      Buffer.from(await imageResponse.arrayBuffer()),
-      extension
-    );
-    images.push({
-      ...image,
-      alt: markdownAltText(embeddedObject.description || embeddedObject.title),
-    });
-  }
-
-  nextEmbeddedImages[file.id] = { version: embeddedImagesMetadataVersion, modifiedTime: file.modifiedTime, images };
-  return images;
-}
-
-/** Supprime les fichiers image qui ne sont plus référencés par les documents synchronisés. */
-async function removeUnusedEmbeddedImages(directory, activePaths) {
-  let entries;
-  try {
-    entries = await readdir(directory, { withFileTypes: true });
-  } catch (error) {
-    if (error.code === "ENOENT") return;
-    throw error;
-  }
-  for (const entry of entries) {
-    const destination = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      await removeUnusedEmbeddedImages(destination, activePaths);
-      continue;
-    }
-    if (!entry.isFile()) continue;
-    const relativePath = path.relative(embeddedImagesDirectory, destination).split(path.sep).join("/");
-    if (!activePaths.has(relativePath)) await rm(destination, { force: true });
-  }
-}
-
-/** Conserve l'en-tête YAML existant ou en crée un depuis le tableau du document. */
-function withFrontMatter(document, markdown, folderTags = []) {
-  markdown = markdown.trimStart();
-  const tableFrontMatter = extractLeadingTableFrontMatter(markdown, arrayFields);
-  if (frontmatterBoardForced && !tableFrontMatter) return null;
-
-  // A table deliberately authored in the document is authoritative. The
-  // repository registry is only a fallback for documents without front matter.
-  const metadata = tableFrontMatter?.metadata || contentMetadata[document.id] || {};
-  const body = tableFrontMatter?.markdown || markdown;
-  return `${generatedFrontMatter(document, metadata, folderTags)}${body.trimEnd()}`;
-}
-
 /** Crée le dossier parent si besoin, puis écrit le contenu du fichier. */
 async function writeContentFile(destination, nextContent) {
   const nextBuffer = Buffer.isBuffer(nextContent) ? nextContent : Buffer.from(nextContent);
   await mkdir(path.dirname(destination), { recursive: true });
   await writeFile(destination, nextBuffer);
   console.log(`Wrote ${destination}`);
-
 }
 
 /** Réutilise le cache si la date ou le checksum correspond ; télécharge sinon et met à jour l'index. */
@@ -519,30 +281,6 @@ function unusedPath(relativePath, fallbackPath, usedPaths) {
   return pathToUse;
 }
 
-/** Exporte un Google Doc, prépare ses métadonnées et ses images, puis écrit le Markdown. */
-async function syncWorkspaceDocument(file, relativeDirectory, safeName, usedPaths) {
-  const sourceRelativePath = path.join(relativeDirectory, `${safeName}.md`);
-  const relativePath = unusedPath(
-    flattenPath(sourceRelativePath),
-    path.join(relativeDirectory, `${safeName}-${file.id.slice(-8)}.md`),
-    usedPaths,
-  );
-  const embeddedImages = await documentInlineImages(file, relativePath);
-  const sourceMarkdown = await getCachedDriveContent(file, relativePath, "Google Doc", () => exportMarkdown(file.id));
-  const mappedMarkdown = replaceCodeFenceLanguages(cleanGoogleMarkdown(sourceMarkdown), codeMappings);
-  const markdown = withFrontMatter(
-    file,
-    moveComponentAfterFirstHeading(mappedMarkdown, "three-shader-card"),
-    flattenFolderTags(sourceRelativePath),
-  );
-  if (markdown === null) return console.log(`Ignored ${relativePath}: no leading metadata table.`);
-  const content = rewriteEmbeddedImageLinks(markdown, embeddedImages, {
-    imageUrl: (image) => `${baseUrl}/assets/${image.relativePath}`,
-    basePath: baseUrl,
-  });
-  await writeContentFile(insideContent(relativePath), content);
-}
-
 /** Télécharge ou réutilise un fichier Drive ordinaire, puis le copie dans content/. */
 async function syncRegularFile(file, relativeDirectory, safeName, usedPaths) {
   const relativePath = unusedPath(
@@ -557,35 +295,37 @@ async function syncRegularFile(file, relativeDirectory, safeName, usedPaths) {
 /** Classe l'entrée Drive pour choisir le traitement adapté à son type MIME. */
 function driveEntryKind(file) {
   if (file.mimeType === googleFolderMimeType) return "folder";
-  if (googleDocsEnabled && file.mimeType === googleDocsModule.mimeType) return "document";
+  if (file.mimeType === googleDocsMimeType) return "document";
   return file.mimeType?.startsWith("application/vnd.google-apps.") ? "workspace" : "file";
 }
 
 /** Entre dans un dossier Drive, sauf s'il est déjà géré séparément par rclone. */
-async function visitDriveFolder({ file, relativeDirectory, safeName, usedPaths, sourceDirectory }) {
+async function visitDriveFolder({ file, relativeDirectory, safeName, usedPaths, sourceDirectory, pendingDocs }) {
   const folderPath = path.join(relativeDirectory, safeName).split(path.sep).join("/");
   const sourceFolderPath = path.posix.join(sourceDirectory, file.name);
   if (cachedFolders.has(sourceFolderPath)) {
     console.log(`Skipping content sync for rclone-cached folder ${folderPath}`);
     return;
   }
-  await syncFolder(file.id, folderPath, usedPaths, sourceFolderPath);
+  await syncFolder(file.id, folderPath, usedPaths, sourceFolderPath, pendingDocs);
 }
 
-const driveEntryVisitors = Object.freeze({
-  folder: visitDriveFolder,
-  document: ({ file, relativeDirectory, safeName, usedPaths }) => syncWorkspaceDocument(file, relativeDirectory, safeName, usedPaths),
-  workspace: ({ file }) => console.warn(`Skipped unsupported Google Workspace file: ${file.name} (${file.mimeType})`),
-  file: ({ file, relativeDirectory, safeName, usedPaths }) => syncRegularFile(file, relativeDirectory, safeName, usedPaths),
-});
-
-/** Parcourt les enfants du dossier dans l'ordre, puis traite chaque fichier ou sous-dossier. */
-async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceDirectory = "") {
+/** Parcourt les enfants du dossier dans l'ordre, puis traite chaque fichier ou sous-dossier.
+ *  Les Google Docs sont accumulés dans pendingDocs pour traitement différé via run(). */
+async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceDirectory = "", pendingDocs) {
   for (const file of await listFolder(currentFolderId)) {
     const kind = driveEntryKind(file);
     const isRegularFile = kind === "file";
     const safeName = safeSegment(file.name, file.id, isRegularFile);
-    await driveEntryVisitors[kind]({ file, relativeDirectory, safeName, usedPaths, sourceDirectory });
+    if (kind === "document") {
+      pendingDocs.push({ file, relativeDirectory, safeName, usedPaths });
+    } else if (kind === "folder") {
+      await visitDriveFolder({ file, relativeDirectory, safeName, usedPaths, sourceDirectory, pendingDocs });
+    } else if (kind === "workspace") {
+      console.warn(`Skipped unsupported Google Workspace file: ${file.name} (${file.mimeType})`);
+    } else {
+      await syncRegularFile(file, relativeDirectory, safeName, usedPaths);
+    }
   }
 }
 
@@ -623,7 +363,7 @@ async function saveFileCache() {
 }
 
 /** Nettoie les images inutilisées puis enregistre leur index. */
-async function saveImageCache() {
+async function saveImageCache(nextEmbeddedImages) {
   await mkdir(embeddedImagesDirectory, { recursive: true });
   await removeUnusedEmbeddedImages(
     embeddedImagesDirectory,
@@ -665,9 +405,24 @@ async function prepareBuildContent() {
 async function main() {
   await prepareContentDirectory();
   await mkdir(contentDirectory, { recursive: true });
-  await syncFolder(folderId, "", new Set());
+
+  const pendingDocs = [];
+  await syncFolder(folderId, "", new Set(), "", pendingDocs);
+
+  const { nextEmbeddedImages } = await runGoogleDocs(pendingDocs, {
+    driveRequest,
+    writeContentFile,
+    insideContent,
+    getCachedDriveContent,
+    flattenPath,
+    flattenFolderTags,
+    unusedPath,
+    contentMetadata,
+    arrayFields,
+  });
+
   await saveFileCache();
-  await saveImageCache();
+  await saveImageCache(nextEmbeddedImages);
   await prepareBuildContent();
   console.log("Google Drive content synchronization complete.");
 }

@@ -1,40 +1,30 @@
-// Small, deliberately bounded glTF profile: one UV mesh with a LINEAR weights clip.
-// The authoring tool owns the motion; this module samples its exported morphs.
+import { readGlbDocument, bakedPrimitive, requireGltf } from '../gltf/document.js';
+import { createAccessorReader, validateTriangleGeometry } from '../gltf/accessors.js';
+function readTimeline(json, read, targetCount) {
+  const clip = json.animations?.[0], channel = clip?.channels?.[0];
+  const sampler = clip?.samplers?.[channel?.sampler];
+  requireGltf(clip?.channels.length === 1 && channel.target.node === 0, 'Expected one animation channel');
+  requireGltf(channel.target.path === 'weights' && sampler?.interpolation === 'LINEAR', 'Expected a LINEAR morph weights clip');
+  const times = read(sampler.input, 'SCALAR', 5126, Float32Array, 1);
+  const weights = read(sampler.output, 'SCALAR', 5126, Float32Array, 1);
+  requireGltf(times.length >= 2 && !times.some((time, index) => index > 0 && time <= times[index - 1]), 'Invalid morph timeline');
+  requireGltf(weights.length === times.length * targetCount, 'Invalid morph weight count');
+  return { times, weights, duration: times.at(-1) - times[0] };
+}
+// Authoring owns the poses; the standalone engine validates and samples them.
 export function parseMorphAnimation(buffer) {
-  const view = new DataView(buffer);
-  if (buffer.byteLength < 28 || view.getUint32(0, true) !== 0x46546c67 || view.getUint32(4, true) !== 2 || view.getUint32(8, true) !== buffer.byteLength) throw new Error("Invalid animated GLB header");
-  let json, binary;
-  for (let offset = 12; offset < buffer.byteLength;) {
-    if (offset + 8 > buffer.byteLength) throw new Error("Invalid GLB chunk");
-    const size = view.getUint32(offset, true), type = view.getUint32(offset + 4, true);
-    offset += 8;
-    if (size % 4 || offset + size > buffer.byteLength) throw new Error("Invalid GLB range");
-    if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, offset, size)));
-    if (type === 0x004e4942) binary = buffer.slice(offset, offset + size);
-    offset += size;
-  }
-  if (json?.asset?.version !== "2.0" || !binary || json.extensionsRequired?.length || json.buffers?.length !== 1 || json.buffers[0].uri) throw new Error("Unsupported animated GLB");
-  const primitive = json.meshes?.[0]?.primitives?.[0];
-  if (json.meshes?.length !== 1 || json.meshes[0].primitives.length !== 1 || (primitive?.mode ?? 4) !== 4 || json.nodes?.length !== 1 || json.nodes[0].mesh !== 0 || ["matrix", "translation", "rotation", "scale", "skin"].some(key => key in json.nodes[0])) throw new Error("Animated mesh transforms must be baked");
-  function read(index, type, componentType, ArrayType, components) {
-    const entry = json.accessors?.[index], range = json.bufferViews?.[entry?.bufferView];
-    if (!entry || !range || entry.type !== type || entry.componentType !== componentType || entry.sparse || entry.normalized || range.buffer !== 0 || !Number.isInteger(entry.count) || entry.count < 1) throw new Error("Unsupported animated accessor");
-    const packed = components * ArrayType.BYTES_PER_ELEMENT, stride = range.byteStride || packed, start = (range.byteOffset || 0) + (entry.byteOffset || 0);
-    if (stride < packed || start % ArrayType.BYTES_PER_ELEMENT || stride % ArrayType.BYTES_PER_ELEMENT || start + (entry.count - 1) * stride + packed > (range.byteOffset || 0) + range.byteLength || start + (entry.count - 1) * stride + packed > binary.byteLength) throw new Error("Invalid animated accessor range");
-    const data = new ArrayType(entry.count * components);
-    for (let i = 0; i < entry.count; i++) data.set(new ArrayType(binary, start + i * stride, components), i * components);
-    if (!data.every(Number.isFinite)) throw new Error("Non-finite animation data");
-    return data;
-  }
-  const vector = index => read(index, "VEC3", 5126, Float32Array, 3);
-  const positions = vector(primitive.attributes.POSITION), normals = vector(primitive.attributes.NORMAL), uv = read(primitive.attributes.TEXCOORD_0, "VEC2", 5126, Float32Array, 2), indices = read(primitive.indices, "SCALAR", 5123, Uint16Array, 1);
+  const document = readGlbDocument(buffer), primitive = bakedPrimitive(document.json);
+  const read = createAccessorReader(document);
+  const vector = index => read(index, 'VEC3', 5126, Float32Array, 3);
+  const positions = vector(primitive.attributes.POSITION), normals = vector(primitive.attributes.NORMAL);
+  const uv = read(primitive.attributes.TEXCOORD_0, 'VEC2', 5126, Float32Array, 2);
+  const indices = read(primitive.indices, 'SCALAR', 5123, Uint16Array, 1);
+  validateTriangleGeometry(positions, normals, indices);
+  requireGltf(uv.length / 2 === positions.length / 3, 'Invalid morph UV count');
   const targets = primitive.targets?.map(target => ({ positions: vector(target.POSITION), normals: vector(target.NORMAL) }));
-  if (!targets?.length || targets.length > 32 || normals.length !== positions.length || uv.length / 2 !== positions.length / 3 || indices.length % 3 || indices.some(index => index >= positions.length / 3) || targets.some(target => target.positions.length !== positions.length || target.normals.length !== normals.length)) throw new Error("Invalid animated morph geometry");
-  const clip = json.animations?.[0], channel = clip?.channels?.[0], sampler = clip?.samplers?.[channel?.sampler];
-  if (clip?.channels.length !== 1 || channel.target.node !== 0 || channel.target.path !== "weights" || sampler?.interpolation !== "LINEAR") throw new Error("Expected a LINEAR morph weights clip");
-  const times = read(sampler.input, "SCALAR", 5126, Float32Array, 1), weights = read(sampler.output, "SCALAR", 5126, Float32Array, 1);
-  if (times.length < 2 || times.some((time, index) => index > 0 && time <= times[index - 1]) || weights.length !== times.length * targets.length) throw new Error("Invalid animated morph timeline");
-  return { gltf: json, positions, normals, uv, indices, targets, times, weights, duration: times.at(-1) - times[0] };
+  requireGltf(targets?.length > 0 && targets.length <= 32, 'Expected 1–32 morph targets');
+  requireGltf(!targets.some(target => target.positions.length !== positions.length || target.normals.length !== normals.length), 'Invalid morph target geometry');
+  return { gltf: document.json, positions, normals, uv, indices, targets, ...readTimeline(document.json, read, targets.length) };
 }
 
 export function sampleMorphAnimation(asset, progress, positions, normals) {

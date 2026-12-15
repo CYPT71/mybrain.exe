@@ -1,8 +1,6 @@
-import { mountWebGlContext } from "../engine/webgl/webgl-contexts.js";
-import { loadGlsl } from "../engine/resources/glsl-loader.js";
-import { webglPixelRatio } from "./webgl-budget.js";
-import { registerWebGlScene, isWebGlSceneActive, renderWebGlScene, webGlContextLost, webGlContextRestored } from "./webgl-registry.js";
-import { createWebGlProgram, createWebGlBuffer, bindWebGlPosition, resizeWebGlCanvas, destroyWebGlResources } from "../engine/webgl/webgl-utils.js";
+import { mountWebGlContext, loadGlsl, createWebGlProgram, createWebGlBuffer, bindWebGlPosition, resizeWebGlCanvas, destroyWebGlResources } from "@/engine/index.js";
+import { webglPixelRatio } from "@/scene/webgl-budget.js";
+import { registerWebGlScene, isWebGlSceneActive, renderWebGlScene, webGlContextLost, webGlContextRestored } from "@/scene/webgl-registry.js";
 
 const id = "living-room";
 const motion = matchMedia("(prefers-reduced-motion: reduce)");

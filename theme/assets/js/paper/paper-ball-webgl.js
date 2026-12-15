@@ -1,9 +1,7 @@
-import { mountWebGlContext } from "../engine/webgl/webgl-contexts.js";
-import { loadPaperBallMesh } from "./glb-mesh.js";
-import { loadGlsl } from "../engine/resources/glsl-loader.js";
-import { webglPixelRatio } from "../scene/webgl-budget.js";
-import { registerWebGlScene, renderWebGlScene, webGlContextLost, webGlContextRestored } from "../scene/webgl-registry.js";
-import { createWebGlProgram, createWebGlBuffer, bindWebGlPosition, resizeWebGlCanvas, destroyWebGlResources } from "../engine/webgl/webgl-utils.js";
+import { mountWebGlContext, loadGlsl, createWebGlProgram, createWebGlBuffer, bindWebGlPosition, resizeWebGlCanvas, destroyWebGlResources } from "@/engine/index.js";
+import { loadPaperBallMesh } from "@/paper/glb-mesh.js";
+import { webglPixelRatio } from "@/scene/webgl-budget.js";
+import { registerWebGlScene, renderWebGlScene, webGlContextLost, webGlContextRestored } from "@/scene/webgl-registry.js";
 
 let nextBallId = 0;
 export function createCrumpledBallRenderer(root) {

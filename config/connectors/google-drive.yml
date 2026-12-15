@@ -1,0 +1,68 @@
+# ── Google Drive ──────────────────────────────────────────────────────────────
+# Connecteur principal : traverse Google Drive, télécharge les fichiers et
+# délègue l'export des Google Docs à google-docs.yml.
+# Variables d'environnement requises :
+#   GOOGLE_DRIVE_FOLDER_ID          — identifiant du dossier racine Drive
+#   GOOGLE_SERVICE_ACCOUNT_JSON     — clé du compte de service (Actions)
+#   GOOGLE_DRIVE_REPLACE_CONTENT    — "true" pour reconstruire content/ (optionnel)
+
+# ── Activation ────────────────────────────────────────────────────────────────
+# false : désactive entièrement la synchronisation (Drive + Docs + images).
+enabled: true
+
+# ── Authentification ──────────────────────────────────────────────────────────
+auth:
+  # service-account : pour GitHub Actions (clé dans GOOGLE_SERVICE_ACCOUNT_JSON)
+  # oauth2          : pour usage interactif local
+  type: service-account
+
+# ── Structure des dossiers ────────────────────────────────────────────────────
+flatten:
+  # Chemins préservés tels quels dans content/ (pas d'aplatissement).
+  exclude:
+    - images/
+  # true : ajouter les sous-dossiers supprimés comme tags frontmatter.
+  tag-accordingly: true
+
+# ── Cache rclone ──────────────────────────────────────────────────────────────
+cache:
+  # Dossiers synchronisés par rclone plutôt que par ce script.
+  # Ces dossiers sont copiés depuis .cache/google-drive/folders/ au moment du build.
+  folders:
+    - images/
+
+# ── Images embarquées ─────────────────────────────────────────────────────────
+images:
+  compress:
+    # Stratégie de compression appliquée aux images téléchargées :
+    #   size      — limite stricte en kilo-octets (paramètre : max-kb)
+    #   quality   — qualité cible en % (paramètre : quality, 0–100)
+    #   threshold — seuil de réduction automatique (paramètre : threshold, 0.0–1.0)
+    strategy: size
+    max-kb: 300
+    quality: 80
+    threshold: 0.85
+
+# ── PDF ───────────────────────────────────────────────────────────────────────
+pdf:
+  # false : conserver le PDF d'origine sans recompression.
+  compress: false
+  trim:
+    # Numéro de la première page à inclure (1 = début du fichier).
+    start: 1
+    # Numéro de la dernière page ; null = jusqu'à la fin du fichier.
+    end: null
+
+# ── Sauvegarde ────────────────────────────────────────────────────────────────
+backup:
+  # Stratégie appliquée avant tout écrasement de content/ :
+  #   git  — commit automatique des fichiers Markdown existants
+  #   none — aucune sauvegarde (risque de perte si le script échoue)
+  markdown: none
+
+# ── Release GitHub ────────────────────────────────────────────────────────────
+release:
+  # true : créer une GitHub Release taguée après chaque synchronisation réussie.
+  enabled: false
+  # Préfixe du tag de release (ex. "sync-" → "sync-2024-01-15T10:30:00Z").
+  tag-prefix: "sync-"

@@ -1,4 +1,4 @@
-import { createPageTexture } from './reader-page-texture.js';
+import { createPageTexture } from '@/editorial/reader-page-texture.js';
 
 // A GLB describes geometry/UVs. Editorial content is a runtime parameter: its
 // texture is sampled on the moving vertices, never positioned over the model.

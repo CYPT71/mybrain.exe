@@ -1,151 +1,58 @@
-import { pageFontsReady } from '../shared/async-deadline.js';
-import { createGlbPageContent } from "../editorial/glb-page-content.js";
-import { animationTiming } from "../shared/animation-timing.js";
-import { createPageCurlRenderer, getPageTurnParameters, preparePageTurn } from "./reader-page-curl-webgl.js";
+import { findTurnTarget } from '@/reader/turn-target.js';
+import { createTurnLeaf,createTurnStack } from '@/reader/turn-leaf.js';
+import { settleWithin } from '@/shared/async-deadline.js';
+import { pageFontsReady } from '@/shared/async-deadline.js';
+import { createGlbPageContent } from "@/editorial/glb-page-content.js";
+import { animationTiming } from "@/shared/animation-timing.js";
+import { createPageCurlRenderer, getPageTurnParameters, preparePageTurn } from "@/reader/reader-page-curl-webgl.js";
 export function createReaderTurn({ getContent, state, onChange, getPageParameters=()=>({}) }) {
 let pageTurnInProgress = false;
 let preparing = false, preparationTicket = 0;
 let pageTurnTimer;
 let cancelPageTurn;
+let captureController;
 const pageTurnDuration = animationTiming.pageTurn;
-let nextCloneId=0;
-function cloneTurnLeafNode(node) {
-  const clone=node.cloneNode(true);
-  if(!(clone instanceof Element))return clone;
-  const elements=[clone,...clone.querySelectorAll('*')];
-  const references=new Map(),prefix=`reader-leaf-${++nextCloneId}-`;
-  for(const element of elements){
-    if(!element.id)continue;
-    if(element.namespaceURI==='http://www.w3.org/2000/svg' || element.closest('svg')){
-      references.set(element.id,prefix+element.id);element.id=prefix+element.id;
-    }else element.removeAttribute('id');
-  }
-  for(const element of elements){
-    for(const attribute of [...element.attributes]){
-      if(attribute.name==='id')continue;
-      let value=attribute.value;
-      for(const [oldId,newId] of references)value=value.replaceAll(`#${oldId}`,`#${newId}`);
-      if(value!==attribute.value)element.setAttribute(attribute.name,value);
-    }
-    if(element.matches('svg style')){
-      for(const [oldId,newId] of references)element.textContent=element.textContent.replaceAll(`#${oldId}`,`#${newId}`);
-    }
-    if(element.matches('a,button,input,select,textarea,[tabindex]'))element.setAttribute('tabindex','-1');
-  }
-  return clone;
-}
-
-function createTurnLeafFace(faceClass, sourcePage) {
-  const face = document.createElement("div");
-  face.className = `reader-turn-leaf-face ${faceClass}`;
-  // The landing face must share the static page's paper, gutter and padding.
-  const paper = getComputedStyle(sourcePage);
-  for (const property of ['background', 'box-shadow', 'padding', 'border-radius']) face.style.setProperty(property, paper.getPropertyValue(property));
-  const sourceContent = sourcePage?.querySelector(".reader-page-content");
-  const sourceFooter = sourcePage?.querySelector(".reader-page-footer");
-  const content = document.createElement("div");
-  content.className = "reader-turn-leaf-content";
-  if (sourceContent) content.append(...[...sourceContent.childNodes].map(cloneTurnLeafNode));
-  face.append(content);
-  if (sourceFooter) {
-    const footer = sourceFooter.cloneNode(true);
-    footer.removeAttribute("id");
-    face.append(footer);
-  }
-  return face;
-}
-
-function navigateReaderSpread(direction, { onComplete, instant = false } = {}) {
-  const readerPages = getContent()?.querySelector(".reader-pages");
-  if (!readerPages) return;
-
+async function navigateReaderSpread(direction, { onComplete, instant = false } = {}) {
   if (pageTurnInProgress) return;
-  const spreads = [...readerPages.querySelectorAll(":scope > .reader-spread")];
-  if (!spreads.length) return;
-  const targetIndex = Math.max(0, Math.min(spreads.length - 1, state.index + direction));
-  if (targetIndex === state.index) { onComplete?.(); return; }
-
-  const currentSpread = spreads[state.index];
-  const targetSpread = spreads[targetIndex];
-  if (!currentSpread || !targetSpread) return;
-  const turnsForward = direction > 0;
-  const singlePage = readerPages.dataset.layout === "single";
-  const turningPage = currentSpread.querySelector(
-    singlePage ? ".reader-page:not(.reader-page--blank)" : turnsForward ? ".reader-page--right:not(.reader-page--blank)" : ".reader-page--left:not(.reader-page--blank)",
-  );
-  const landingPage = targetSpread.querySelector(
-    singlePage ? ".reader-page:not(.reader-page--blank)" : turnsForward ? ".reader-page--left:not(.reader-page--blank)" : ".reader-page--right:not(.reader-page--blank)",
-  );
-  if (!turningPage || !landingPage) return;
-
+  const target=findTurnTarget(getContent(),state.index,direction,onComplete);
+  if (!target) return;
+  const { readerPages,spreads,targetIndex,currentSpread,targetSpread,turnsForward,singlePage,turningPage,landingPage }=target;
   const pagesBounds = readerPages.getBoundingClientRect();
   const pageBounds = turningPage.getBoundingClientRect();
-  const leaf = document.createElement("div");
-  leaf.className = `reader-turn-leaf reader-turn-leaf--${turnsForward ? "forward" : "backward"}`;
-  leaf.setAttribute("aria-hidden", "true");
-  leaf.style.left = `${pageBounds.left - pagesBounds.left}px`;
-  leaf.style.top = `${pageBounds.top - pagesBounds.top}px`;
-  leaf.style.width = `${pageBounds.width}px`;
-  leaf.style.height = `${pageBounds.height}px`;
-  const reduced = instant || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced=instant || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const parameters=getPageTurnParameters(getPageParameters());
-  const stackSize = reduced ? 0 : Math.min(4, Math.abs(targetIndex - state.index) - 1);
-  leaf.style.setProperty("--reader-turn-duration", `${stackSize ? parameters.chapterDurationMs : parameters.durationMs}ms`);
-  leaf.style.animationDuration = `${stackSize ? parameters.chapterDurationMs : parameters.durationMs}ms`;
-  if (stackSize) leaf.classList.add("reader-turn-leaf--jump");
-  const front = createTurnLeafFace("reader-turn-leaf-face--front", turningPage);
-  const back = createTurnLeafFace("reader-turn-leaf-face--back", landingPage);
-  leaf.append(front, back);
-
-  // Snapshot before hiding/transforming the source. Sample the actual spread
-  // passed by each leaf, including its verso, rather than fanning blank paper.
-  const sheetContents=[];
+  const stackSize=reduced ? 0 : Math.min(4,Math.abs(targetIndex-state.index)-1);
+  const { leaf,front,back }=createTurnLeaf({turnsForward,pageBounds,pagesBounds,stackSize,parameters,turningPage,landingPage});
+  const capture = captureController = new AbortController();
+  const ticket = ++preparationTicket;
+  preparing = true;
+  if (ticket !== preparationTicket || !readerPages.isConnected) return;
+  preparing = false;
   targetSpread.classList.add('is-underlay');
-  if(!reduced){
-    const sourceIndex=state.index;
-    const spreadPage=(spread,front)=>spread.querySelector(singlePage ? '.reader-page' : front === turnsForward ? '.reader-page--right' : '.reader-page--left');
-    for(let sheet=0;sheet<=stackSize;sheet++){
-      const fromIndex=sourceIndex+Math.round((targetIndex-sourceIndex)*sheet/(stackSize+1));
-      const toIndex=sourceIndex+Math.round((targetIndex-sourceIndex)*(sheet+1)/(stackSize+1));
-      const from=spreads[fromIndex],to=spreads[toIndex];
-      const temporarilyVisible=[...new Set([from,to])].filter(spread=>!spread.classList.contains('is-active')&&!spread.classList.contains('is-underlay'));
-      temporarilyVisible.forEach(spread=>spread.classList.add('is-underlay'));
-      sheetContents.push([createGlbPageContent(spreadPage(from,true), {faceBudget:2*(stackSize+1)}),createGlbPageContent(spreadPage(to,false), {faceBudget:2*(stackSize+1)})]);
-      temporarilyVisible.forEach(spread=>spread.classList.remove('is-underlay'));
-    }
-  }
   pageTurnInProgress = true;
   currentSpread.classList.remove("is-active");
   currentSpread.classList.add(turnsForward ? "is-turning-forward" : "is-turning-backward");
   turningPage.classList.add("is-turn-source");
+  leaf.style.animationPlayState = 'paused';
+  for (const face of [front, back]) face.style.animationPlayState = 'paused';
   readerPages.append(leaf);
-  const curlRenderer = reduced ? null : createPageCurlRenderer(leaf, turnsForward, { pages: readerPages, turningPage, landingPage, stackSize, sheetContents, pageParameters:parameters });
+  const curlRenderer = reduced ? null : createPageCurlRenderer(leaf, turnsForward, { pages: readerPages, turningPage, landingPage, stackSize, pageParameters:parameters });
+  if (curlRenderer?.ready) await settleWithin(curlRenderer.ready, 2000, false).catch(() => false);
+  if (capture.signal.aborted || ticket !== preparationTicket || !readerPages.isConnected) {
+    curlRenderer?.destroy(); leaf.remove();
+    targetSpread.classList.remove('is-underlay'); turningPage.classList.remove('is-turn-source');
+    currentSpread.classList.remove('is-turning-forward', 'is-turning-backward');
+    currentSpread.classList.add('is-active'); pageTurnInProgress=false;
+    return;
+  }
+  // Hide the DOM landing page to prevent double-image with WebGL back face during animation.
+  if (curlRenderer && landingPage) landingPage.style.visibility = 'hidden';
+  leaf.style.animationPlayState = 'running';
+  for (const face of [front, back]) face.style.animationPlayState = 'running';
   const startedAt = performance.now();
   const animation = leaf.getAnimations().find(entry => entry.effect?.target === leaf);
   const duration = Number(animation?.effect.getComputedTiming().duration) || pageTurnDuration;
-  const stack = [];
-  for (let index = 1; index <= stackSize; index++) {
-    const sheet = document.createElement("div");
-    sheet.className = `reader-turn-leaf reader-turn-leaf--stack reader-turn-leaf--${turnsForward ? "forward" : "backward"}`;
-    sheet.setAttribute("aria-hidden", "true");
-    sheet.style.cssText = leaf.style.cssText;
-    sheet.style.setProperty("--stack-order", String(index));
-    sheet.style.setProperty("--reader-turn-duration", `${Math.max(1, duration - 80)}ms`);
-    sheet.style.animationDuration = `${Math.max(1, duration - 80)}ms`;
-    sheet.style.animationDelay = `${index * 18}ms`;
-    sheet.style.top = `${pageBounds.top - pagesBounds.top + index * .7}px`;
-    for (const side of ["front", "back"]) {
-      const face = document.createElement("div");
-      face.className = `reader-turn-leaf-face reader-turn-leaf-face--${side}`;
-      face.style.animationDelay = sheet.style.animationDelay;
-      face.style.background = getComputedStyle(turningPage).background;
-      const printed=sheetContents[index]?.[side==='front'?0:1];
-      if(printed){face.style.padding='0';printed.classList.add('reader-turn-print');face.append(printed);}
-      sheet.append(face);
-    }
-    readerPages.insertBefore(sheet, leaf);
-    stack.push(sheet);
-  }
+  const stack=createTurnStack({leaf,stackSize,duration,pageBounds,pagesBounds,turnsForward,turningPage,sheetContents:undefined,readerPages});
   let curlFrame;
   const animateCurl = (now) => {
     const progress = Math.min(1, (now - startedAt) / duration);
@@ -160,6 +67,7 @@ function navigateReaderSpread(direction, { onComplete, instant = false } = {}) {
     if (settled) return;
     settled = true;
     cancelPageTurn = undefined;
+    if (landingPage) landingPage.style.visibility = '';
     window.clearTimeout(pageTurnTimer);
     window.cancelAnimationFrame(curlFrame);
     curlRenderer?.destroy();
@@ -202,6 +110,7 @@ function navigateReaderSpread(direction, { onComplete, instant = false } = {}) {
 
 function cancel() {
   preparationTicket++; preparing = false;
+  captureController?.abort();
   cancelPageTurn?.();
 }
 async function requestTurn(direction, options = {}) {
@@ -216,7 +125,7 @@ async function requestTurn(direction, options = {}) {
     preparing = false;
     if (!getContent()?.isConnected) return;
   }
-  navigateReaderSpread(direction, options);
+  return navigateReaderSpread(direction, options);
 }
 return { turn: requestTurn, jump(index, options) {
   cancel();

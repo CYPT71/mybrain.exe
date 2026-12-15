@@ -1,5 +1,5 @@
-import {createAnimatedProp} from '../scene/animated-prop-webgl.js';
-import {createCoverTexture} from '../books/book-appearance.js';
+import {createAnimatedProp} from '@/scene/animated-prop-webgl.js';
+import {createCoverTexture} from '@/books/book-appearance.js';
 const root=document.querySelector('[data-lost-book]');
 if(root){
   const messages=['Trouvé : une chaussette. Toujours pas la page.','Un dragon a emprunté ce tome. Sans sa carte.','Rayon 4, étagère 0, livre 4 : le vide intersidéral.','Le classement alphabétique a pris un jour de congé.'];

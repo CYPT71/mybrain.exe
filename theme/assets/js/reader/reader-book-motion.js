@@ -1,6 +1,6 @@
-import { animationTiming } from "../shared/animation-timing.js";
-import { createAnimatedProp, prepareAnimatedProp } from '../scene/animated-prop-webgl.js';
-import { createCoverTexture } from '../books/book-appearance.js';
+import { animationTiming } from "@/shared/animation-timing.js";
+import { createAnimatedProp, prepareAnimatedProp } from '@/scene/animated-prop-webgl.js';
+import { createCoverTexture } from '@/books/book-appearance.js';
 prepareAnimatedProp('book').catch(()=>{});
 
 // The same authored cover hinge is played forwards for opening and backwards

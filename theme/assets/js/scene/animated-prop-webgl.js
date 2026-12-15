@@ -1,11 +1,9 @@
-import { webglPixelRatio } from './webgl-budget.js';
-import { createGlbBookContent } from "../editorial/glb-page-content.js";
-import { prepareAnimatedProp, propModelName } from './prop-assets.js';
-import { createMorphMesh } from '../engine/webgl/morph-mesh.js';
-import { mountWebGlContext } from '../engine/webgl/webgl-contexts.js';
-import { registerWebGlScene, renderWebGlScene, webGlContextLost, webGlContextRestored } from './webgl-registry.js';
-import { createWebGlProgram, resizeWebGlCanvas, destroyWebGlResources } from '../engine/webgl/webgl-utils.js';
-export { prepareAnimatedProp } from './prop-assets.js';
+import { createMorphMesh, mountWebGlContext, createWebGlProgram, resizeWebGlCanvas, destroyWebGlResources } from "@/engine/index.js";
+import { webglPixelRatio } from '@/scene/webgl-budget.js';
+import { createGlbBookContent } from "@/editorial/glb-page-content.js";
+import { prepareAnimatedProp, propModelName } from '@/scene/prop-assets.js';
+import { registerWebGlScene, renderWebGlScene, webGlContextLost, webGlContextRestored } from '@/scene/webgl-registry.js';
+export { prepareAnimatedProp } from '@/scene/prop-assets.js';
 let nextId = 0;
 export function createAnimatedProp(root, {model='book', color='#78412e', cover, left, right, pageContent, resources, onError} = {}) {
   const id = `animated-prop-${++nextId}`;

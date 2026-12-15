@@ -1,3 +1,5 @@
+import { createPageSwap } from '@/navigation/page-swap.js';
+import { commitPageNavigation } from '@/navigation/page-commit.js';
 (() => {
   let pending;
   let committedURL = location.href;
@@ -47,23 +49,7 @@
       if (!nextMain) throw new Error("No page content found");
       if (controller.signal.aborted) return;
       const currentMain = document.querySelector("main#main-content");
-      const currentShelf = currentMain.querySelector(".bookcase"), nextShelf = nextMain.querySelector(".bookcase");
-      const librarySwap = Boolean(currentShelf && nextShelf);
-      const swap = () => {
-        if (controller.signal.aborted) return;
-        if (librarySwap) {
-          // Keep the cabinet, its viewport and the material scene in place.
-          // Changing a tag replaces the volumes, never the room around them.
-          currentShelf.replaceChildren(...nextShelf.childNodes);
-          const intro = currentMain.querySelector(".page-intro"), nextIntro = nextMain.querySelector(".page-intro");
-          if (intro && nextIntro) intro.replaceWith(nextIntro);
-          const archive = currentShelf.closest(".archive-page"), nextArchive = nextShelf.closest(".archive-page");
-          if (archive && nextArchive) for (const attribute of ["class", "style"]) {
-            if (nextArchive.hasAttribute(attribute)) archive.setAttribute(attribute, nextArchive.getAttribute(attribute));
-            else archive.removeAttribute(attribute);
-          }
-        } else currentMain.replaceWith(nextMain);
-      };
+      const { librarySwap,swap }=createPageSwap(currentMain,nextMain,controller.signal);
       if (viewTransition && !librarySwap && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches && !filterFocus) {
         const transition = document.startViewTransition(swap);
         await transition.updateCallbackDone;
@@ -71,22 +57,7 @@
         swap();
       }
       if (controller.signal.aborted) return;
-      const currentNavigation = document.querySelector("#main-navigation");
-      const nextNavigation = nextDocument.querySelector("#main-navigation");
-      if (currentNavigation && nextNavigation) currentNavigation.replaceWith(nextNavigation);
-      document.title = nextDocument.title;
-      if (!pop) history[replace ? "replaceState" : "pushState"]({}, "", target);
-      committedURL = location.href;
-      if (!librarySwap) window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-      const main = document.querySelector("main#main-content");
-      main.setAttribute("tabindex", "-1");
-      main.focus({ preventScroll: true });
-      document.dispatchEvent(new CustomEvent("site:navigation"));
-      if (filterFocus) {
-        const filters = document.querySelector('.article-list-filters');
-        if (filters) filters.scrollLeft = filterScroll;
-      }
-      if (filterFocus) [...document.querySelectorAll('.article-filter-chip')].find(link => link.getAttribute('href') === filterFocus)?.focus({ preventScroll: true });
+      committedURL=commitPageNavigation(nextDocument,target,{pop,replace,librarySwap,filterFocus,filterScroll});
     } catch (error) {
       if (pending === controller && (timedOut || !controller.signal.aborted)) {
         if (pop) history.replaceState({}, '', committedURL);

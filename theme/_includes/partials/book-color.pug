@@ -1,4 +1,5 @@
 - const bookColor = resolveBookColor(rawBookColor)
-- const bookCoverColor = bookColor || defaultBookCover(articleTitle)
+- const bookCoverColor = bookColor || defaultBookCover(rawFolderKey || articleTitle)
 - const colorName = bookColorLabel(bookColor)
 - const coverInk = bookCoverInk(bookCoverColor)
+- const coverEdge = bookEdgeColor(bookCoverColor)

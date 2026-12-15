@@ -1,4 +1,4 @@
-import { contextLimits } from "../engine/limits.js";
+import { contextLimits } from "@/engine/index.js";
 // One quality policy for every canvas. A scene may request less, never more.
 const pixelRatioCaps = Object.freeze({
   ambient: 1.25,

@@ -1,21 +1,11 @@
+import { readLibrarySession, saveLibrarySession } from '@/library/session.js';
 (() => {
-  const storageKey = 'mybrain:library-navigation';
-  let saved;
-  try { saved = JSON.parse(sessionStorage.getItem(storageKey)); } catch { /* Storage is optional. */ }
-  const states = new Map();
-  for (const entry of Array.isArray(saved?.states) ? saved.states : []) {
-    if (!Array.isArray(entry) || typeof entry[0] !== 'string') continue;
-    const state = entry[1];
-    if (!state || !Number.isSafeInteger(state.page) || state.page < 0 || typeof state.query !== 'string') continue;
-    states.set(entry[0], { page: state.page, query: state.query, focus: typeof state.focus === 'string' ? state.focus : null, color: typeof state.color === 'string' ? state.color : '', sort: state.sort === 'color' ? 'color' : 'date' });
-  }
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const session=readLibrarySession();
+  const states=session.states;
+  let lastLibrary=session.lastLibrary;
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let teardown;
-  let lastLibrary;
-  try { if (saved?.lastLibrary && new URL(saved.lastLibrary).origin === location.origin) lastLibrary = saved.lastLibrary; } catch { /* Ignore stale state. */ }
-  function save() {
-    try { sessionStorage.setItem(storageKey, JSON.stringify({ states: [...states], lastLibrary })); } catch { /* In-memory state remains usable. */ }
-  }
+  const save=()=>saveLibrarySession(states,lastLibrary);
   function initialize() {
     teardown?.();
     const shelf = document.querySelector('.bookcase');

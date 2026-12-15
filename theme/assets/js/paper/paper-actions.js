@@ -1,6 +1,6 @@
-import { createGlbPageContent } from "../editorial/glb-page-content.js";
-import { animationTiming } from "../shared/animation-timing.js";
-import { createAnimatedProp, prepareAnimatedProp } from "../scene/animated-prop-webgl.js";
+import { createGlbPageContent } from "@/editorial/glb-page-content.js";
+import { animationTiming } from "@/shared/animation-timing.js";
+import { createAnimatedProp, prepareAnimatedProp } from "@/scene/animated-prop-webgl.js";
 prepareAnimatedProp("paper").catch(() => {});
 
 const paperBallDuration = animationTiming.discard;

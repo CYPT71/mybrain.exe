@@ -1,7 +1,7 @@
-import { animationTiming } from "../shared/animation-timing.js";
-import { createGlbPageContent } from '../editorial/glb-page-content.js';
-import { createAnimatedProp, prepareAnimatedProp } from '../scene/animated-prop-webgl.js';
-import { rememberBookCover, createCoverTexture } from './book-appearance.js';
+import { animationTiming } from "@/shared/animation-timing.js";
+import { createGlbPageContent } from '@/editorial/glb-page-content.js';
+import { createAnimatedProp, prepareAnimatedProp } from '@/scene/animated-prop-webgl.js';
+import { rememberBookCover, createCoverTexture } from '@/books/book-appearance.js';
 export const prepareBookJourney = () => prepareAnimatedProp('book');
 
 // Owns only the travelling volume. Navigation and pagination keep their own
@@ -10,6 +10,7 @@ export function createBookJourney(card, { navigate, reducedMotion }) {
   const origin = card.getBoundingClientRect();
   const title = card.querySelector('.book-spine-title')?.textContent || '';
   const author = card.querySelector('.book-spine-author')?.textContent || '';
+  const year = card.querySelector('.book-spine-date')?.textContent || '';
   const overlay = document.createElement('div');
   overlay.className = 'book-journey';
   overlay.setAttribute('aria-hidden', 'true');
@@ -20,7 +21,11 @@ export function createBookJourney(card, { navigate, reducedMotion }) {
   book.style.setProperty('--journey-cover', color);
   rememberBookCover(card.querySelector('a').href, color);
   const face = name => { const element = document.createElement('div'); element.className = `book-journey-${name}`; book.append(element); return element; };
-  face('back'); face('block'); face('edge');
+  const back = face('back'); face('block'); face('edge');
+  const backHeading = document.createElement('strong'); backHeading.textContent = title;
+  const backByline = document.createElement('span'); backByline.textContent = author;
+  if (year) { const backYear = document.createElement('time'); backYear.textContent = year; back.append(backHeading, backByline, backYear); }
+  else back.append(backHeading, backByline);
   const leftPage = face('left-page'), rightPage = face('right-page');
   const cover = face('cover');
   const heading = document.createElement('strong'); heading.textContent = title;

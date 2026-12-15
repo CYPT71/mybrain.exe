@@ -1,4 +1,4 @@
-import { parseGlbMesh } from "../engine/geometry/glb-mesh.js";
+import { parseGlbMesh } from "@/engine/index.js";
 export { parseGlbMesh };
 
 let request;

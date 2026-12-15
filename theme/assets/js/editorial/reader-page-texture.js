@@ -1,13 +1,22 @@
-import { webglBudget, pageTextureRatio } from '../scene/webgl-budget.js';
+import { paintText } from '@/editorial/printed-text.js';
+import { webglBudget, pageTextureRatio } from '@/scene/webgl-budget.js';
 // Keep the real DOM's line positions and font metrics on every moving leaf.
 // This also serves the travelling book; neither animation owns editorial text.
 function capturePageTexture(page, ratio = 1.25, faces = 1) {
+  const debug = typeof localStorage !== 'undefined' && localStorage.getItem('debug-texture') === '1';
   const visibility = page.style.getPropertyValue('visibility');
   const priority = page.style.getPropertyPriority('visibility');
   const masked = getComputedStyle(page).visibility === 'hidden';
+  const pageContent = page.querySelector('.reader-page-content');
+  const contentHidden = !masked && pageContent != null && getComputedStyle(pageContent).visibility === 'hidden';
+  if (debug) {
+    const cs = getComputedStyle(page);
+    console.log('[capturePageTexture] page:', page.className, '| masked:', masked, '| contentHidden:', contentHidden, '| opacity:', cs.opacity, '| transform:', cs.transform, '| spread classes:', page.closest('.reader-spread')?.className);
+  }
   // Resolve real text/SVG styles even when pagination masks an ancestor. Restore
   // the mask synchronously, before the browser can paint the source on screen.
   if (masked) page.style.setProperty('visibility', 'visible', 'important');
+  if (contentHidden) pageContent.style.setProperty('visibility', 'visible', 'important');
   try {
   const canvas = document.createElement('canvas');
   const bounds = page.getBoundingClientRect();
@@ -54,55 +63,7 @@ function capturePageTexture(page, ratio = 1.25, faces = 1) {
       if (visibility) page.style.setProperty('visibility', visibility, priority);
       else page.style.removeProperty('visibility');
     }
-  }
-}
-function paintText(root, ctx, bounds, sourceMasked = false) {
-  // Pagination/transition masks can hide the entire source through an ancestor.
-  // Its semantic ink must still be captured; decorative descendants retain
-  // their own aria-hidden/display filtering below.
-  const inheritedHidden = sourceMasked || getComputedStyle(root).visibility === 'hidden';
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const range = document.createRange();
-  let node;
-  while ((node = walker.nextNode())) {
-    if (!node.textContent.trim() || node.parentElement.closest('script, style, svg title, svg desc')) continue;
-    // An inactive spread is aria-hidden to assistive technology while it is
-    // being sampled. Only decorative descendants inside this page are omitted.
-    const hidden=node.parentElement.closest('[aria-hidden=true]');
-    if(hidden && hidden!==root && root.contains(hidden) && !hidden.classList.contains('reader-page-footer'))continue;
-    const style = getComputedStyle(node.parentElement);
-    if (style.display === 'none' || (style.visibility === 'hidden' && !inheritedHidden) || style.opacity === '0') continue;
-    const svg = node.parentElement.closest('svg');
-    const graphics = svg && (node.parentElement.getScreenCTM ? node.parentElement : node.parentElement.closest('foreignObject') || svg);
-    const matrix = graphics?.getScreenCTM();
-    const scaleX = matrix ? Math.hypot(matrix.a, matrix.b) : 1;
-    const scaleY = matrix ? Math.hypot(matrix.c, matrix.d) : 1;
-    const fontSize = (parseFloat(style.fontSize) || 16) * scaleY;
-    ctx.font = `${style.fontStyle} ${style.fontWeight} ${fontSize}px ${style.fontFamily}`;
-    ctx.fillStyle = style.color; ctx.textBaseline = 'alphabetic';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = style.letterSpacing === 'normal' ? '0px' : `${(parseFloat(style.letterSpacing) || 0) * scaleX}px`;
-    ctx.direction = style.direction; ctx.textAlign = 'left';
-    const paint = (text, box) => {
-      if (box.width <= 0 || box.bottom < bounds.top || box.top > bounds.bottom) return;
-      if (style.textTransform === 'uppercase') text = text.toLocaleUpperCase();
-      else if (style.textTransform === 'lowercase') text = text.toLocaleLowerCase();
-      const metrics = ctx.measureText(text);
-      const ascent = metrics.fontBoundingBoxAscent ?? parseFloat(style.fontSize) * .85;
-      const descent = metrics.fontBoundingBoxDescent ?? parseFloat(style.fontSize) * .2;
-      ctx.fillText(text, box.left - bounds.left, box.top - bounds.top + (box.height - ascent - descent) / 2 + ascent);
-    };
-    for (const match of node.textContent.matchAll(/\S+/g)) {
-      range.setStart(node, match.index); range.setEnd(node, match.index + match[0].length);
-      const rectangles = range.getClientRects();
-      if (rectangles.length === 1) paint(match[0], rectangles[0]);
-      else if (rectangles.length > 1) {
-        let offset = match.index;
-        for (const character of match[0]) {
-          range.setStart(node, offset); range.setEnd(node, offset + character.length);
-          paint(character, range.getBoundingClientRect()); offset += character.length;
-        }
-      }
-    }
+    if (contentHidden) pageContent.style.removeProperty('visibility');
   }
 }
 async function paintSvg(svg, ctx, x, y, width, height) {

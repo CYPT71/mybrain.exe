@@ -1,4 +1,4 @@
-import { loadRuntimeDependency } from '../system/runtime-dependencies.js';
+import { loadRuntimeDependency } from '@/system/runtime-dependencies.js';
 let mermaidPromise;
 
 function loadMermaid() {

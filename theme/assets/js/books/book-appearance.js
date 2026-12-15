@@ -1,5 +1,5 @@
-import { bookCoverInk } from './book-identity.js';
-export { bookCoverInk } from './book-identity.js';
+import { bookCoverInk } from '@/books/book-identity.js';
+export { bookCoverInk } from '@/books/book-identity.js';
 const storageKey='mybrain:book-covers';
 function read(){try{const value=JSON.parse(sessionStorage.getItem(storageKey));return value && typeof value==='object' && !Array.isArray(value) ? value : {};}catch{return {};}}
 export function rememberBookCover(href,color){

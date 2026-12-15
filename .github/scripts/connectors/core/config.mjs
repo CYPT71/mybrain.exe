@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 
 const configFile = "config/main.yml";
+const cachingFile = "config/caching.yml";
 
 /** Compte les espaces en début de ligne pour retrouver les blocs YAML. */
 function indentation(line) {
@@ -23,9 +24,11 @@ export function yamlBlock(source, key) {
   return block.join("\n");
 }
 
-/** Lit une valeur simple de configuration ; renvoie une chaîne ou la valeur de secours. */
+/** Lit une valeur simple de configuration ; renvoie une chaîne ou la valeur de secours.
+ *  Ne correspond qu'aux clés de premier niveau (pas d'indentation) pour éviter de capturer
+ *  une sous-clé homonyme d'un autre bloc (ex. release.enabled ≠ enabled). */
 export function configValue(source, key, fallback = "") {
-  const pattern = new RegExp(`^\\s*${key}:\\s*(.*?)\\s*(?:#.*)?$`, "mi");
+  const pattern = new RegExp(`^${key}:\\s*(.*?)\\s*(?:#.*)?$`, "mi");
   const match = source.match(pattern);
   if (!match) return fallback;
 
@@ -50,8 +53,16 @@ export function configList(source, key) {
   return values;
 }
 
-/** Lit config/main.yml et renvoie le bloc du connecteur demandé. */
+/** Lit config/connectors/{name}.yml et renvoie son contenu. */
 export async function connectorConfig(name) {
-  const main = await readFile(configFile, "utf8");
-  return yamlBlock(yamlBlock(main, "connectors"), name);
+  return readFile(`config/connectors/${name}.yml`, "utf8");
+}
+
+/** Lit config/caching.yml et renvoie son contenu. */
+export async function cachingConfig() {
+  return readFile(cachingFile, "utf8");
+}
+
+export async function mainConfig() {
+  return readFile(configFile, "utf8")
 }

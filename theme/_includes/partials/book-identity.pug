@@ -5,4 +5,6 @@
 - const canonicalBookColors = {"#833827":"Rouge","#384c37":"Vert","#29435b":"Bleu","#6d4b28":"Ambre","#563a62":"Violet","#403a32":"Gris"}
 - const defaultBookCover = function defaultBookCover(title) { const index=Array.from(title).reduce((value,letter)=>(value*31+letter.codePointAt(0))>>>0,0)%6;return Object.keys(canonicalBookColors)[index]; }
 - const normalizeBookAuthors = function normalizeBookAuthors(raw) { const people=Array.isArray(raw)?raw:[raw];return people.map(person=>typeof person==='object'&&person?person.name:person).filter(person=>typeof person==='string'&&person.trim()).map(person=>person.trim()).join(', ')||'MyBrain'; }
+- const bookEdgePalette = {"#833827":"#e6bd75","#384c37":"#c6bd78","#29435b":"#b9d0d3","#6d4b28":"#e0b673","#563a62":"#dfc4d5","#403a32":"#e1cfac"}
+- const bookEdgeColor = function bookEdgeColor(cover) { return bookEdgePalette[cover] || '#e6bd75'; }
 - const resolveBookColor = function resolveBookColor(raw) { const color=String(raw||'').trim().toLowerCase();return Object.hasOwn(bookPalette,color)?bookPalette[color]:/^#[0-9a-f]{6}$/.test(color)?color:''; }

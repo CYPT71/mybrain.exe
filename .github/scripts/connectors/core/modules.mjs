@@ -1,5 +1,5 @@
 /** Déclare les connecteurs disponibles et leurs options de lancement. */
-import { googleDriveModules } from "../google-drive/modules.mjs";
+import { googleDriveModules } from "../google-docs/modules.mjs";
 /**
  * Read-only contract for a Google Workspace content submodule.
  * @typedef {Object} WorkspaceModule

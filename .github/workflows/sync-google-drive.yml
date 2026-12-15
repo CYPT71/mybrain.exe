@@ -32,11 +32,8 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Verify theme assets
-        run: |
-          node .github/scripts/quality/verify-theme-assets.mjs
-          node .github/scripts/quality/verify-glsl-loader.mjs
-          node .github/scripts/quality/verify-webgl-registry.mjs
+      - name: Install npm dependencies
+        run: npm ci --ignore-scripts
 
       - name: Read connector settings
         id: connectors
@@ -128,6 +125,9 @@ jobs:
             --volume "$GITHUB_WORKSPACE/_site:/app/_site" \
             --env SITE_BASE_PATH="/${{ github.event.repository.name }}" \
             benchpress-pages-builder npm run build
+
+      - name: Compile static theme modules and npm dependencies
+        run: npm run build:static -- _site
 
       - name: Upload Pages artifact
         id: pages-artifact

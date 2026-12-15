@@ -1,4 +1,4 @@
-import { parseMorphAnimation, sampleMorphAnimation } from '../engine/animation/morph-animation.js';
+import { parseMorphAnimation, sampleMorphAnimation } from "../engine/index.js";
 import { readGltfPageParameters } from './gltf-page-parameters.js';
 export const samplePageAnimation = sampleMorphAnimation;
 export function parsePageAnimation(buffer) {
@@ -7,6 +7,7 @@ export function parsePageAnimation(buffer) {
 }
 
 let request;
+
 export function loadPageAnimation() {
   request ??= fetch(new URL("../../glsl/reader/storybook-page.glb", import.meta.url), { signal: AbortSignal.timeout(8000) })
     .then(response => { if (!response.ok) throw new Error("Animated page unavailable"); return response.arrayBuffer(); })
