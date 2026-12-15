@@ -130,19 +130,47 @@
 .post-grid.bookcase[data-paginated] .book-spine:focus-within,
 .post-grid.bookcase[data-paginated] .book-spine.is-selected { transform: rotateX(5deg) rotateY(-22deg); z-index: 1; }
 .post-grid.bookcase[data-paginated] .book-spine.is-opening { animation: none; }
-.library-classification { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px; font-size: 12px; color: #f5dfb1; }
-.library-classification label { display: flex; align-items: center; gap: 8px; }
-.library-classification select { max-width: 180px; padding: 4px 8px; border: 1px solid #aa926e; border-radius: 3px; font: inherit; background: #f5eddd; color: #38281b; }
+.library-controls { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+
+.library-search { display: flex; gap: 10px; align-items: center; }
+.library-search input {
+  flex: 1 1 0; min-width: 0; max-width: 340px;
+  padding: 6px 12px 6px 32px; font: inherit; font-size: 12px;
+  border: 1px solid rgba(170,146,110,.5); border-radius: 999px;
+  background: rgba(255,250,240,.09) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23c4a97a' stroke-width='1.7' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E") no-repeat 10px 50%;
+  color: #f5dfb1; outline: none;
+  transition: border-color 120ms, background 120ms;
+}
+.library-search input::placeholder { color: rgba(240,215,160,.45); }
+.library-search input:focus { border-color: rgba(255,220,160,.7); background-color: rgba(255,250,240,.14); }
+
+.library-chips { display: flex; flex-direction: column; gap: 5px; }
+.library-chips-row { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.lib-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border: 1px solid rgba(170,146,110,.35);
+  border-radius: 999px; background: rgba(255,250,240,.07);
+  color: rgba(240,215,160,.72); font: inherit; font-size: 11px; cursor: pointer;
+  transition: background 100ms, border-color 100ms, color 100ms;
+}
+.lib-chip:hover { background: rgba(255,232,173,.13); border-color: rgba(255,220,160,.5); color: #f5dfb1; }
+.lib-chip[aria-pressed="true"] {
+  background: rgba(255,232,173,.2); border-color: rgba(255,220,160,.55);
+  color: #ffe8ad; font-weight: 700;
+}
+.lib-chip--color::before {
+  content: ''; display: block; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--chip-color, #78412e);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.18);
+  flex: 0 0 auto;
+}
+
 @media (max-width: 600px) {
   .post-grid.bookcase[data-paginated] { width: 100%; padding-inline: 24px; transform: none; margin: 0; }
-  .library-classification { gap: 8px; }
-  .library-classification label { gap: 5px; }
-  .library-classification select { max-width: 145px; }
 }
 @media (max-height: 450px) {
-  .library-classification { position: absolute; right: 0; top: 0; margin: 0; }
-  .library-classification label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .library-classification select { max-width: 120px; }
+  .library-chips { display: none; }
   .post-grid.bookcase[data-paginated] { padding-block: 8px 16px; margin-block: 4px 12px; min-height: 48px; }
 }
 

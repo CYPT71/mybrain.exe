@@ -1,0 +1,107 @@
+cache-prefix: mallouestan-site-
+
+precache:
+  - /assets/theme/css/style.css
+  - /assets/theme/glsl/book/book-journey.glb
+  - /assets/theme/glsl/paper/paper-discard.glb
+  - /assets/theme/glsl/book/animated-prop.vert.glsl
+  - /assets/theme/glsl/book/animated-prop.frag.glsl
+  - /assets/theme/glsl/room/living-room.frag.glsl
+  - /assets/theme/glsl/room/living-room.vert.glsl
+  - /assets/theme/glsl/materials/material-surface.frag.glsl
+  - /assets/theme/glsl/materials/material-surface.vert.glsl
+  - /assets/theme/glsl/cards/neural-network.frag.glsl
+  - /assets/theme/glsl/paper/paper-ball.glb
+  - /assets/theme/glsl/paper/paper-ball.frag.glsl
+  - /assets/theme/glsl/paper/paper-ball.vert.glsl
+  - /assets/theme/glsl/reader/reader-page-curl.frag.glsl
+  - /assets/theme/glsl/reader/reader-page-curl.vert.glsl
+  - /assets/theme/glsl/reader/storybook-page.glb
+  - /assets/theme/glsl/reader/storybook-page.vert.glsl
+  - /assets/theme/glsl/reader/storybook-page.frag.glsl
+  - /assets/theme/glsl/cards/three-card.frag.glsl
+  - /assets/theme/glsl/cards/three-card.vert.glsl
+  - /assets/front/register-service-worker.js
+
+
+
+
+# Cache all pages in these configured collections in addition to sitemap pages.
+# Example: [articles, events]
+  # Domain modules and npm bundles emitted by the static build.
+  - /assets/theme/js/books/book-appearance.js
+  - /assets/theme/js/books/book-identity.js
+  - /assets/theme/js/books/book-journey.js
+  - /assets/theme/js/editorial/code-highlight.js
+  - /assets/theme/js/editorial/external-link-shader.js
+  - /assets/theme/js/editorial/folder-playlist.js
+  - /assets/theme/js/editorial/footnotes.js
+  - /assets/theme/js/editorial/glb-page-content.js
+  - /assets/theme/js/editorial/mermaid-viewer.js
+  - /assets/theme/js/editorial/mermaid.js
+  - /assets/theme/js/editorial/reader-page-texture.js
+  - /assets/theme/js/engine/animation/morph-animation.js
+  - /assets/theme/js/engine/geometry/glb-mesh.js
+  - /assets/theme/js/engine/gltf/accessors.js
+  - /assets/theme/js/engine/gltf/document.js
+  - /assets/theme/js/engine/index.js
+  - /assets/theme/js/engine/limits.js
+  - /assets/theme/js/engine/resources/glsl-loader.js
+  - /assets/theme/js/engine/webgl/morph-mesh.js
+  - /assets/theme/js/engine/webgl/webgl-contexts.js
+  - /assets/theme/js/engine/webgl/webgl-utils.js
+  - /assets/theme/js/library/journal-navigation.js
+  - /assets/theme/js/library/library-pagination.js
+  - /assets/theme/js/library/post-card-envelope.js
+  - /assets/theme/js/navigation/soft-navigation.js
+  - /assets/theme/js/navigation/ui-transition.js
+  - /assets/theme/js/paper/glb-mesh.js
+  - /assets/theme/js/paper/paper-actions.js
+  - /assets/theme/js/paper/paper-ball-webgl.js
+  - /assets/theme/js/presentation/presentation-experience.js
+  - /assets/theme/js/reader/glb-page-animation.js
+  - /assets/theme/js/reader/gltf-page-parameters.js
+  - /assets/theme/js/reader/outline.js
+  - /assets/theme/js/reader/pagination/anchors.js
+  - /assets/theme/js/reader/pagination/blocks.js
+  - /assets/theme/js/reader/pagination/pages.js
+  - /assets/theme/js/reader/progress.js
+  - /assets/theme/js/reader/reader-book-motion.js
+  - /assets/theme/js/reader/reader-experience.js
+  - /assets/theme/js/reader/reader-fullscreen.js
+  - /assets/theme/js/reader/reader-navigation.js
+  - /assets/theme/js/reader/reader-page-curl-webgl.js
+  - /assets/theme/js/reader/reader-pagination.js
+  - /assets/theme/js/reader/reader-turn.js
+  - /assets/theme/js/reader/turn-textures.js
+  - /assets/theme/js/reader/window.js
+  - /assets/theme/js/scene/animated-prop-webgl.js
+  - /assets/theme/js/scene/living-room-shader.js
+  - /assets/theme/js/scene/material-viewport.js
+  - /assets/theme/js/scene/prop-assets.js
+  - /assets/theme/js/scene/reading-space.js
+  - /assets/theme/js/scene/room-light.js
+  - /assets/theme/js/scene/shader-activation.js
+  - /assets/theme/js/scene/three-shader-card.js
+  - /assets/theme/js/scene/webgl-budget.js
+  - /assets/theme/js/scene/webgl-materials.js
+  - /assets/theme/js/scene/webgl-registry.js
+  - /assets/theme/js/shared/animation-timing.js
+  - /assets/theme/js/shared/async-deadline.js
+  - /assets/theme/js/system/not-found.js
+  - /assets/theme/js/system/runtime-dependencies.js
+  - /assets/theme/js/system/service-worker-loader.js
+  - /assets/theme/dependencies/three.js
+  - /assets/theme/dependencies/mermaid.js
+  - /assets/theme/dependencies/highlight.js
+
+collections:
+  - pages
+
+# Maximum number of URLs taken from the sitemap for precaching.
+sitemap-page-limit: 108
+
+expiry:
+  default-seconds: 3600
+  images-seconds: 432000
+

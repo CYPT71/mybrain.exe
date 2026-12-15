@@ -40,7 +40,7 @@ function capturePageTexture(page, ratio = 1.25, faces = 1) {
       // Capture labels before the source becomes hidden for an animation.
       // Waiting for SVG decoding must not re-read a now-invisible DOM page.
       const labels=document.createElement('canvas');labels.width=canvas.width;labels.height=canvas.height;
-      const labelContext=labels.getContext('2d');labelContext.scale(ratio,ratio);paintText(element,labelContext,bounds,masked);
+      const labelContext=labels.getContext('2d');labelContext.scale(ratio,ratio);paintText(element,labelContext,bounds,masked||contentHidden);
       illustrations.push(paintSvg(element, ctx, x, y, box.width, box.height).then(() => {
         ctx.drawImage(labels,0,0,bounds.width,bounds.height); canvas.textureRevision++;
       }));
@@ -55,7 +55,7 @@ function capturePageTexture(page, ratio = 1.25, faces = 1) {
       else illustrations.push(waitForImage(element).then(paint));
     }
   }
-  paintText(page, ctx, bounds, masked);
+  paintText(page, ctx, bounds, masked || contentHidden);
   canvas.ready = Promise.allSettled(illustrations).then(results => { canvas.illustrationErrors = results.filter(result => result.status === 'rejected').map(result => result.reason?.message || String(result.reason)); return canvas; });
   return canvas;
   } finally {

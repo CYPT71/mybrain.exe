@@ -10,16 +10,12 @@ header.page-intro
       each tag in collections.articlesTags
         a.article-filter-chip(aria-current=activeTag === tag.name ? "page" : null href=withBasePath(tag.url))= tag.name
 
-  label.library-search
-    span Rechercher
-    input(type="search" data-library-search placeholder="Titre, auteur, année…" aria-label="Rechercher un livre")
-  .library-classification
-    label
-      span Couleur
-      select(data-library-color aria-label="Filtrer par couleur")
-        option(value="") Toutes les couleurs
-    label
-      span Classer par
-      select(data-library-sort aria-label="Classer les livres")
-        option(value="date") Les plus récents
-        option(value="color") Couleur
+  .library-controls
+    label.library-search
+      span.sr-only Rechercher
+      input(type="search" data-library-search placeholder="Titre, auteur, année…" aria-label="Rechercher un livre")
+    .library-chips
+      .library-chips-row(data-library-color-chips aria-label="Filtrer par couleur" role="group")
+      .library-chips-row.library-chips-sort(data-library-sort-chips aria-label="Classer les livres" role="group")
+        button.lib-chip(type="button" data-sort="date" aria-pressed="true") Récents
+        button.lib-chip(type="button" data-sort="color" aria-pressed="false") Par couleur

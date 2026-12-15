@@ -18,6 +18,9 @@ export function createBookJourney(card, { navigate, reducedMotion }) {
   const camera = document.createElement('div'); camera.className = 'book-journey-camera';
   const book = document.createElement('div'); book.className = 'book-journey-volume';
   const color = getComputedStyle(card).getPropertyValue('--book-cover').trim() || '#78412e';
+  const colorRgb = color.match(/[0-9a-f]{2}/gi)?.map(x => parseInt(x, 16)) ?? [36, 23, 14];
+  const [cr, cg, cb] = colorRgb.map(c => Math.floor(c * 0.28));
+  const bookTint = alpha => `rgba(${cr},${cg},${cb},${alpha})`;
   book.style.setProperty('--journey-cover', color);
   rememberBookCover(card.querySelector('a').href, color);
   const face = name => { const element = document.createElement('div'); element.className = `book-journey-${name}`; book.append(element); return element; };
@@ -92,10 +95,13 @@ export function createBookJourney(card, { navigate, reducedMotion }) {
     if (cancelled) return;
     overlay.dataset.stage='carry';
     await tween(animationTiming.carry,progress=>{
-      overlay.style.backgroundColor=`rgba(36,23,14,${ease(progress)})`;
-      prop.render(.25+progress*.25,interpolate(source,carried,ease(progress)));
+      const eased=ease(progress);
+      overlay.style.backgroundColor=bookTint(eased);
+      camera.style.transform=`rotateX(${eased*1.4}deg) rotateY(${eased*-0.7}deg)`;
+      prop.render(.25+progress*.25,interpolate(source,carried,eased));
     });
     if (cancelled) return;
+    camera.style.transform = '';
     overlay.dataset.stage = 'load';
     navigating = true; navigationStarted = true;
     const navigation = navigate();
@@ -133,11 +139,17 @@ export function createBookJourney(card, { navigate, reducedMotion }) {
     const destination=pageBounds ? {left:pageBounds.left,top:pageBounds.top,width:pageBounds.width,height:pageBounds.height} : {left:targetX,top:area.top,width:targetWidth,height:area.height};
     destinationPages=pages;pages.style.visibility='hidden';
     overlay.dataset.stage='place';
-    await tween(animationTiming.place,progress=>prop.render(.5+progress*.25,interpolate(carried,destination,ease(progress))));
+    await tween(animationTiming.place,progress=>{
+      const eased=ease(progress);
+      camera.style.transform=`rotateX(${(1-eased)*1.4}deg) rotateY(${(1-eased)*-0.7}deg)`;
+      prop.render(.5+progress*.25,interpolate(carried,destination,eased));
+    });
     if(cancelled)return;
     overlay.dataset.stage='open';
     await tween(animationTiming.open,progress=>{
-      overlay.style.backgroundColor=`rgba(36,23,14,${1-ease(progress)})`;
+      const eased=ease(progress);
+      overlay.style.backgroundColor=bookTint(1-eased);
+      camera.style.transform=`rotateX(${(1-eased)*0.5}deg) rotateY(0deg)`;
       prop.render(.75+progress*.25,destination);
     });
     if(cancelled)return;

@@ -32,21 +32,35 @@ import { readLibrarySession, saveLibrarySession } from '@/library/session.js';
     const byColor = [...items].sort((a,b) => compareColors(a.dataset.colorLabel || 'Non classé', b.dataset.colorLabel || 'Non classé'));
     const input = document.querySelector('[data-library-search]');
     input.value = state.query;
-    const colorControl = document.querySelector('[data-library-color]');
-    const sortControl = document.querySelector('[data-library-sort]');
     const palette = new Map(items.filter(item => item.dataset.bookColor).map(item => [item.dataset.bookColor, item.dataset.colorLabel]));
-    if (colorControl) {
-      colorControl.options.length = 1;
-      for (const [value, label] of [...palette].sort((a, b) => a[1].localeCompare(b[1], 'fr'))) {
-        const option = new Option(label, value); colorControl.add(option);
-      }
+    const colorChipsRoot = document.querySelector('[data-library-color-chips]');
+    const sortChipsRoot = document.querySelector('[data-library-sort-chips]');
+    if (colorChipsRoot) {
+      colorChipsRoot.innerHTML = '';
       if (!palette.has(state.color)) state.color = '';
-      colorControl.value = state.color || '';
-      colorControl.onchange = () => { state.color = colorControl.value; state.page = 0; update(true); save(); };
+      const all = document.createElement('button');
+      all.type = 'button'; all.className = 'lib-chip'; all.textContent = 'Toutes';
+      all.dataset.color = ''; all.setAttribute('aria-pressed', !state.color ? 'true' : 'false');
+      all.onclick = () => { state.color = ''; state.page = 0; syncColorChips(); update(true); save(); };
+      colorChipsRoot.append(all);
+      for (const [value, label] of [...palette].sort((a, b) => a[1].localeCompare(b[1], 'fr'))) {
+        const chip = document.createElement('button');
+        chip.type = 'button'; chip.className = 'lib-chip lib-chip--color'; chip.textContent = label;
+        chip.dataset.color = value; chip.style.setProperty('--chip-color', value);
+        chip.setAttribute('aria-pressed', state.color === value ? 'true' : 'false');
+        chip.onclick = () => { state.color = value; state.page = 0; syncColorChips(); update(true); save(); };
+        colorChipsRoot.append(chip);
+      }
     }
-    if (sortControl) {
-      sortControl.value = state.sort || 'date';
-      sortControl.onchange = () => { state.sort = sortControl.value; state.page = 0; update(true); save(); };
+    function syncColorChips() {
+      colorChipsRoot?.querySelectorAll('[data-color]').forEach(chip => chip.setAttribute('aria-pressed', chip.dataset.color === state.color ? 'true' : 'false'));
+      sortChipsRoot?.querySelectorAll('[data-sort]').forEach(chip => chip.setAttribute('aria-pressed', chip.dataset.sort === (state.sort || 'date') ? 'true' : 'false'));
+    }
+    if (sortChipsRoot) {
+      sortChipsRoot.querySelectorAll('[data-sort]').forEach(chip => {
+        chip.setAttribute('aria-pressed', chip.dataset.sort === (state.sort || 'date') ? 'true' : 'false');
+        chip.onclick = () => { state.sort = chip.dataset.sort; state.page = 0; syncColorChips(); update(true); save(); };
+      });
     }
     const controls = document.createElement('nav');
     controls.className = 'library-pagination';
