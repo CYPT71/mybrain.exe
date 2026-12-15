@@ -1,0 +1,33 @@
+{
+  "name": "mybrain-static-theme",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "alias": {
+    "@": "./theme/assets/js",
+    "@studio": "./devtools",
+    "@preview": "./packages/glsl-preview"
+  },
+  "scripts": {
+    "build:assets": "node tooling/build/theme.mjs",
+    "build:static": "node tooling/build/static-site.mjs",
+    "studio": "npm --prefix devtools start",
+    "architecture": "node tooling/architecture/analyze.mjs",
+    "build": "npm run build:static",
+    "dev": "bash dev.sh",
+    "dev:assets": "node tooling/build/watch-theme.mjs",
+    "test": "playwright test",
+    "test:ui": "playwright test --ui"
+  },
+  "dependencies": {
+    "highlight.js": "11.11.1",
+    "mermaid": "12.4.1",
+    "three": "0.181.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "esbuild": "0.25.0"
+  }
+}

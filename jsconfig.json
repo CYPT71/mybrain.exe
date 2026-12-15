@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@/*": ["theme/assets/js/*"], "@studio/*": ["devtools/*"], "@preview/*": ["packages/glsl-preview/*"] },
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "target": "ES2022",
+    "checkJs": false
+  },
+  "exclude": ["node_modules", "_site", ".cache", ".archify"]
+}
