@@ -1,3 +1,5 @@
+export const smoothstep = t => t * t * (3 - 2 * t);
+
 // Shared interaction durations in milliseconds. Geometry remains authored in GLB;
 // shortening its playback does not remove poses, content or cancellation hooks.
 export const animationTiming = Object.freeze({

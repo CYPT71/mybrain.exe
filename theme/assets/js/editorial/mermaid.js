@@ -1,9 +1,9 @@
-import { loadRuntimeDependency } from '@/system/runtime-dependencies.js';
+import { loadRuntimeDependency } from "@/system/runtime-dependencies.js";
 let mermaidPromise;
 
 function loadMermaid() {
   if (!mermaidPromise) {
-    mermaidPromise = loadRuntimeDependency('mermaid')
+    mermaidPromise = loadRuntimeDependency("mermaid")
       .then(({ default: mermaid }) => {
         mermaid.initialize({
           startOnLoad: false,

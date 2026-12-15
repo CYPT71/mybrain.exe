@@ -2,3 +2,8 @@ base-path: "/mybrain.exe"
 site-url: "https://cypt71.github.io"
 
 debug: false
+
+styles:
+  enabled: true
+  type: sass
+  mode: compressed

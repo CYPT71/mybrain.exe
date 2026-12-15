@@ -1,3 +1,4 @@
+(() => {
 let selected = -1;
 const cards = () => [...document.querySelectorAll(".book-spine:not([hidden])")];
 document.addEventListener("site:navigation", () => { selected = -1; });
@@ -27,3 +28,4 @@ document.addEventListener("pointerover", event => {
   const item = event.target.closest(".book-spine");
   if (item) selected = cards().indexOf(item);
 });
+})();

@@ -40,17 +40,10 @@ export function createReaderSpreads(container, pageElements, pageHeight) {
       page.classList.add("reader-page--right");
       spread.append(page);
     } else if (pageIndex === 0) {
-      spread.append(createBlankReaderPage("left", pageHeight), pageElements[pageIndex]);
-      pageIndex += 1;
+      spread.append(createBlankReaderPage("left", pageHeight), pageElements[pageIndex++]);
     } else {
-      spread.append(pageElements[pageIndex]);
-      pageIndex += 1;
-      if (pageIndex < pageElements.length) {
-        spread.append(pageElements[pageIndex]);
-        pageIndex += 1;
-      } else {
-        spread.append(createBlankReaderPage("right", pageHeight));
-      }
+      spread.append(pageElements[pageIndex++]);
+      spread.append(pageIndex < pageElements.length ? pageElements[pageIndex++] : createBlankReaderPage("right", pageHeight));
     }
 
     container.append(spread);

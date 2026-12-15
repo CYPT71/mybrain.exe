@@ -1,0 +1,367 @@
+.mermaid-diagram
+  position: relative
+  isolation: isolate
+  width: 100%
+  margin: clamp(28px, 5vw, 48px) 0
+  overflow: visible
+  border: 1px solid rgba(98, 115, 64, 0.28)
+  border-radius: 18px
+  background: radial-gradient(ellipse at 50% 0, rgba(215, 237, 117, 0.17), transparent 55%), linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(250, 247, 235, 0.98))
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.92), 0 2px 0 rgba(68, 87, 42, 0.08), 0 14px 32px rgba(48, 24, 10, 0.14)
+  cursor: zoom-in
+  padding: clamp(15px, 3vw, 26px)
+  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease
+
+.mermaid-diagram[data-render-state="pending"]
+  min-height: 176px
+  cursor: progress
+
+.mermaid-diagram[data-render-state="pending"] .mermaid,
+.mermaid-diagram[data-render-state="rendering"] .mermaid
+  position: absolute
+  inset: 52px 16px 16px
+  width: auto
+  min-width: 0
+  visibility: hidden
+
+.mermaid-diagram-loading
+  display: flex
+  min-height: 106px
+  align-items: center
+  justify-content: center
+  gap: 10px
+  margin: 0
+  color: #78845c
+  font-family: var(--sans)
+  font-size: 13px
+
+.mermaid-diagram-loading::before
+  width: 8px
+  height: 8px
+  border-radius: 50%
+  background: #8ca34e
+  box-shadow: 0 0 0 4px rgba(140, 163, 78, 0.13)
+  content: ""
+
+.mermaid-diagram-loading[hidden]
+  display: none
+
+.mermaid-diagram:hover
+  border-color: rgba(98, 115, 64, 0.48)
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.95), 0 3px 0 rgba(68, 87, 42, 0.08), 0 20px 40px rgba(48, 24, 10, 0.2)
+
+.mermaid-diagram:focus-visible
+  outline: 3px solid #879660
+  outline-offset: 4px
+
+.mermaid-diagram-caption
+  position: relative
+  z-index: 3
+  display: flex
+  align-items: center
+  justify-content: space-between
+  gap: 12px
+  margin: 0 0 16px
+  color: #637249
+  font-family: var(--sans)
+  font-size: 10px
+  font-weight: 750
+  letter-spacing: .12em
+  line-height: 1.4
+  text-transform: uppercase
+
+.mermaid-diagram-label
+  display: inline-flex
+  align-items: center
+  gap: 8px
+
+.mermaid-diagram-label::before
+  width: 7px
+  height: 7px
+  border-radius: 50%
+  background: #8ca34e
+  box-shadow: 0 0 0 3px rgba(140, 163, 78, 0.15)
+  content: ""
+
+.mermaid-diagram-hint
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  color: #8a6c38
+  letter-spacing: .07em
+  transition: color 180ms ease, transform 180ms ease
+
+.mermaid-diagram:hover .mermaid-diagram-hint,
+.mermaid-diagram:focus-visible .mermaid-diagram-hint
+  color: #526638
+
+.mermaid-diagram .mermaid
+  display: block
+  width: 100%
+  min-width: 0
+  margin: 0
+  background: transparent
+  text-align: center
+
+.mermaid-diagram svg
+  display: block
+  max-width: 100%
+  height: auto
+  margin-inline: auto
+  overflow: visible
+
+.reader-page-content .mermaid-diagram
+  margin-block: 12px
+
+.reader-page-content .mermaid-diagram svg
+  max-height: calc(var(--reader-page-height, 560px) - 240px)
+
+.mermaid-diagram .node rect,
+.mermaid-diagram .node polygon,
+.mermaid-diagram .node circle
+  filter: none
+
+.mermaid-diagram .edgePath .path
+  stroke-width: 1.8px
+
+.mermaid-diagram-error
+  margin: 14px 0 0
+  border-left: 3px solid #a34a34
+  border-radius: 0 8px 8px 0
+  background: rgba(163, 74, 52, 0.08)
+  color: #713626
+  font-family: var(--sans)
+  font-size: 13px
+  padding: 10px 12px
+
+.mermaid-diagram[data-render-state="error"]
+  cursor: auto
+
+.mermaid-diagram-source
+  margin-top: 12px
+  color: #713626
+  font-family: var(--sans)
+  font-size: 12px
+
+.mermaid-diagram-source summary
+  width: fit-content
+  cursor: pointer
+  font-weight: 650
+
+.mermaid-diagram-retry
+  min-height: 34px
+  margin-top: 12px
+  padding: 6px 12px
+  border: 1px solid rgba(98, 115, 64, 0.3)
+  border-radius: 999px
+  background: rgba(255, 255, 255, 0.72)
+  color: #526638
+  cursor: pointer
+  font: inherit
+  font-size: 12px
+  font-weight: 650
+
+.mermaid-diagram-retry:hover,
+.mermaid-diagram-retry:focus-visible
+  border-color: #879660
+  background: #f5f7e9
+
+.mermaid-diagram[data-render-state="error"] .mermaid
+  width: auto
+  min-width: 0
+  overflow: auto
+  text-align: left
+
+.mermaid-lightbox
+  width: min(1280px, calc(100vw - 32px))
+  height: min(860px, calc(100vh - 32px))
+  max-width: none
+  max-height: none
+  overflow: hidden
+  border: 1px solid rgba(215, 237, 117, 0.22)
+  border-radius: 20px
+  background: #17231c
+  box-shadow: 0 32px 100px rgba(15, 5, 1, 0.62)
+  padding: 0
+
+.mermaid-lightbox[open]
+  animation: mermaid-dialog-in 420ms cubic-bezier(0.18, 0.82, 0.2, 1) both
+
+.mermaid-lightbox.is-closing
+  pointer-events: none
+  animation: mermaid-dialog-out 260ms cubic-bezier(0.45, 0, 0.8, 0.25) both
+
+.mermaid-lightbox::backdrop
+  background: rgba(15, 20, 16, 0.78)
+  backdrop-filter: blur(8px)
+
+.mermaid-lightbox-header
+  display: flex
+  min-height: 76px
+  align-items: center
+  justify-content: space-between
+  gap: 20px
+  border-bottom: 1px solid rgba(215, 237, 117, 0.16)
+  padding: 12px clamp(14px, 3vw, 26px)
+  background: radial-gradient(ellipse at 0 0, rgba(215, 237, 117, 0.12), transparent 45%), #1d2922
+  color: #f5f4ef
+
+.mermaid-lightbox-heading
+  min-width: 0
+
+.mermaid-lightbox-title
+  margin: 0
+  color: #f5f4ef
+  font-size: 15px
+  font-weight: 700
+  letter-spacing: .01em
+
+.mermaid-lightbox-subtitle
+  margin: 3px 0 0
+  color: rgba(245, 244, 239, 0.62)
+  font-family: var(--sans)
+  font-size: 11px
+  line-height: 1.4
+
+.mermaid-lightbox-controls
+  display: flex
+  flex: 0 0 auto
+  align-items: center
+  gap: 7px
+
+.mermaid-lightbox-zoom-level
+  min-width: 48px
+  color: rgba(245, 244, 239, 0.78)
+  font-family: var(--sans)
+  font-size: 11px
+  font-variant-numeric: tabular-nums
+  text-align: center
+
+.mermaid-lightbox button
+  display: inline-flex
+  min-width: 38px
+  min-height: 38px
+  align-items: center
+  justify-content: center
+  gap: 6px
+  border: 1px solid rgba(215, 237, 117, 0.2)
+  border-radius: 10px
+  background: rgba(255, 255, 255, 0.055)
+  color: #f5f4ef
+  cursor: pointer
+  font: inherit
+  font-size: 13px
+  padding: 7px 10px
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease
+
+.mermaid-lightbox button:hover
+  transform: translateY(-1px)
+  border-color: rgba(215, 237, 117, 0.55)
+  background: rgba(215, 237, 117, 0.13)
+
+.mermaid-lightbox button:focus-visible
+  outline: 2px solid #d7ed75
+  outline-offset: 3px
+
+.mermaid-lightbox button[data-mermaid-close]
+  margin-left: 5px
+  border-color: rgba(255, 255, 255, 0.12)
+  background: rgba(255, 255, 255, 0.1)
+
+.mermaid-lightbox button[data-mermaid-fit]
+  min-width: 62px
+  color: #d7ed75
+  font-size: 11px
+  font-weight: 700
+
+.mermaid-lightbox-canvas
+  position: relative
+  width: 100%
+  height: calc(100% - 76px)
+  overflow: hidden
+  background: radial-gradient(circle, rgba(91, 109, 67, 0.17) 1px, transparent 1px) 0 0 / 22px 22px, radial-gradient(ellipse at 50% 42%, #fffefa, #f1efdf 100%)
+  cursor: grab
+  touch-action: none
+
+.mermaid-lightbox-canvas.is-panning
+  cursor: grabbing
+
+.mermaid-lightbox-canvas svg
+  position: absolute
+  top: 0
+  left: 0
+  display: block
+  max-width: none
+  max-height: none
+  transform-origin: 0 0
+  overflow: visible
+  user-select: none
+
+@keyframes mermaid-dialog-in
+  from
+    opacity: 0
+
+  to
+    opacity: 1
+
+@keyframes mermaid-dialog-out
+  from
+    opacity: 1
+
+  to
+    opacity: 0
+
+@media (max-width: 640px)
+  .mermaid-diagram
+    border-radius: 14px
+    padding: 14px
+
+  .mermaid-diagram-caption
+    margin-bottom: 12px
+
+  .mermaid-lightbox
+    width: calc(100vw - 16px)
+    height: calc(100vh - 16px)
+    border-radius: 14px
+
+  .mermaid-lightbox-header
+    min-height: 72px
+    gap: 8px
+    padding-inline: 10px
+
+  .mermaid-lightbox-title
+    font-size: 13px
+
+  .mermaid-lightbox-subtitle
+    display: none
+
+  .mermaid-lightbox-controls
+    gap: 4px
+
+  .mermaid-lightbox button
+    min-width: 34px
+    min-height: 36px
+    padding: 6px 8px
+
+  .mermaid-lightbox button[data-mermaid-fit]
+    min-width: 48px
+
+  .mermaid-lightbox-zoom-level
+    min-width: 40px
+
+  .mermaid-lightbox-canvas
+    height: calc(100% - 72px)
+
+@media (prefers-reduced-motion: reduce)
+  .mermaid-diagram,
+  .mermaid-diagram-hint,
+  .mermaid-lightbox[open],
+  .mermaid-lightbox.is-closing
+    animation: none
+    transition: none
+    transform: none
+
+.mermaid-diagram svg, .mermaid-diagram svg *,
+.mermaid-lightbox-canvas svg, .mermaid-lightbox-canvas svg *
+  filter: none !important
+  mix-blend-mode: normal !important

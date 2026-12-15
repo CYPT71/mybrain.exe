@@ -1,6 +1,6 @@
-import { readGlbDocument, bakedPrimitive } from '../gltf/document.js';
-import { createAccessorReader, validateTriangleGeometry } from '../gltf/accessors.js';
-// One baked triangle mesh with float positions/normals and uint16 indices.
+import { readGlbDocument, bakedPrimitive } from "../gltf/document.js";
+import { createAccessorReader, validateTriangleGeometry } from "../gltf/accessors.js";
+
 export function parseGlbMesh(buffer) {
   const document = readGlbDocument(buffer), primitive = bakedPrimitive(document.json);
   const read = createAccessorReader(document);

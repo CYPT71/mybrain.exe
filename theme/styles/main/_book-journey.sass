@@ -1,0 +1,66 @@
+.book-journey
+  position: fixed
+  inset: 0
+  z-index: 10000
+  pointer-events: none
+  perspective: 1800px
+  overflow: hidden
+
+.animated-prop-webgl
+  position: absolute
+  inset: 0
+  width: 100%
+  height: 100%
+  pointer-events: none
+  transform: rotateX(var(--cam-x, 0deg)) rotateY(var(--cam-y, 0deg))
+
+/* Linger on the cover while the destination loads — a gentle camera breathe.
+.book-journey[data-stage="load"] .animated-prop-webgl
+  animation: book-camera-cover 2s ease-in-out infinite
+
+@keyframes book-camera-cover
+  0%, 100%
+    transform: rotateX(1.1deg) rotateY(-0.5deg)
+
+  50%
+    transform: rotateX(-0.3deg) rotateY(0.4deg)
+
+@media (prefers-reduced-motion: reduce)
+  .book-journey
+    display: none
+
+.paper-discard-scene.is-glb-prop > :is(.paper-discard-fold, .paper-ball-flight, .paper-ball-shadow)
+  visibility: hidden
+
+.reader-book-motion
+  position: fixed
+  inset: 0
+  z-index: 9999
+  pointer-events: none
+  overflow: hidden
+
+.article-page.is-reader-opening,
+.article-page.is-reader-closing
+  animation: none !important
+
+// Network errors preserve the current scene and provide keyboard-accessible recovery.
+.navigation-error
+  position: fixed
+  z-index: 12000
+  bottom: 1rem
+  left: 50%
+  transform: translateX(-50%)
+  width: min(30rem, calc(100% - 2rem))
+  padding: 1rem
+  color: #24211d
+  background: #fff
+  border: 2px solid #6d4b28
+  border-radius: .5rem
+  box-shadow: 0 .4rem 1.5rem #0004
+
+  p
+    margin: 0 0 .5rem
+
+  button
+    min-height: 44px
+    margin-right: .5rem

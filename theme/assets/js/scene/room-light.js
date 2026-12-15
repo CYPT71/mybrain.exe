@@ -1,3 +1,4 @@
+(() => {
 const room = new Proxy({}, {
   set(state, name, value) {
     state[name] = value;
@@ -28,3 +29,4 @@ function updateRoomLight() {
 updateRoomLight();
 window.addEventListener("mybrain:room-hour", updateRoomLight);
 window.setInterval(updateRoomLight, 60_000);
+})();

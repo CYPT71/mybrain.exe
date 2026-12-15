@@ -6,7 +6,7 @@ export function createUiTransition(element) {
     signal: controller.signal,
     after(duration, callback) {
       if (controller.signal.aborted || !element.isConnected) return;
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { callback(); return; }
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) { callback(); return; }
       const timer = setTimeout(() => {
         timers.delete(timer);
         if (!controller.signal.aborted && element.isConnected) callback();

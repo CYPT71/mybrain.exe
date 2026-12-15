@@ -1,5 +1,5 @@
 import { createGlbPageContent } from "@/editorial/glb-page-content.js";
-import { animationTiming } from "@/shared/animation-timing.js";
+import { animationTiming, smoothstep } from "@/shared/animation-timing.js";
 import { createAnimatedProp, prepareAnimatedProp } from "@/scene/animated-prop-webgl.js";
 prepareAnimatedProp("paper").catch(() => {});
 
@@ -192,11 +192,11 @@ function createDiscardScene(pageBounds, transition, page) {
   (document.fullscreenElement || document.webkitFullscreenElement || document.body).append(scene);
   transition.cleanup(() => scene.remove());
   if (!placeTrash(scene, trashcan)) return null;
-  const printedPage=createGlbPageContent(page.querySelector('.reader-pages') || page);
+  const printedPage = createGlbPageContent(page.querySelector(".reader-pages") || page);
   fold.append(printedPage);
-  const prop = createAnimatedProp(scene, {model:'paper', pageContent:{right:printedPage}});
+  const prop = createAnimatedProp(scene, { model: "paper", pageContent: { right: printedPage } });
   transition.cleanup(() => prop.destroy());
-  // Measure the opening after placement, without an entrance transform.
+  // Measure after placement so the entrance transform doesn't affect the rect.
   const end = opening.getBoundingClientRect();
   const endX = end.left + end.width / 2;
   const endY = end.top + end.height / 2;
@@ -204,7 +204,7 @@ function createDiscardScene(pageBounds, transition, page) {
   const startY = Math.max(64, Math.min(innerHeight - 100, pageBounds.top + Math.min(pageBounds.height * .45, innerHeight * .4)));
   const lift = Math.min(180, Math.abs(endX - startX) * .2 + 80);
   const render = (progress, emergence = 1, closing = 1) => {
-    const easedClosing = closing * closing * (3 - 2 * closing);
+    const easedClosing = smoothstep(closing);
     fold.style.left = `${pageBounds.left + pageBounds.width / 2 + (startX - pageBounds.left - pageBounds.width / 2) * easedClosing}px`;
     fold.style.top = `${pageBounds.top + pageBounds.height / 2 + (startY - pageBounds.top - pageBounds.height / 2) * easedClosing}px`;
     fold.style.opacity = String(Math.sin(Math.PI * closing));
@@ -235,16 +235,25 @@ function createDiscardScene(pageBounds, transition, page) {
     shadow.style.opacity = String(opacity * .2);
     shadow.style.transform = `translate(-50%, -50%) scale(${.6 + progress * .4}, .3)`;
     trashcan.style.transform = "none";
-    const foldProgress=closing*closing*(3-2*closing);
-    const flightProgress=progress*progress*(3-2*progress);
-    const modelWidth=pageBounds.width+(333-pageBounds.width)*foldProgress;
-    const modelHeight=pageBounds.height+(333-pageBounds.height)*foldProgress;
-    const centerX=pageBounds.left+pageBounds.width/2,centerY=pageBounds.top+pageBounds.height/2;
-    prop.render(closing < 1 ? closing*.3 : .3+progress*.7, {
-      left:centerX,top:centerY-modelHeight/2,width:modelWidth,height:modelHeight,
-    }, [foldProgress*(startX-centerX)+flightProgress*(endX-startX-modelWidth),foldProgress*(startY-centerY)+flightProgress*(endY-startY)]);
-    const glb=scene.querySelector('.animated-prop-webgl');
-    if(glb){glb.style.zIndex=progress>.92?'1':'4';glb.style.opacity=String(progress>.92 ? (1-progress)/.08 : 1);}
+
+    const foldProgress = smoothstep(closing);
+    const flightProgress = smoothstep(progress);
+    const modelWidth = pageBounds.width + (333 - pageBounds.width) * foldProgress;
+    const modelHeight = pageBounds.height + (333 - pageBounds.height) * foldProgress;
+    const centerX = pageBounds.left + pageBounds.width / 2;
+    const centerY = pageBounds.top + pageBounds.height / 2;
+    prop.render(closing < 1 ? closing * .3 : .3 + progress * .7, {
+      left: centerX, top: centerY - modelHeight / 2, width: modelWidth, height: modelHeight,
+    }, [
+      foldProgress * (startX - centerX) + flightProgress * (endX - startX - modelWidth),
+      foldProgress * (startY - centerY) + flightProgress * (endY - startY),
+    ]);
+
+    const glb = scene.querySelector(".animated-prop-webgl");
+    if (glb) {
+      glb.style.zIndex = progress > .92 ? "1" : "4";
+      glb.style.opacity = String(progress > .92 ? (1 - progress) / .08 : 1);
+    }
   };
   render.ready=prop.ready;
   return render;
@@ -259,20 +268,26 @@ function discardPaper(page, rootUrl) {
   try { renderScene = createDiscardScene(bounds, transition, page); } catch { transition.finish(); return; }
   if (!renderScene) { transition.finish(); return; }
   const start = () => {
-    if(!transition.active || !page.isConnected)return;
+    if (!transition.active || !page.isConnected) return;
     page.classList.add("is-discarded");
     transition.run(paperBallDuration, (progress) => {
       const closing = Math.min(1, progress / .24);
       const fade = Math.min(1, closing / .65);
       const emergence = Math.max(0, Math.min(1, (closing - .45) / .55));
-      page.style.setProperty("--paper-opacity", String(1 - fade * fade * (3 - 2 * fade)));
+      page.style.setProperty("--paper-opacity", String(1 - smoothstep(fade)));
       renderScene(Math.max(0, (progress - .24) / .76), emergence, closing);
     });
   };
   // Retain the fully printed DOM until the GLB and its texture are ready.
   // An explicit shader-free mode keeps the printed CSS fallback synchronous.
-  if(document.documentElement.dataset.shadersActive==='false') start();
-  else renderScene.ready.then(available=>{if(available)start();else if(transition.active)transition.finish();});
+  if (document.documentElement.dataset.shadersActive === "false") {
+    start();
+  } else {
+    renderScene.ready.then(available => {
+      if (available) start();
+      else if (transition.active) transition.finish();
+    });
+  }
 
 }
 
@@ -305,4 +320,4 @@ document.addEventListener("click", (event) => {
 });
 syncSoundControls();
 
-window.addEventListener('pagehide', () => activeTransition?.cancel());
+window.addEventListener("pagehide", () => activeTransition?.cancel());

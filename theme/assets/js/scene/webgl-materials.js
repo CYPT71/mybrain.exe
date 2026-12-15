@@ -114,7 +114,7 @@ function createMaterialStage() {
         if (bounds.bottom <= 0 || bounds.top >= innerHeight || bounds.right <= 0 || bounds.left >= innerWidth) return;
         surface.hover += (surface.targetHover - surface.hover) * .11;
         stage.needsAnotherFrame ||= Math.abs(surface.targetHover - surface.hover) > webglBudget.materialSettleThreshold;
-        const container = element.closest('.bookcase, .reader-pages');
+        const container = element.closest(".bookcase, .reader-pages");
         const region = materialViewport(bounds, container?.getBoundingClientRect(), innerWidth, innerHeight, ratio);
         if (!region) return;
         gl.viewport(...region.viewport);

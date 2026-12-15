@@ -1,5 +1,4 @@
-import { bookCoverInk } from '@/books/book-identity.js';
-export { bookCoverInk } from '@/books/book-identity.js';
+import { bookCoverInk } from "@/books/book-identity.js";
 const storageKey='mybrain:book-covers';
 function read(){try{const value=JSON.parse(sessionStorage.getItem(storageKey));return value && typeof value==='object' && !Array.isArray(value) ? value : {};}catch{return {};}}
 export function rememberBookCover(href,color){
@@ -8,6 +7,7 @@ export function rememberBookCover(href,color){
   values[key]=color;
   try{sessionStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(Object.entries(values).slice(-64))));}catch{/* The server-rendered color remains available. */}
 }
+export function readBookColor(element) { return getComputedStyle(element).getPropertyValue('--book-cover').trim() || '#78412e'; }
 export function applyBookCover(article){
   if(!article)return;
   const rendered=article.style.getPropertyValue('--book-cover').trim();

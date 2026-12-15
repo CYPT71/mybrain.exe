@@ -1,6 +1,6 @@
-import { buildOutline, createReaderOutline } from '@/reader/outline.js';
-import { createReaderWindow } from '@/reader/window.js';
-import { createReaderProgress } from '@/reader/progress.js';
+import { buildOutline, createReaderOutline } from "@/reader/outline.js";
+import { createReaderWindow } from "@/reader/window.js";
+import { createReaderProgress } from "@/reader/progress.js";
 import { applyBookCover } from "@/books/book-appearance.js";
 import { createReaderNavigation, getReaderNavigationDirection, readerNavigationIsAvailable } from "@/reader/reader-navigation.js";
 import { createReaderPagination } from "@/reader/reader-pagination.js";
@@ -32,29 +32,32 @@ const pagination = createReaderPagination({
 const turns = createReaderTurn({
   getContent: () => activeContent,
   getPageParameters() {
-    try {return JSON.parse(activeArticle?.dataset.gltfPageParameters||'{}');}
-    catch {return {};}
+    try { return JSON.parse(activeArticle?.dataset.gltfPageParameters || "{}"); }
+    catch { return {}; }
   },
   state: pagination,
   onChange() {
     updateReaderPageControls(); scheduleUpdate();
     const total = activeContent?.querySelectorAll('.reader-spread').length || 0;
-    const announcement = activeArticle?.querySelector('[data-reader-announcement]');
+    const announcement = activeArticle?.querySelector("[data-reader-announcement]");
     if (announcement) announcement.textContent = `Double-page ${pagination.index + 1} sur ${total}`;
   },
 });
 const navigation = createReaderNavigation({ turn: direction => turns.turn(direction), busy: () => turns.busy });
 const navigateReaderSpread = direction => turns.turn(direction);
 const schedulePagination = () => pagination.schedule();
-const outline = createReaderOutline({ getArticle:()=>activeArticle, getContent:()=>activeContent, turns });
+const outline = createReaderOutline({ getArticle: () => activeArticle, getContent: () => activeContent, turns });
 const readerWindow = createReaderWindow({ turns, schedulePagination });
 const { updateReaderExpandControl, updateFullscreenControl, toggleReaderFullscreen,
   closeExpandedReader, toggleExpandedReader } = readerWindow;
-const readingProgress = createReaderProgress({ getArticle:()=>activeArticle, getContent:()=>activeContent,
-  getIndex:()=>pagination.index, getWordCount:()=>articleWords });
+const readingProgress = createReaderProgress({
+  getArticle: () => activeArticle,
+  getContent: () => activeContent,
+  getIndex: () => pagination.index,
+  getWordCount: () => articleWords,
+});
 function scheduleUpdate() { readingProgress.schedule(); }
 function updateReadingPosition() { readingProgress.update(); }
-
 
 function readScale() {
   try {
@@ -94,15 +97,19 @@ function updateReaderPageControls() {
   const next = activeArticle?.querySelector("[data-reader-next]");
   const continuous = activeContent?.hasAttribute('data-reader-continuous');
   const automatic = activeArticle?.hasAttribute('data-reader-auto-continuous');
-  const mode = activeArticle?.querySelector('[data-reader-continuous]');
+  const mode = activeArticle?.querySelector("[data-reader-continuous]");
   if (mode) {
-    mode.setAttribute('aria-pressed', String(Boolean(continuous))); mode.disabled = Boolean(automatic);
-    mode.textContent = automatic ? 'Lecture continue adaptée' : 'Lecture continue';
-    mode.title = automatic ? 'Lecture continue adaptée au texte agrandi ou à la hauteur disponible.' : '';
+    mode.setAttribute("aria-pressed", String(Boolean(continuous)));
+    mode.disabled = Boolean(automatic);
+    mode.textContent = automatic ? "Lecture continue adaptée" : "Lecture continue";
+    mode.title = automatic ? "Lecture continue adaptée au texte agrandi ou à la hauteur disponible." : "";
   }
-  const expand = activeArticle?.querySelector('[data-reader-expand]');
-  if (expand) expand.disabled = Boolean(continuous);
-  if (continuous) { if(previous)previous.disabled=true; if(next)next.disabled=true; return; }
+  activeArticle?.querySelector("[data-reader-expand]")?.toggleAttribute("disabled", Boolean(continuous));
+  if (continuous) {
+    if (previous) previous.disabled = true;
+    if (next) next.disabled = true;
+    return;
+  }
   if (previous) previous.disabled = pagination.index <= 0;
   if (next) next.disabled = total < 2 || pagination.index >= total - 1;
 }
@@ -180,8 +187,8 @@ function closeReaderLink(closeLink) {
     article.classList.remove("is-reader-opening", "is-reader-closing");
     const controller = new AbortController();
     closingReader = controller;
-    closeLink.setAttribute('aria-busy','true');
-    controller.signal.addEventListener('abort',()=>closeLink.removeAttribute('aria-busy'),{once:true});
+    closeLink.setAttribute("aria-busy", "true");
+    controller.signal.addEventListener("abort", () => closeLink.removeAttribute("aria-busy"), { once: true });
     exitReaderFullscreen(controller.signal).then(() => {
       if (controller.signal.aborted || !article.isConnected) return;
       discardAndReturn();
@@ -194,32 +201,36 @@ function closeReaderLink(closeLink) {
 function setContinuousReading(enabled, options) {
   readerWindow.cancel();
   if (enabled) {
-    activeArticle?.classList.remove('is-reader-expanded', 'is-reader-opening', 'is-reader-closing');
-    document.body.classList.remove('is-reader-expanded');
+    activeArticle?.classList.remove("is-reader-expanded", "is-reader-opening", "is-reader-closing");
+    document.body.classList.remove("is-reader-expanded");
     updateReaderExpandControl(activeArticle);
   }
-  activeArticle?.removeAttribute('data-reader-auto-continuous');
-  activeArticle?.classList.toggle('is-reader-continuous', enabled);
+  activeArticle?.removeAttribute("data-reader-auto-continuous");
+  activeArticle?.classList.toggle("is-reader-continuous", enabled);
   pagination.setContinuous(enabled, options);
-  activeArticle?.querySelector('[data-reader-continuous]')?.setAttribute('aria-pressed', String(enabled));
-  for (const selector of ['[data-reader-expand]', '[data-reader-previous]', '[data-reader-next]']) {
+  activeArticle?.querySelector("[data-reader-continuous]")?.setAttribute("aria-pressed", String(enabled));
+  for (const selector of ["[data-reader-expand]", "[data-reader-previous]", "[data-reader-next]"]) {
     const button = activeArticle?.querySelector(selector);
-    if (button && enabled) button.disabled = true;
-    else if (button) button.disabled = false;
+    if (button) button.disabled = enabled;
   }
   updateReaderPageControls();
   scheduleUpdate();
 }
 let printState;
-addEventListener('beforeprint', () => {
+window.addEventListener("beforeprint", () => {
   if (!activeContent || printState) return;
-  printState = { article: activeArticle, continuous: activeContent.hasAttribute('data-reader-continuous'), index: pagination.index, scrollY: window.scrollY };
+  printState = {
+    article: activeArticle,
+    continuous: activeContent.hasAttribute("data-reader-continuous"),
+    index: pagination.index,
+    scrollY: window.scrollY,
+  };
   if (!printState.continuous) setContinuousReading(true, { scroll: false });
 });
 function restoreAfterPrint() {
-  // PDF engines can fire afterprint while print media is still active. Wait for
-  // screen layout before measuring pages, otherwise the whole article fits one.
-  if (!printState || matchMedia('print').matches) return;
+  // PDF engines can fire afterprint while print media is still active.
+  // Wait for screen layout before measuring pages, otherwise the whole article fits one spread.
+  if (!printState || matchMedia("print").matches) return;
   const state = printState; printState = undefined;
   requestAnimationFrame(() => {
     if (state.article !== activeArticle) return;
@@ -227,8 +238,8 @@ function restoreAfterPrint() {
     window.scrollTo(0, state.scrollY);
   });
 }
-addEventListener('afterprint', restoreAfterPrint);
-matchMedia('print').addEventListener('change', event => { if (!event.matches) restoreAfterPrint(); });
+window.addEventListener("afterprint", restoreAfterPrint);
+matchMedia("print").addEventListener("change", event => { if (!event.matches) restoreAfterPrint(); });
 
 function handleReaderButton(button) {
   if (button?.matches("[data-reader-previous]")) return navigateReaderSpread(-1);
@@ -294,9 +305,13 @@ window.addEventListener("resize", () => {
   schedulePagination();
   scheduleUpdate();
 }, { passive: true });
-window.addEventListener('pagehide', () => {
-  pagination.cancel(); navigation.cancel(); turns.cancel(); readerWindow.cancel();
-  closingReader?.abort(); closingReader = undefined;
+window.addEventListener("pagehide", () => {
+  pagination.cancel();
+  navigation.cancel();
+  turns.cancel();
+  readerWindow.cancel();
+  closingReader?.abort();
+  closingReader = undefined;
 });
-window.addEventListener('pageshow', event => { if (event.persisted) initializeArticle(); });
+window.addEventListener("pageshow", event => { if (event.persisted) initializeArticle(); });
 initializeArticle();

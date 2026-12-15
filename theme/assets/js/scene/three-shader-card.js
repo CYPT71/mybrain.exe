@@ -1,5 +1,5 @@
 import { mountWebGlContext, releaseWebGlContext, loadGlsl } from "@/engine/index.js";
-import { loadRuntimeDependency } from '@/system/runtime-dependencies.js';
+import { loadRuntimeDependency } from "@/system/runtime-dependencies.js";
 import { webglPixelRatio } from "@/scene/webgl-budget.js";
 import { observeWebGlScene, isWebGlSceneActive, renderWebGlScene, webGlContextLost, webGlContextRestored } from "@/scene/webgl-registry.js";
 

@@ -1,4 +1,4 @@
-import { createReaderPage } from '@/reader/pagination/pages.js';
+import { createReaderPage } from "@/reader/pagination/pages.js";
 export function getReaderUnits(nodes) {
   const units = [];
   let index = 0;
@@ -30,6 +30,8 @@ export function getReaderUnits(nodes) {
 }
 
 export function createPaginationBlocks({ readerSourceIndices, readerSourceOffsets }) {
+function markSource(node, index, offset = 0) { readerSourceIndices.set(node, index); readerSourceOffsets.set(node, offset); }
+function clearIds(element) { element.removeAttribute("id"); element.querySelectorAll("[id]").forEach(el => el.removeAttribute("id")); }
 function getTextNodes(element) {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   const textNodes = [];
@@ -59,12 +61,8 @@ function createTextSlice(source, textNodes, start, end, sourceIndex) {
   range.setEnd(...endPosition);
   const slice = source.cloneNode(false);
   slice.append(range.cloneContents());
-  if (start > 0) {
-    slice.removeAttribute("id");
-    slice.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
-  }
-  readerSourceIndices.set(slice, sourceIndex);
-  readerSourceOffsets.set(slice, start);
+  if (start > 0) clearIds(slice);
+  markSource(slice, sourceIndex, start);
   return slice;
 }
 
@@ -126,13 +124,9 @@ function createReaderTableFragment(source, sourceIndex, rowOffset, includeCaptio
     }
   }
 
-  if (rowOffset > 0) {
-    fragment.removeAttribute("id");
-    fragment.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
-  }
+  if (rowOffset > 0) clearIds(fragment);
   fragment.tabIndex = 0;
-  readerSourceIndices.set(fragment, sourceIndex);
-  readerSourceOffsets.set(fragment, rowOffset);
+  markSource(fragment, sourceIndex, rowOffset);
   return { table: fragment, bodies };
 }
 
@@ -204,12 +198,15 @@ function paginateOversizedUnit(currentPage, unit, pages, pageHeight, sourceNodes
   const last = unit[unit.length - 1];
   if (!(last instanceof Element)) return undefined;
 
-  if (last.matches("table")) {
+  function prependHeading() {
     if (unit.length > 1 && unit[0] instanceof Element && /^H[1-4]$/.test(unit[0].tagName)) {
       currentPage.content.append(unit[0]);
-      readerSourceIndices.set(unit[0], sourceNodes.indexOf(unit[0]));
-      readerSourceOffsets.set(unit[0], 0);
+      markSource(unit[0], sourceNodes.indexOf(unit[0]));
     }
+  }
+
+  if (last.matches("table")) {
+    prependHeading();
     return paginateTableBlock(last, currentPage, pages, pageHeight, sourceNodes);
   }
 
@@ -217,11 +214,7 @@ function paginateOversizedUnit(currentPage, unit, pages, pageHeight, sourceNodes
   const textNodes = getTextNodes(last);
   if (!textNodes.length) return undefined;
 
-  if (unit.length > 1 && unit[0] instanceof Element && /^H[1-4]$/.test(unit[0].tagName)) {
-    currentPage.content.append(unit[0]);
-    readerSourceIndices.set(unit[0], sourceNodes.indexOf(unit[0]));
-    readerSourceOffsets.set(unit[0], 0);
-  }
+  prependHeading();
 
   return paginateTextBlock(
     last,
@@ -242,8 +235,7 @@ function createOverflowReveal(
   const reveal = document.createElement("div");
   reveal.className = "reader-overflow-reveal";
   reveal.append(...unit);
-  readerSourceIndices.set(reveal, sourceIndex);
-  readerSourceOffsets.set(reveal, sourceOffset);
+  markSource(reveal, sourceIndex, sourceOffset);
   return reveal;
 }
 
@@ -255,12 +247,7 @@ function containsMermaidDiagram(unit) {
 function addReaderUnit(currentPage, unit, pages, pageHeight, sourceNodes) {
   if (!currentPage) currentPage = createReaderPage(pages, pageHeight);
   const previousChildren = currentPage.content.childNodes.length;
-  unit.forEach((node) => {
-    if (node instanceof Element) {
-      readerSourceIndices.set(node, sourceNodes.indexOf(node));
-      readerSourceOffsets.set(node, 0);
-    }
-  });
+  unit.forEach((node) => { if (node instanceof Element) markSource(node, sourceNodes.indexOf(node)); });
   currentPage.content.append(...unit);
   if (currentPage.content.scrollHeight <= currentPage.content.clientHeight) return currentPage;
 

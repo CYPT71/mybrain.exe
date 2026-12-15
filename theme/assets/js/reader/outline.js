@@ -12,11 +12,7 @@ function makeHeadingId(heading, usedIds) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "") || "section";
   let id = base;
-  let suffix = 2;
-  while (usedIds.has(id)) {
-    id = `${base}-${suffix}`;
-    suffix += 1;
-  }
+  for (let n = 2; usedIds.has(id); n++) id = `${base}-${n}`;
   heading.id = id;
   usedIds.add(id);
   return id;
@@ -58,41 +54,50 @@ export function buildOutline(article) {
   });
 }
 
-
 export function createReaderOutline({ getArticle, getContent, turns }) {
-function jumpToReaderHeading(hash, { instant = false } = {}) {
-  const activeArticle=getArticle(), activeContent=getContent();
-  let id;
-  try { id = decodeURIComponent(hash.replace(/^#/, "")); } catch { return; }
-  const heading = [...(activeContent?.querySelectorAll("h2[id], h3[id]") || [])].find(node => node.id === id);
-  const target = heading?.closest(".reader-spread");
-  if (!target) {
-    if (heading && activeContent.hasAttribute('data-reader-continuous')) {
-      heading.setAttribute('tabindex', '-1'); heading.focus(); heading.scrollIntoView({ block: 'start' });
-      history.replaceState(history.state, '', `#${encodeURIComponent(id)}`);
-      if (activeArticle.querySelector('[data-reader-outline]')) activeArticle.querySelector('[data-reader-outline]').open = false;
-    }
-    return;
-  }
-  const spreads = [...target.parentElement.querySelectorAll(":scope > .reader-spread")];
-  const outline = activeArticle.querySelector("[data-reader-outline]");
-  if (outline) outline.open = false;
-  turns.jump(spreads.indexOf(target), { instant, onComplete() {
-    if (!heading.isConnected) return;
-    history.replaceState(history.state, "", `#${encodeURIComponent(id)}`);
-    requestAnimationFrame(() => {
-      if (!heading.isConnected || !target.classList.contains("is-active")) return;
-      heading.setAttribute("tabindex", "-1");
-      heading.focus({ preventScroll: true });
-      const content = heading.closest(".reader-page-content");
-      if (content && content.scrollHeight > content.clientHeight) content.scrollTop += heading.getBoundingClientRect().top - content.getBoundingClientRect().top;
-      activeArticle.querySelectorAll("[data-reader-toc] a").forEach(link => {
-        if (link.hash === hash) link.setAttribute("aria-current", "location");
-        else link.removeAttribute("aria-current");
-      });
-    });
-  } });
-}
+  function jumpToReaderHeading(hash, { instant = false } = {}) {
+    const activeArticle = getArticle();
+    const activeContent = getContent();
+    let id;
+    try { id = decodeURIComponent(hash.replace(/^#/, "")); } catch { return; }
 
-return { jump: jumpToReaderHeading };
+    const heading = [...(activeContent?.querySelectorAll("h2[id], h3[id]") ?? [])].find(h => h.id === id);
+    const target = heading?.closest(".reader-spread");
+
+    if (!target) {
+      if (heading && activeContent.hasAttribute("data-reader-continuous")) {
+        heading.setAttribute("tabindex", "-1");
+        heading.focus();
+        heading.scrollIntoView({ block: "start" });
+        history.replaceState(history.state, "", `#${encodeURIComponent(id)}`);
+        activeArticle.querySelector("[data-reader-outline]")?.removeAttribute("open");
+      }
+      return;
+    }
+
+    const spreads = [...target.parentElement.querySelectorAll(":scope > .reader-spread")];
+    activeArticle.querySelector("[data-reader-outline]")?.removeAttribute("open");
+
+    turns.jump(spreads.indexOf(target), {
+      instant,
+      onComplete() {
+        if (!heading.isConnected) return;
+        history.replaceState(history.state, "", `#${encodeURIComponent(id)}`);
+        requestAnimationFrame(() => {
+          if (!heading.isConnected || !target.classList.contains("is-active")) return;
+          heading.setAttribute("tabindex", "-1");
+          heading.focus({ preventScroll: true });
+          const content = heading.closest(".reader-page-content");
+          if (content && content.scrollHeight > content.clientHeight) {
+            content.scrollTop += heading.getBoundingClientRect().top - content.getBoundingClientRect().top;
+          }
+          activeArticle.querySelectorAll("[data-reader-toc] a").forEach(link => {
+            link.toggleAttribute("aria-current", link.hash === hash);
+          });
+        });
+      },
+    });
+  }
+
+  return { jump: jumpToReaderHeading };
 }

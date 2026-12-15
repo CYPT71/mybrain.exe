@@ -32,25 +32,24 @@ function release(entry) {
   }
 }
 
+function fail(entry, error) { entry.failed = true; release(entry); entry.scene.onError?.(error); }
 function mountScene(entry) {
-          entry.mounted = true;
-          const controller = entry.controller = new AbortController();
-          const mounted = entry.scene.mount?.(controller.signal);
-          if (mounted?.then) {
-            entry.mounting = true;
-            Promise.resolve(mounted).then(result => {
-              if (controller.signal.aborted) return;
-              entry.mounting = false;
-              if (result === false) throw new Error("WebGL scene could not be mounted.");
-              reconcile();
-            }).catch(error => {
-              if (controller.signal.aborted) return;
-              entry.failed = true;
-              release(entry);
-              entry.scene.onError?.(error);
-              reconcile();
-            });
-          } else if (mounted === false) throw new Error("WebGL scene could not be mounted.");
+  entry.mounted = true;
+  const controller = entry.controller = new AbortController();
+  const mounted = entry.scene.mount?.(controller.signal);
+  if (mounted?.then) {
+    entry.mounting = true;
+    Promise.resolve(mounted).then(result => {
+      if (controller.signal.aborted) return;
+      entry.mounting = false;
+      if (result === false) throw new Error("WebGL scene could not be mounted.");
+      reconcile();
+    }).catch(error => {
+      if (controller.signal.aborted) return;
+      fail(entry, error);
+      reconcile();
+    });
+  } else if (mounted === false) throw new Error("WebGL scene could not be mounted.");
 }
 
 function reconcile() {
@@ -72,10 +71,8 @@ function reconcile() {
           entry.scene.resume?.();
         }
       } catch (error) {
-        entry.failed = true;
         retry = true;
-        release(entry);
-        entry.scene.onError?.(error);
+        fail(entry, error);
       }
     }
   } finally {
@@ -143,9 +140,7 @@ export function renderWebGlScene(id, ...args) {
   try {
     entry.scene.render?.(...args);
   } catch (error) {
-    entry.failed = true;
-    release(entry);
-    entry.scene.onError?.(error);
+    fail(entry, error);
     reconcile();
     return false;
   }
@@ -174,9 +169,7 @@ export function webGlContextRestored(id) {
     entry.scene.onContextRestored?.();
     entry.lost = false;
   } catch (error) {
-    entry.failed = true;
-    release(entry);
-    entry.scene.onError?.(error);
+    fail(entry, error);
   }
   reconcile();
 }

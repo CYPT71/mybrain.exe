@@ -106,10 +106,10 @@ body::before {
   position: fixed;
   z-index: 0;
   inset: 0;
-  background: radial-gradient(ellipse at var(--room-light-x) var(--room-light-y), rgba(255, 229, 169, 0.09), transparent 38rem), linear-gradient(180deg, rgba(255, 231, 191, 0.045), transparent 32%, rgba(8, 3, 1, 0.25));
   content: "";
   opacity: 0.9;
   pointer-events: none;
+  background: radial-gradient(ellipse at var(--room-light-x) var(--room-light-y), rgba(255, 229, 169, 0.09), transparent 38rem), linear-gradient(180deg, rgba(255, 231, 191, 0.045), transparent 32%, rgba(8, 3, 1, 0.25));
 }
 
 body::after {
@@ -205,13 +205,15 @@ html[data-shaders-active=false] .paper-ball-webgl {
 }
 
 .shader-debug-toggle:hover, .shader-debug-toggle:focus-visible,
-.shader-debug-clock:hover, .shader-debug-clock:focus-visible {
+.shader-debug-clock:hover,
+.shader-debug-clock:focus-visible {
   border-color: rgba(255, 230, 178, 0.72);
   background: rgba(83, 38, 14, 0.9);
   outline: none;
 }
 
-main, .site-footer {
+main,
+.site-footer {
   position: relative;
   z-index: 1;
 }
@@ -486,7 +488,7 @@ body:has(.reader-toolbar) .site-header {
 }
 
 /* A paper-on-walnut treatment inspired by a physical desk: the content stays
- * quiet and readable while the surface around it provides the atmosphere. */
+ * * quiet and readable while the surface around it provides the atmosphere. */
 .site-header,
 .site-footer {
   border-color: rgba(247, 215, 165, 0.22);
@@ -552,7 +554,8 @@ body:has(.reader-toolbar) .site-header {
   gap: 9px;
 }
 
-.paper-corner, .paper-pin {
+.paper-corner,
+.paper-pin {
   cursor: pointer;
   font: inherit;
 }
@@ -682,7 +685,7 @@ body.reading-ready .post-card[data-room-reveal].is-selected {
 }
 
 /* Shared with the ray-traced room: all physical surfaces catch the same
- * window or bulb highlight, while their existing material remains intact. */
+ * * window or bulb highlight, while their existing material remains intact. */
 .post-card,
 .course-playlist,
 .prose table,
@@ -1179,42 +1182,42 @@ body.is-code-reader-open {
   --note-paper: #f3e39a;
   --note-edge: #d7c36e;
   --note-tilt: -1.1deg;
-  --tape-tone: rgba(190,156,79,.54);
+  --tape-tone: rgba(190, 156, 79, .54);
 }
 
 .post-card:nth-child(6n+2) {
   --note-paper: #d9e7b6;
   --note-edge: #b6ca8c;
   --note-tilt: .8deg;
-  --tape-tone: rgba(143,164,103,.48);
+  --tape-tone: rgba(143, 164, 103, .48);
 }
 
 .post-card:nth-child(6n+3) {
   --note-paper: #f2d8a6;
   --note-edge: #d9b976;
   --note-tilt: -.5deg;
-  --tape-tone: rgba(190,139,82,.48);
+  --tape-tone: rgba(190, 139, 82, .48);
 }
 
 .post-card:nth-child(6n+4) {
   --note-paper: #d8e6e3;
   --note-edge: #adc8c3;
   --note-tilt: 1deg;
-  --tape-tone: rgba(116,155,150,.45);
+  --tape-tone: rgba(116, 155, 150, .45);
 }
 
 .post-card:nth-child(6n+5) {
   --note-paper: #f0d7ca;
   --note-edge: #d9b8a7;
   --note-tilt: -.7deg;
-  --tape-tone: rgba(179,126,104,.45);
+  --tape-tone: rgba(179, 126, 104, .45);
 }
 
 .post-card:nth-child(6n) {
   --note-paper: #e8dfb8;
   --note-edge: #cfc28c;
   --note-tilt: .6deg;
-  --tape-tone: rgba(166,149,91,.48);
+  --tape-tone: rgba(166, 149, 91, .48);
 }
 
 .post-card::before {
@@ -1919,6 +1922,7 @@ body.is-code-reader-open {
 
 .footer-inner p,
 .footer-note {
+  margin: 0;
   color: rgba(255, 243, 223, 0.5);
   font-size: 10px;
 }
@@ -1931,10 +1935,6 @@ body.is-code-reader-open {
 .site-footer .footer-note {
   margin-left: auto;
   opacity: 0.7;
-}
-
-.footer-inner p {
-  margin: 0;
 }
 
 @media (min-width: 1280px) {
@@ -2149,7 +2149,10 @@ body.is-code-reader-open {
   pointer-events: none;
 }
 
-.paper-corner, .paper-pin, .paper-sound, .paper-discard {
+.paper-corner,
+.paper-pin,
+.paper-sound,
+.paper-discard {
   position: absolute;
   cursor: pointer;
   font: inherit;
@@ -2188,7 +2191,8 @@ body.is-code-reader-open {
   transition: transform 180ms ease, box-shadow 180ms ease;
 }
 
-.paper-pin:hover, .paper-pin:focus-visible {
+.paper-pin:hover,
+.paper-pin:focus-visible {
   transform: translateY(2px) scale(1.12);
   box-shadow: 0 1px 1px rgba(33, 11, 2, 0.44), inset 0 1px rgba(255, 255, 255, 0.65);
 }
@@ -2251,7 +2255,8 @@ body.is-code-reader-open {
   text-shadow: 2px 1px 0 rgba(255, 255, 255, 0.4), -1px -1px rgba(88, 62, 38, 0.3);
 }
 
-.paper-discard:hover, .paper-discard:focus-visible {
+.paper-discard:hover,
+.paper-discard:focus-visible {
   transform: translateY(-1px) rotate(12deg) scale(1.1);
   box-shadow: 0 4px 9px rgba(33, 11, 2, 0.28), inset 0 1px rgba(255, 255, 255, 0.8);
 }
@@ -2261,9 +2266,6 @@ body.is-code-reader-open {
 }
 
 .article-page.is-discarded {
-  transform: none;
-  transform-style: flat;
-  filter: none;
   transform: none;
   transform-style: flat;
   filter: none;
@@ -2564,7 +2566,6 @@ html.is-paged-reader {
   inset: 0 clamp(10px, 1.2vw, 18px);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(6px, 0.7vw, 10px);
   perspective: 1600px;
   perspective-origin: 50% 50%;
   visibility: hidden;
@@ -2635,7 +2636,7 @@ html.is-paged-reader {
 }
 
 /* `cover-picture` belongs to the book itself: the first right-hand leaf is
-   its cover, not an image sitting above the reader. */
+ * * its cover, not an image sitting above the reader. */
 .reader-page--cover {
   padding: 0;
   overflow: hidden;
@@ -3286,7 +3287,7 @@ body.is-focus-reading .article-page:not(.is-discarded)::before {
 }
 
 /* Safari uses its own fullscreen selector/API. The reading controls are useful
- * in the windowed reader but should not steal a strip from the actual book. */
+ * * in the windowed reader but should not steal a strip from the actual book. */
 .article-page:fullscreen > .reader-toolbar,
 .article-page:-webkit-full-screen > .reader-toolbar {
   display: none;
@@ -3374,7 +3375,7 @@ body.is-reader-expanded .site-footer {
 }
 
 /* Do not rely on :has() while Safari promotes the article into its fullscreen
- * layer: this explicit state removes the document footer in every engine. */
+ * * layer: this explicit state removes the document footer in every engine. */
 html.is-reader-fullscreen,
 body.is-reader-fullscreen {
   overflow: hidden;
@@ -3795,8 +3796,6 @@ body.is-reader-fullscreen .site-footer {
   .post-grid.bookcase .book-spine:nth-child(6n+1) {
     --book-cover: #833827;
     --book-edge: #e6bd75;
-  }
-  .post-grid.bookcase .book-spine:nth-child(6n+1) {
     height: 336px;
   }
   .post-grid.bookcase .book-spine:nth-child(6n+2) {
@@ -3855,7 +3854,8 @@ body.is-reader-fullscreen .site-footer {
     writing-mode: vertical-rl;
     transform: rotate(180deg);
   }
-  .book-spine-date, .book-spine-author {
+  .book-spine-date,
+  .book-spine-author {
     color: rgba(255, 242, 214, 0.74);
     font-size: 9px;
     font-weight: 700;
@@ -4063,8 +4063,7 @@ body.is-reader-fullscreen .site-footer {
     background: radial-gradient(ellipse at 17% -14%, rgba(255, 202, 117, 0.2), transparent 31rem), radial-gradient(ellipse at 82% 108%, rgba(75, 28, 8, 0.7), transparent 34rem), repeating-linear-gradient(90deg, rgba(255, 173, 84, 0.018) 0 1px, transparent 1px 53px), linear-gradient(118deg, #160904, #351608 50%, #180904);
   }
   .article-page.is-reader-expanded > .reader-toolbar {
-    display: none;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    display: flex;
     width: min(1180px, 100%);
     min-height: 38px;
     margin-bottom: 7px;
@@ -4129,7 +4128,6 @@ body.is-reader-fullscreen .site-footer {
   }
   .article-page.is-reader-expanded .reader-spread {
     inset: 9px 11px 12px;
-    gap: 0;
     perspective: 1900px;
   }
   .article-page.is-reader-expanded .reader-page {
@@ -4158,9 +4156,7 @@ body.is-reader-fullscreen .site-footer {
     filter: none;
   }
   .article-page.is-reader-expanded .reader-page--left .reader-page-content,
-  .article-page.is-reader-expanded .reader-page--left .reader-page-footer {
-    transform: none;
-  }
+  .article-page.is-reader-expanded .reader-page--left .reader-page-footer,
   .article-page.is-reader-expanded .reader-page--right .reader-page-content,
   .article-page.is-reader-expanded .reader-page--right .reader-page-footer {
     transform: none;
@@ -4568,23 +4564,6 @@ body:has(.bookcase) #main-content {
   font-weight: 650;
 }
 
-.library-search {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-top: 8px;
-  font-size: 12px;
-}
-
-.library-search input {
-  width: min(300px, 70%);
-  min-width: 0;
-  padding: 5px 10px;
-  font: inherit;
-  border: 1px solid #aa926e;
-  border-radius: 3px;
-}
-
 .post-grid.bookcase[data-paginated] {
   --library-book-width: 80;
   display: flex;
@@ -4622,10 +4601,6 @@ body:has(.bookcase) #main-content {
 
 .post-grid.bookcase[data-paginated] .book-spine.is-opening {
   animation: book-pull 430ms ease both;
-}
-
-.post-grid.bookcase[data-paginated]::before {
-  display: none;
 }
 
 .bookcase[data-paginated] .book-spine-link {
@@ -4755,7 +4730,7 @@ body:has(.reader-toolbar) #main-content {
   flex: 0 0 auto;
   width: 100%;
   margin: 0 0 8px;
-  padding: 6px 145px 6px 6px;
+  padding: 6px 60px 6px 6px;
 }
 
 .article-page:not(.is-reader-expanded):has(.reader-toolbar) > .article-content {
@@ -4808,22 +4783,8 @@ body:has(.reader-toolbar) #main-content {
   color: #fff1d8;
 }
 
-.article-page .reader-close-book {
-  width: auto;
-  min-height: 36px;
-  height: auto;
-  padding: 4px 10px;
-  opacity: 1;
-  pointer-events: auto;
-  transform: none;
-}
-
 .article-page .reader-close-book > span:last-child {
   display: inline;
-}
-
-.article-page:not(.is-reader-expanded) > .reader-toolbar {
-  padding-right: 170px;
 }
 
 .article-page.is-reader-expanded {
@@ -4857,7 +4818,7 @@ body:has(.bookcase) .shader-debug-panel {
   }
 }
 /* A refused fullscreen exit keeps the scene inside the fullscreen root. Only
-   the book content fades, otherwise its child scene would disappear with it. */
+ * * the book content fades, otherwise its child scene would disappear with it. */
 .article-page.is-discarded:has(> .paper-discard-scene) {
   opacity: 1;
 }
@@ -4896,6 +4857,8 @@ body:has(.bookcase) .shader-debug-panel {
 }
 
 .article-page .reader-close-book {
+  width: auto;
+  height: auto;
   min-height: 32px;
   padding: 3px 8px;
   border: 1px solid rgba(112, 82, 48, 0.18);
@@ -4905,6 +4868,9 @@ body:has(.bookcase) .shader-debug-panel {
   color: #705337;
   font-size: 11px;
   font-weight: 400;
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
 }
 
 .article-page .reader-close-book-mark {
@@ -4923,10 +4889,6 @@ body:has(.bookcase) .shader-debug-panel {
 .article-page .reader-close-book:focus-visible {
   outline: 2px solid #aa844e;
   outline-offset: 3px;
-}
-
-.article-page:not(.is-reader-expanded) > .reader-toolbar {
-  padding-right: 110px;
 }
 
 .article-page.is-reader-expanded .reader-close-book {
@@ -4958,11 +4920,6 @@ body:has(.bookcase) .shader-debug-panel {
 
 .reader-spread.reader-spread--single {
   grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-}
-
-.article-page:not(.is-reader-expanded) > .reader-toolbar {
-  padding-right: 60px;
 }
 
 @media (max-width: 699px) {
@@ -5498,21 +5455,16 @@ body:has(.bookcase) .shader-debug-panel {
 /* An illuminated fore-edge and substantial boards keep the resting book solid. */
 .article-page .reader-pages {
   border-bottom: 5px solid var(--book-cover, #55321e);
-  box-shadow: inset 0 1px rgba(255, 231, 184, 0.38), 0 3px 0 #e5d7bd, 0 5px 0 #ae9470, 0 7px 0 #e5d7bd, 0 10px 0 var(--book-cover, #4a2b17), 0 15px 25px rgba(28, 11, 4, 0.32);
-}
-
-.article-page .reader-pages {
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.2), transparent 4% 48%, rgba(0, 0, 0, 0.2) 50%, transparent 52% 96%, rgba(0, 0, 0, 0.2)), var(--book-cover, #78412e);
   border-color: var(--book-cover, #78412e);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.2), transparent 4% 48%, rgba(0, 0, 0, 0.2) 50%, transparent 52% 96%, rgba(0, 0, 0, 0.2)), var(--book-cover, #78412e);
+  box-shadow: inset 0 1px rgba(255, 231, 184, 0.38), 0 3px 0 #e5d7bd, 0 5px 0 #ae9470, 0 7px 0 #e5d7bd, 0 10px 0 var(--book-cover, #4a2b17), 0 15px 25px rgba(28, 11, 4, 0.32);
 }
 
 .article-page.is-reader-expanded {
   border-color: var(--book-cover, #78412e);
 }
 
-.article-page .reader-close-book,
-.article-page:not(.is-reader-expanded) .reader-close-book,
-.article-page.is-reader-expanded .reader-close-book {
+.article-page .reader-close-book {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5559,9 +5511,7 @@ body:has(.bookcase) .shader-debug-panel {
 }
 
 @media (max-width: 600px) {
-  .article-page .reader-close-book,
-  .article-page:not(.is-reader-expanded) .reader-close-book,
-  .article-page.is-reader-expanded .reader-close-book {
+  .article-page .reader-close-book {
     right: 12px;
     min-width: 106px;
     gap: 6px;
@@ -5573,10 +5523,7 @@ body:has(.bookcase) .shader-debug-panel {
 }
 /* Opaque white paper: the colored binding never bleeds through a leaf. */
 .article-page .reader-page:not(.reader-page--cover),
-.article-page.is-reader-expanded .reader-page:not(.reader-page--cover),
 .reader-turn-leaf-face,
-.book-journey-left-page,
-.book-journey-right-page,
 .paper-discard-fold {
   background: #fff;
 }
@@ -5817,29 +5764,92 @@ body.reading-ready .reader-pages [data-room-reveal] {
   animation: none;
 }
 
-.library-classification {
+.library-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.library-search {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.library-search input {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 340px;
+  padding: 6px 12px 6px 32px;
+  font: inherit;
+  font-size: 12px;
+  border: 1px solid rgba(170, 146, 110, 0.5);
+  border-radius: 999px;
+  background: rgba(255, 250, 240, 0.09) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23c4a97a' stroke-width='1.7' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E") no-repeat 10px 50%;
+  color: #f5dfb1;
+  outline: none;
+  transition: border-color 120ms, background 120ms;
+}
+
+.library-search input::placeholder {
+  color: rgba(240, 215, 160, 0.45);
+}
+
+.library-search input:focus {
+  border-color: rgba(255, 220, 160, 0.7);
+  background-color: rgba(255, 250, 240, 0.14);
+}
+
+.library-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.library-chips-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
-  margin-top: 8px;
-  font-size: 12px;
+  gap: 5px;
+}
+
+.lib-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid rgba(170, 146, 110, 0.35);
+  border-radius: 999px;
+  background: rgba(255, 250, 240, 0.07);
+  color: rgba(240, 215, 160, 0.72);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 100ms, border-color 100ms, color 100ms;
+}
+
+.lib-chip:hover {
+  background: rgba(255, 232, 173, 0.13);
+  border-color: rgba(255, 220, 160, 0.5);
   color: #f5dfb1;
 }
 
-.library-classification label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.lib-chip[aria-pressed=true] {
+  background: rgba(255, 232, 173, 0.2);
+  border-color: rgba(255, 220, 160, 0.55);
+  color: #ffe8ad;
+  font-weight: 700;
 }
 
-.library-classification select {
-  max-width: 180px;
-  padding: 4px 8px;
-  border: 1px solid #aa926e;
-  border-radius: 3px;
-  font: inherit;
-  background: #f5eddd;
-  color: #38281b;
+.lib-chip--color::before {
+  content: "";
+  display: block;
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--chip-color, #78412e);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
 @media (max-width: 600px) {
@@ -5849,32 +5859,10 @@ body.reading-ready .reader-pages [data-room-reveal] {
     transform: none;
     margin: 0;
   }
-  .library-classification {
-    gap: 8px;
-  }
-  .library-classification label {
-    gap: 5px;
-  }
-  .library-classification select {
-    max-width: 145px;
-  }
 }
 @media (max-height: 450px) {
-  .library-classification {
-    position: absolute;
-    right: 0;
-    top: 0;
-    margin: 0;
-  }
-  .library-classification label > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .library-classification select {
-    max-width: 120px;
+  .library-chips {
+    display: none;
   }
   .post-grid.bookcase[data-paginated] {
     padding-block: 8px 16px;
@@ -5899,7 +5887,7 @@ body.reading-ready .reader-pages [data-room-reveal] {
 }
 
 /* One horizontal contact plane, shared by every binding and the wooden lip.
-   The visible tablet extends behind the books, never below floating feet. */
+ * * The visible tablet extends behind the books, never below floating feet. */
 .post-grid.bookcase[data-paginated] {
   --library-shelf-depth: 42px;
   --library-lip-height: 8px;
@@ -5949,139 +5937,34 @@ body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-rev
   overflow: hidden;
 }
 
-.book-journey-camera {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-}
-
-.book-journey-volume {
-  position: absolute;
-  transform-style: preserve-3d;
-}
-
-.book-journey-volume > div {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-}
-
-.book-journey-cover, .book-journey-back {
-  border: 5px solid var(--journey-cover);
-  border-radius: 4px 10px 10px 4px;
-  background: linear-gradient(110deg, rgba(0, 0, 0, 0.3333333333), rgba(255, 255, 255, 0.0666666667) 25%, rgba(0, 0, 0, 0.1333333333) 80%), var(--journey-cover);
-  box-shadow: inset 0 0 0 2px rgba(223, 190, 124, 0.5333333333), inset 0 0 0 12px rgba(0, 0, 0, 0.0666666667), 0 16px 30px rgba(0, 0, 0, 0.3333333333);
-}
-
-.book-journey-volume > .book-journey-back {
-  transform: translateZ(-12px);
-}
-
-.book-journey-volume > .book-journey-block {
-  inset: 4px 3px 4px 1px;
-  background: #e8dcc5;
-  transform: translateZ(0);
-  box-shadow: 0 1px #b4a58c, 0 3px #eee2c9, 0 5px #b4a58c, 0 7px #eee2c9, 0 10px #b4a58c;
-}
-
-.book-journey-volume > .book-journey-edge {
-  left: auto;
-  width: 30px;
-  background: repeating-linear-gradient(90deg, #eee4cf 0 1px, #b5a68c 1px 2px);
-  transform: rotateY(90deg);
-  transform-origin: right center;
-}
-
-.book-journey-volume > .book-journey-cover {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 30px;
-  padding: 18px;
-  color: #ffe6aa;
-  text-align: center;
-  overflow: hidden;
-  transform: translateZ(24px);
-  transform-origin: left center;
-  backface-visibility: hidden;
-}
-
-.book-journey-cover strong {
-  font-family: var(--serif, Georgia, serif);
-  font-size: clamp(16px, 2.5vw, 29px);
-  line-height: 1.25;
-}
-
-.book-journey-cover span {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.book-journey-volume > .book-journey-right-page, .book-journey-volume > .book-journey-left-page {
-  background: #f5f0e5;
-  transform: translateZ(12px);
-  overflow: hidden;
-}
-
-.book-journey-volume > .book-journey-left-page {
-  transform-origin: left center;
-  transform: translateZ(13px);
-}
-
-.book-journey-left-page canvas, .book-journey-right-page canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.book-journey-left-page canvas {
-  transform: scaleX(-1);
-}
-
-.book-journey-volume.is-single > .book-journey-left-page {
-  display: none;
-}
-
-.book-journey-magic {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .book-journey {
-    display: none;
-  }
-}
-/* Flatten the printed cover so its lettering cannot show through its back
-   when WebKit composites the opening hinge. The inside leaf carries the text. */
-.book-journey-volume > .book-journey-cover {
-  transform-style: flat;
-}
-
-.book-journey-cover > * {
-  backface-visibility: hidden;
-}
-
 .animated-prop-webgl {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
+  transform: rotateX(var(--cam-x, 0deg)) rotateY(var(--cam-y, 0deg));
 }
 
-.book-journey.is-glb-prop > .book-journey-camera {
-  visibility: hidden;
+/* Linger on the cover while the destination loads — a gentle camera breathe. */
+.book-journey[data-stage=load] .animated-prop-webgl {
+  animation: book-camera-cover 2s ease-in-out infinite;
 }
 
+@keyframes book-camera-cover {
+  0%, 100% {
+    transform: rotateX(1.1deg) rotateY(-0.5deg);
+  }
+  50% {
+    transform: rotateX(-0.3deg) rotateY(0.4deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-journey {
+    display: none;
+  }
+}
 .paper-discard-scene.is-glb-prop > :is(.paper-discard-fold, .paper-ball-flight, .paper-ball-shadow) {
-  visibility: hidden;
-}
-
-.book-journey > .book-journey-camera {
   visibility: hidden;
 }
 
@@ -6093,7 +5976,8 @@ body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-rev
   overflow: hidden;
 }
 
-.article-page.is-reader-opening, .article-page.is-reader-closing {
+.article-page.is-reader-opening,
+.article-page.is-reader-closing {
   animation: none !important;
 }
 

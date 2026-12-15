@@ -1,3 +1,4 @@
+(() => {
 const diagramSelector = ".mermaid-diagram";
 const minZoom = 0.1;
 const maxZoom = 5;
@@ -190,3 +191,4 @@ document.addEventListener("site:before-navigation", () => {
   canvas?.replaceChildren();
   dialog?.classList.remove("is-closing");
 });
+})();

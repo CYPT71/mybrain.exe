@@ -1,3 +1,4 @@
+(() => {
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const root = document.documentElement;
 // Editorial nodes remain readable immediately, including below the desktop reset.
@@ -37,3 +38,4 @@ document.addEventListener("site:navigation", () => {
 });
 initializeReveals();
 updateReadingPosition();
+})();;

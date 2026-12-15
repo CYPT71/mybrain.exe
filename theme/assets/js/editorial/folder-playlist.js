@@ -1,3 +1,4 @@
+(() => {
 function initializePlaylists() {
   document.querySelectorAll("[data-folder-playlist]").forEach((playlist) => {
     if (playlist.dataset.playlistReady) return;
@@ -63,3 +64,4 @@ if (document.readyState === "loading") {
 }
 
 document.addEventListener("site:navigation", initializePlaylists);
+})();

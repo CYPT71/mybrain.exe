@@ -16,43 +16,47 @@ export function readerNavigationIsAvailable(event, readerPages) {
 }
 
 export function createReaderNavigation({ turn, busy }) {
-let wheelGestureTimer;
-let wheelGestureDelta = 0;
-function handleReaderWheel(event) {
-  if (event.ctrlKey) return;
-  const target = event.target instanceof Element ? event.target : undefined;
-  if (target?.closest(".reader-overflow-reveal, .mermaid-diagram, pre, table")) return;
-  const table = target?.closest(".reader-page-content table");
-  const horizontalTableDelta = event.deltaX || (event.shiftKey ? event.deltaY : 0);
-  if (table && table.scrollWidth > table.clientWidth && horizontalTableDelta) {
-    const maxScroll = table.scrollWidth - table.clientWidth;
-    const nextScroll = Math.max(0, Math.min(maxScroll, table.scrollLeft + horizontalTableDelta));
-    if (nextScroll !== table.scrollLeft) {
-      table.scrollLeft = nextScroll;
-      event.preventDefault();
+  let wheelGestureTimer;
+  let wheelGestureDelta = 0;
+
+  function handleReaderWheel(event) {
+    if (event.ctrlKey) return;
+    const target = event.target instanceof Element ? event.target : undefined;
+    if (target?.closest(".reader-overflow-reveal, .mermaid-diagram, pre, table")) return;
+
+    const table = target?.closest(".reader-page-content table");
+    const horizontalTableDelta = event.deltaX || (event.shiftKey ? event.deltaY : 0);
+    if (table && table.scrollWidth > table.clientWidth && horizontalTableDelta) {
+      const maxScroll = table.scrollWidth - table.clientWidth;
+      const nextScroll = Math.max(0, Math.min(maxScroll, table.scrollLeft + horizontalTableDelta));
+      if (nextScroll !== table.scrollLeft) {
+        table.scrollLeft = nextScroll;
+        event.preventDefault();
+        return;
+      }
+    }
+
+    const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+    if (!delta) return;
+    event.preventDefault();
+
+    if (busy()) {
+      window.clearTimeout(wheelGestureTimer);
+      wheelGestureDelta = 0;
       return;
     }
-  }
 
-  const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
-  if (!delta) return;
-  event.preventDefault();
-
-  if (busy()) {
+    wheelGestureDelta += delta;
     window.clearTimeout(wheelGestureTimer);
-    wheelGestureDelta = 0;
-    return;
+    wheelGestureTimer = window.setTimeout(() => {
+      const direction = Math.sign(wheelGestureDelta);
+      wheelGestureDelta = 0;
+      if (direction) turn(direction);
+    }, 130);
   }
 
-  wheelGestureDelta += delta;
-  window.clearTimeout(wheelGestureTimer);
-  wheelGestureTimer = window.setTimeout(() => {
-    const direction = Math.sign(wheelGestureDelta);
-    wheelGestureDelta = 0;
-    if (direction) turn(direction);
-  }, 130);
-}
-
-
-return { wheel: handleReaderWheel, cancel() { clearTimeout(wheelGestureTimer); wheelGestureDelta = 0; } };
+  return {
+    wheel: handleReaderWheel,
+    cancel() { clearTimeout(wheelGestureTimer); wheelGestureDelta = 0; },
+  };
 }
