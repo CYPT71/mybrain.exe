@@ -2380,7 +2380,7 @@ html.is-paged-reader
   0%
     opacity: 1
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.92), 0 3px 0 #e3d8c0, 0 12px 22px rgba(48, 30, 13, 0.12)
-    transform: perspective(1800px) translateZ(0) rotateY(-1.2deg)
+    transform: perspective(1800px) translateZ(0) rotateY(var(--reader-page-turn))
 
   18%
     box-shadow: inset -18px 0 24px rgba(78, 45, 18, 0.14), 0 22px 30px rgba(27, 12, 4, 0.26)
@@ -2400,7 +2400,7 @@ html.is-paged-reader
   0%
     opacity: 1
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.92), 0 3px 0 #e3d8c0, 0 12px 22px rgba(48, 30, 13, 0.12)
-    transform: perspective(1800px) translateZ(0) rotateY(-1.2deg)
+    transform: perspective(1800px) translateZ(0) rotateY(var(--reader-page-turn))
 
   18%
     box-shadow: inset 18px 0 24px rgba(78, 45, 18, 0.14), 0 22px 30px rgba(27, 12, 4, 0.26)
@@ -2684,7 +2684,8 @@ html.is-paged-reader
   right: 0
   overflow: auto
   width: min(340px, calc(100vw - 48px))
-  max-height: min(60vh, 420px)
+  max-height: calc(100vh - 140px)
+  overscroll-behavior: contain
   margin: 0
   padding: 8px
   border: 1px solid rgba(112, 82, 43, 0.22)
@@ -2894,11 +2895,10 @@ body.is-focus-reading .article-page:not(.is-discarded)::before
 .article-page:fullscreen .reader-pages
   height: min(900px, calc(100dvh - 132px))
 
-/* Safari uses its own fullscreen selector/API. The reading controls are useful
- * in the windowed reader but should not steal a strip from the actual book.
-.article-page:fullscreen > .reader-toolbar,
-.article-page:-webkit-full-screen > .reader-toolbar
-  display: none
+/* Fullscreen keeps the reading controls (outline included), centred clear of the fixed close button.
+.article-page.is-reader-expanded:fullscreen > .reader-toolbar,
+.article-page.is-reader-expanded:-webkit-full-screen > .reader-toolbar
+  width: min(1180px, 100% - 320px)
 
 .article-page:fullscreen,
 .article-page:-webkit-full-screen
@@ -4081,6 +4081,29 @@ body:has(.bookcase) #main-content
   white-space: nowrap
   transform: none !important
   font-weight: 650
+
+// Themes fold behind one toggle naming the current theme; opened, the chips wrap instead of scrolling.
+.article-filter-menu
+  margin-top: 8px
+
+.article-filter-toggle
+  gap: 6px
+  cursor: pointer
+  list-style: none
+
+.article-filter-toggle::-webkit-details-marker
+  display: none
+
+.article-filter-toggle::after
+  content: "⌄"
+
+.article-filter-menu[open] > .article-filter-toggle::after
+  content: "⌃"
+
+.article-filter-menu > .article-list-filters
+  flex-wrap: wrap
+  overflow-x: visible
+  margin-top: 8px
 
 .post-grid.bookcase[data-paginated]
   --library-book-width: 80

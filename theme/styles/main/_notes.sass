@@ -1,0 +1,213 @@
+// Handwriting comes from Caveat (OFL); the fallbacks are the handwriting fonts each system ships.
+@font-face
+  font-family: "Caveat"
+  src: url("../fonts/caveat-latin-400-normal.woff2") format("woff2")
+  font-display: swap
+
+$note-ink: #24408e
+$note-hand: "Caveat", "Bradley Hand", "Segoe Print", cursive
+$note-lines: repeating-linear-gradient(transparent 0 29px, rgba(36, 64, 142, .16) 29px 30px)
+
+.site-nav .notes-toggle
+  padding: 8px 10px
+  border: 0
+  border-radius: 999px
+  background: none
+  color: inherit
+  font: inherit
+  cursor: pointer
+  transition: background 160ms ease, color 160ms ease
+  &:hover, &:focus-visible
+    background: rgba(255, 218, 143, 0.12)
+    color: #fff0d0
+.notes-count
+  margin-left: 6px
+  padding: 0 7px
+  border-radius: 999px
+  background: $note-ink
+  color: #fff
+  font-size: 12px
+  line-height: 20px
+  &[hidden]
+    display: none
+
+.notes-drawer
+  box-sizing: border-box
+  width: min(560px, 100vw)
+  max-width: none
+  height: 100dvh
+  max-height: none
+  margin: 0 0 0 auto
+  padding: 0
+  border: 0
+  background: transparent
+  &::backdrop
+    background: rgba(16, 6, 4, .55)
+.notes-paper
+  box-sizing: border-box
+  height: 100%
+  overflow-y: auto
+  overscroll-behavior: contain
+  padding: 24px 24px 32px
+  background: #f7f0de
+  color: #2b2118
+  box-shadow: -12px 0 40px rgba(0, 0, 0, .35)
+.notes-head
+  display: flex
+  align-items: center
+  justify-content: space-between
+  h2
+    margin: 0
+    font: 38px/1.1 $note-hand
+    color: $note-ink
+.notes-close
+  min-width: 44px
+  min-height: 44px
+  border: 0
+  background: none
+  font-size: 28px
+  color: #3b2414
+  cursor: pointer
+.notes-context, .notes-foot p, .notes-status
+  font-size: 14px
+  color: #6b5844
+.notes-input
+  box-sizing: border-box
+  width: 100%
+  padding: 0 12px
+  border: 1px solid #d8c9a6
+  border-radius: 4px
+  background: #fffdf4 $note-lines
+  background-attachment: local
+  font: 24px/30px $note-hand
+  color: $note-ink
+  resize: vertical
+.notes-actions
+  display: flex
+  flex-wrap: wrap
+  gap: 8px
+  margin-top: 10px
+.notes-button
+  display: inline-flex
+  align-items: center
+  min-height: 44px
+  padding: 0 16px
+  border: 1px solid #8a6a3c
+  border-radius: 3px
+  background: #3b2414
+  color: #fff3da
+  font: 600 14px/1 system-ui, sans-serif
+  cursor: pointer
+  &--ghost
+    background: transparent
+    color: #3b2414
+  &:focus-visible, &:focus-within
+    outline: 2px solid $note-ink
+    outline-offset: 3px
+.notes-group-title
+  margin: 28px 0 0
+  font-size: 15px
+  a
+    display: inline-flex
+    align-items: center
+    min-height: 44px
+    color: #3b2414
+.note-card
+  position: relative
+  margin: 22px 4px
+  padding: 18px 18px 10px
+  background: #fffdf4 $note-lines
+  line-height: 30px
+  transform: rotate(var(--note-tilt, 0deg))
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .05), 0 8px 18px rgba(60, 30, 10, .18)
+  // A strip of tape holds each note on the page.
+  &::before
+    content: ""
+    position: absolute
+    top: -10px
+    left: 50%
+    width: 84px
+    height: 22px
+    background: rgba(255, 236, 170, .75)
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .08)
+    transform: translateX(-50%) rotate(-2deg)
+.note-quote
+  margin: 0 0 6px
+  padding-left: 10px
+  border-left: 2px solid rgba(36, 64, 142, .35)
+  font-size: 15px
+  font-style: italic
+  line-height: 1.5
+  color: #5b4a3a
+.note-text
+  margin: 0
+  font: 24px/30px $note-hand
+  color: $note-ink
+  white-space: pre-wrap
+  overflow-wrap: anywhere
+.note-meta
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 0 12px
+  font-size: 13px
+  color: #6b5844
+.note-action, .note-jump
+  min-height: 44px
+  border: 0
+  background: none
+  color: #3b2414
+  font: inherit
+  text-decoration: underline
+  cursor: pointer
+.note-jump
+  display: inline-flex
+  align-items: center
+::highlight(mybrain-note)
+  background-color: rgba(255, 213, 79, .55)
+.note-pop
+  position: fixed
+  z-index: 70
+  box-sizing: border-box
+  width: min(300px, calc(100vw - 16px))
+  padding: 14px 14px 6px
+  background: #fffdf4 $note-lines
+  box-shadow: 0 10px 24px rgba(40, 20, 5, .3)
+  transform: rotate(-.6deg)
+  &[hidden]
+    display: none
+  // The same strip of tape as the notes in the notebook.
+  &::before
+    content: ""
+    position: absolute
+    top: -10px
+    left: 50%
+    width: 84px
+    height: 22px
+    background: rgba(255, 236, 170, .75)
+    transform: translateX(-50%) rotate(-2deg)
+.note-pop-input
+  box-sizing: border-box
+  width: 100%
+  border: 0
+  background: transparent
+  font: 22px/30px $note-hand
+  color: $note-ink
+  resize: none
+  &:focus-visible
+    outline: 2px dashed rgba(36, 64, 142, .4)
+.note-pop-actions
+  display: flex
+  justify-content: space-between
+.note-pop-button
+  min-height: 44px
+  padding: 0 10px
+  border: 0
+  background: none
+  color: #3b2414
+  font: 600 14px/1 system-ui, sans-serif
+  text-decoration: underline
+  cursor: pointer
+@media (max-width: 699px)
+  .notes-paper
+    padding: 18px 16px 28px

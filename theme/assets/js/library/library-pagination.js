@@ -43,25 +43,29 @@ import { readLibrarySession, saveLibrarySession } from "@/library/session.js";
     if (colorChipsRoot) {
       colorChipsRoot.innerHTML = "";
       if (!palette.has(state.color)) state.color = "";
-      const all = document.createElement("button");
-      all.type = "button";
-      all.className = "lib-chip";
-      all.textContent = "Toutes";
-      all.dataset.color = "";
-      all.setAttribute("aria-pressed", !state.color ? "true" : "false");
-      all.onclick = () => { state.color = ""; state.page = 0; syncColorChips(); update(true); save(); };
+      // Color filters are stickers: a dot named by its tooltip, pressed again to show every color.
+      const sticker = (value, label, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "lib-sticker";
+        button.dataset.color = value;
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        button.setAttribute("aria-pressed", state.color === value ? "true" : "false");
+        button.style.setProperty("--sticker-tilt", `${(index % 2 ? 1 : -1) * (4 + (index * 7) % 9)}deg`);
+        button.onclick = () => { state.color = value && state.color === value ? "" : value; state.page = 0; syncColorChips(); update(true); save(); };
+        return button;
+      };
+      const colors = [...palette].sort((a, b) => a[1].localeCompare(b[1], "fr"));
+      const all = sticker("", "Toutes les couleurs", 0);
+      all.classList.add("lib-sticker--all");
+      all.style.setProperty("--sticker-color", `conic-gradient(${colors.map(([value]) => value).concat(colors[0]?.[0] || "#78412e").join(", ")})`);
       colorChipsRoot.append(all);
-      for (const [value, label] of [...palette].sort((a, b) => a[1].localeCompare(b[1], "fr"))) {
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "lib-chip lib-chip--color";
-        chip.textContent = label;
-        chip.dataset.color = value;
-        chip.style.setProperty("--chip-color", value);
-        chip.setAttribute("aria-pressed", state.color === value ? "true" : "false");
-        chip.onclick = () => { state.color = value; state.page = 0; syncColorChips(); update(true); save(); };
-        colorChipsRoot.append(chip);
-      }
+      colors.forEach(([value, label], index) => {
+        const button = sticker(value, label, index + 1);
+        button.style.setProperty("--sticker-color", value);
+        colorChipsRoot.append(button);
+      });
     }
     function syncColorChips() {
       colorChipsRoot?.querySelectorAll("[data-color]").forEach((chip) => chip.setAttribute("aria-pressed", chip.dataset.color === state.color ? "true" : "false"));

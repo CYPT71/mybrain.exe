@@ -46,7 +46,6 @@ import { commitPageNavigation } from "@/navigation/page-commit.js";
     }, 9000);
     pending = controller;
 
-    const filterScroll = document.querySelector(".article-list-filters")?.scrollLeft || 0;
     const filterFocus = document.activeElement?.closest(".article-filter-chip")?.getAttribute("href");
     document.dispatchEvent(new CustomEvent("site:before-navigation"));
     document.documentElement.classList.add("is-navigating");
@@ -68,7 +67,7 @@ import { commitPageNavigation } from "@/navigation/page-commit.js";
         swap();
       }
       if (controller.signal.aborted) return;
-      committedURL = commitPageNavigation(nextDocument, target, { pop, replace, librarySwap, filterFocus, filterScroll });
+      committedURL = commitPageNavigation(nextDocument, target, { pop, replace, librarySwap, filterFocus });
     } catch (error) {
       if (pending === controller && (timedOut || !controller.signal.aborted)) {
         if (pop) history.replaceState({}, "", committedURL);

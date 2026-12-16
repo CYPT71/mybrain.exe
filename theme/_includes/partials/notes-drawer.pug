@@ -1,0 +1,21 @@
+//- One notebook for the whole site, outside main so soft navigation keeps it.
+dialog#notes-drawer.notes-drawer(aria-labelledby="notes-title")
+  .notes-paper
+    header.notes-head
+      h2#notes-title Mes notes
+      button.notes-close(type="button" data-notes-close aria-label="Fermer le carnet") ×
+    form.notes-compose(data-notes-form hidden)
+      p.notes-context(data-notes-context)
+      label.sr-only(for="notes-input") Votre note
+      textarea#notes-input.notes-input(name="text" rows="4" maxlength="2000" required placeholder="Écrire une note…")
+      .notes-actions
+        button.notes-button(type="submit") Coller la note
+    p.notes-status(data-notes-status role="status")
+    p.notes-empty(data-notes-empty) Aucune note pour l'instant. Sélectionnez un passage dans un livre pour l'annoter.
+    div(data-notes-list)
+    footer.notes-foot
+      p Vos notes restent dans ce navigateur. Exportez-les pour les garder.
+      .notes-actions
+        button.notes-button.notes-button--ghost(type="button" data-notes-export) Exporter
+        label.notes-button.notes-button--ghost Importer
+          input.sr-only(type="file" accept="application/json,.json" data-notes-import)

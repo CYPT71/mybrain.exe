@@ -1,0 +1,212 @@
+// Phone readability: ink that reads on the paper the small screens get, text of at least 12px,
+// and controls a finger can hit. Loaded last so it wins over the desktop rules it adjusts.
+
+// Labels kept for screen readers only (the library search label used it with no rule behind it).
+.sr-only
+  position: absolute
+  width: 1px
+  height: 1px
+  margin: -1px
+  padding: 0
+  overflow: hidden
+  clip: rect(0, 0, 0, 0)
+  white-space: nowrap
+  border: 0
+
+// Without hover the faded footer never comes back: keep it readable.
+@media (hover: none)
+  .site-footer
+    opacity: .88
+
+@media (max-width: 699px)
+  // Home: the page title sits on the wood, not on paper.
+  #main-content > .page-intro .eyebrow
+    color: rgba(255, 231, 192, 0.8)
+
+  #main-content > .page-intro h1
+    color: #fff1d8
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35)
+
+  .footer-note,
+  .eyebrow,
+  .article-tags-label,
+  .mermaid-diagram-label,
+  .mermaid-diagram-hint
+    font-size: 12px
+
+  .header-link,
+  .back-link,
+  .tag-link
+    font-size: 13px
+
+  // Library: below 700px the shelf header is paper, so the light desktop ink disappears.
+  .archive-page:has(.bookcase) :is(.library-search, .library-pagination)
+    color: #4a3320
+
+  .library-search input
+    max-width: none
+    // 16px also stops iOS from zooming the page when the field takes focus.
+    font-size: 16px
+    border-color: rgba(90, 62, 36, 0.45)
+    background-color: rgba(255, 255, 255, 0.6)
+    color: #2b1d12
+
+  .library-search input::placeholder
+    color: rgba(74, 51, 32, 0.6)
+
+  .lib-chip
+    border-color: rgba(90, 62, 36, 0.35)
+    background: rgba(255, 255, 255, 0.5)
+    color: #5a3e24
+    font-size: 13px
+
+  .lib-chip[aria-pressed="true"]
+    border-color: #5a3e24
+    background: #5a3e24
+    color: #fff1d8
+
+  .archive-page:has(.bookcase) :is(.journal-counter, .article-list-filter-label)
+    font-size: 12px
+
+  .article-filter-chip
+    font-size: 13px
+
+  .library-pagination
+    font-size: 14px
+
+  .bookcase[data-paginated] .book-spine-date,
+  .bookcase[data-paginated] .book-spine-author
+    font-size: 12px
+
+  // Reader: the outline opens across the toolbar instead of off the left edge.
+  .reader-toolbar
+    font-size: 13px
+
+  .reader-outline
+    position: static
+
+  .reader-outline-list
+    left: 0
+    right: 0
+    width: auto
+
+  .reader-outline-list a
+    font-size: 14px
+
+  .reader-outline-list ol a
+    font-size: 13px
+
+  .reader-return
+    font-size: 13px
+
+  // Bigger controls need room: let them wrap instead of widening the page.
+  .reader-tool-controls
+    flex-wrap: wrap
+    min-width: 0
+
+  .reader-tool-button
+    font-size: 13px
+    white-space: nowrap
+
+  .code-expand-button
+    font-size: 11px
+    opacity: .85
+
+  .article-content .article-cover
+    margin-inline: 0
+
+  // Sections reached from the outline land below the sticky toolbar, not under it.
+  .article-content[data-reader-continuous] [id]
+    scroll-margin-top: 80px
+
+// Finger-sized targets (44px) wherever the pointer is a finger. Only the inline links get a display:
+// the other controls are already boxes, and some (the reader expand button) are hidden on purpose.
+@media (pointer: coarse)
+  .site-nav a,
+  .site-nav .notes-toggle,
+  .header-link,
+  .back-link,
+  .reader-return
+    display: inline-flex
+    align-items: center
+
+  .brand,
+  .header-link,
+  .site-nav a,
+  .site-nav .notes-toggle,
+  .back-link,
+  .tag-link,
+  .code-expand-button,
+  .article-filter-chip,
+  .lib-chip,
+  .library-pagination button,
+  .reader-return,
+  .reader-tool-button,
+  .reader-outline summary
+    min-height: 44px
+
+  .reader-tool-button
+    min-width: 44px
+    justify-content: center
+
+  .library-search input
+    min-height: 44px
+
+  .reader-outline-list a
+    padding-block: 11px
+
+// Phone reader toolbar: one short row. « Refermer » already returns to the journal, so the
+// « Journal » link goes, the close button keeps only its book icon (its aria-label still names it),
+// and the page arrows leave while reading continuously, where they do nothing.
+@media (max-width: 699px), (pointer: coarse) and (max-height: 500px)
+  .article-page:not(.is-reader-expanded) .reader-return
+    display: none
+
+  .article-page:not(.is-reader-expanded) .reader-close-book > .reader-close-book-label
+    display: none
+
+  .article-page.is-reader-continuous .reader-page-controls
+    display: none
+
+// Reading continuously on a phone, the article header's « Retour au journal » sits beside the close
+// button and does the same, less well: only the close button returns to the exact shelf and filter.
+// Hidden, not removed: its line keeps the title clear of the close button above it.
+@media (max-width: 699px)
+  .article-page.is-reader-continuous .article-header .back-link
+    visibility: hidden
+
+// Below 700px the close button sits at the top of the article, not in the toolbar: no room to keep for it.
+@media (max-width: 699px)
+  .article-page:not(.is-reader-expanded) > .reader-toolbar
+    padding-right: 6px
+
+// Short screens: page padding and footer give their height back to the text.
+@media (max-height: 500px)
+  .reader-page:not(.reader-page--cover)
+    padding: 12px 20px 8px
+
+  .reader-page-footer
+    margin-top: 6px
+    padding-top: 4px
+
+  // The article title opens the book: at the desktop size and line height it needs four 63px
+  // lines, more than a short page holds. It follows the reader's A−/A+ scale like the narrow rule.
+  .reader-page-content h1
+    font-size: calc(24px * var(--reader-scale, 1))
+    line-height: 1.15
+
+// Phones in either orientation (landscape ones are 800px+ wide but short): a screen-locked cabinet
+// leaves the shelf no height, so the page scrolls and the shelf keeps room for readable spines.
+@media (max-width: 699px), (pointer: coarse) and (max-height: 500px)
+  body:has(.bookcase)
+    height: auto
+    min-height: 100dvh
+    overflow: visible
+
+  .library-stage > .post-grid.bookcase[data-paginated]
+    flex: 0 0 auto
+    min-height: 320px
+
+  // The page scrolls now, so the color stickers no longer need hiding on short screens.
+  .library-chips
+    display: flex

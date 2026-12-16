@@ -5,6 +5,9 @@ block content
   - const rawAuthor = locals.authors || locals.author || "MyBrain"
   include ../partials/book-author.pug
   - const rawBookColor = locals.color
+  //- Same key as library-book.pug, so the open book keeps its shelf color.
+  - const slugPrefix = (page.fileSlug || '').split('-')[0]
+  - const rawFolderKey = (locals.tags && locals.tags.length && locals.tags[0]) || slugPrefix || articleTitle
   include ../partials/book-color.pug
   - const published = date ? new Date(date) : null
   - const tagHue = tagData.find((tag) => Number.isFinite(tag.metadata.hue))?.metadata.hue
@@ -72,7 +75,8 @@ block content
           button.reader-tool-button.reader-page-button(type="button" data-reader-next aria-label="Double-page suivante" title="Double-page suivante") →
         span.reader-navigation-hint ← → pour tourner
         .reader-tool-controls
-          button.reader-tool-button(type="button" data-reader-continuous aria-pressed="false") Lecture continue
+          if debugMode
+            button.reader-tool-button(type="button" data-reader-continuous aria-pressed="false") Lecture continue
           button.reader-tool-button(type="button" data-reader-font="decrease" aria-label="Réduire la taille du texte" title="Texte plus petit") A−
           button.reader-tool-button(type="button" data-reader-font="increase" aria-label="Augmenter la taille du texte" title="Texte plus grand") A+
           button.reader-tool-button.reader-expand-button(type="button" data-reader-expand aria-expanded="false" aria-controls="reader-pages" aria-label="Ouvrir ou fermer le lecteur") Ouvrir le lecteur

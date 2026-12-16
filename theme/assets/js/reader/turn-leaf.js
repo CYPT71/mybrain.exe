@@ -97,7 +97,7 @@ export function createTurnStack({ leaf, stackSize, duration, pageBounds, pagesBo
       face.className = `reader-turn-leaf-face reader-turn-leaf-face--${side}`;
       face.style.animationDelay = sheet.style.animationDelay;
       face.style.background = getComputedStyle(turningPage).background;
-      const printed = sheetContents[index]?.[side === "front" ? 0 : 1];
+      const printed = sheetContents?.[index]?.[side === "front" ? 0 : 1];
       if (printed) {
         face.style.padding = "0";
         printed.classList.add("reader-turn-print");

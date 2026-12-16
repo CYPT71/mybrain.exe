@@ -97,7 +97,7 @@ function updateReaderPageControls() {
   const next = activeArticle?.querySelector("[data-reader-next]");
   const continuous = activeContent?.hasAttribute('data-reader-continuous');
   const automatic = activeArticle?.hasAttribute('data-reader-auto-continuous');
-  const mode = activeArticle?.querySelector("[data-reader-continuous]");
+  const mode = activeArticle?.querySelector("button[data-reader-continuous]");
   if (mode) {
     mode.setAttribute("aria-pressed", String(Boolean(continuous)));
     mode.disabled = Boolean(automatic);
@@ -208,7 +208,7 @@ function setContinuousReading(enabled, options) {
   activeArticle?.removeAttribute("data-reader-auto-continuous");
   activeArticle?.classList.toggle("is-reader-continuous", enabled);
   pagination.setContinuous(enabled, options);
-  activeArticle?.querySelector("[data-reader-continuous]")?.setAttribute("aria-pressed", String(enabled));
+  activeArticle?.querySelector("button[data-reader-continuous]")?.setAttribute("aria-pressed", String(enabled));
   for (const selector of ["[data-reader-expand]", "[data-reader-previous]", "[data-reader-next]"]) {
     const button = activeArticle?.querySelector(selector);
     if (button) button.disabled = enabled;
@@ -272,7 +272,7 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     return;
   }
-  const button = event.target.closest("[data-reader-continuous], [data-reader-font], [data-reader-focus], [data-reader-expand], [data-reader-fullscreen], [data-reader-previous], [data-reader-next]");
+  const button = event.target.closest("button[data-reader-continuous], [data-reader-font], [data-reader-focus], [data-reader-expand], [data-reader-fullscreen], [data-reader-previous], [data-reader-next]");
   if (button) return handleReaderButton(button);
 
   const outlineLink = event.target.closest("[data-reader-toc] a");
@@ -280,6 +280,15 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     outline.jump(outlineLink.hash);
   }
+});
+
+// Notes ask the reader for their passage: the spread holding the quote, else its chapter.
+window.addEventListener("mybrain:reader-jump", ({ detail }) => {
+  const quote = detail.quote?.slice(0, 80);
+  const spreads = [...(activeContent?.querySelectorAll(".reader-spread") ?? [])];
+  const index = quote ? spreads.findIndex((spread) => spread.textContent.replace(/\s+/g, " ").includes(quote)) : -1;
+  if (index >= 0) return turns.jump(index);
+  if (detail.hash) outline.jump(detail.hash);
 });
 
 document.addEventListener("site:before-navigation", () => {

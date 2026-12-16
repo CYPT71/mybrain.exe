@@ -7,3 +7,6 @@ styles:
   enabled: true
   type: sass
   mode: compressed
+
+404-page:
+  layout: not-found

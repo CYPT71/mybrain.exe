@@ -113,21 +113,12 @@ La commande **Refermer** possède une icône de livre, un libellé visible, une 
 d’au moins 44 px et un focus clavier. Elle conserve le retour à la bibliothèque,
 y compris après sortie du plein écran. La couleur reprend celle de la reliure.
 
-La 404 est conservée dans `system-pages/404.html`, indépendante du contenu Drive.
+La 404 est le layout `_includes/layouts/not-found.pug`, indépendant du contenu Drive
+et activé par `404-page: { layout: not-found }` dans `config/main.yml`.
 Elle présente le tome fantôme, un livre GLB texturé, un bouton de fouille et des
 liens vers l’accueil et la bibliothèque. Elle fonctionne aussi sans WebGL et
 respecte les mouvements réduits. Son code HTTP reste 404 ; elle est exclue de
-l’indexation.
-
-`dev.sh` la génère avant le serveur local ; la CI la génère après Benchpress :
-
-```sh
-SITE_BASE_PATH=/mybrain.exe node .github/scripts/build-theme-pages.mjs _site
-```
-
-`SITE_BASE_PATH=/` convient au développement à la racine. Si le chemin du journal
-change, `SITE_JOURNAL_PATH=/nouveau-chemin/` adapte le lien de la 404. Aucun chemin
-n’est déduit de l’adresse inconnue demandée par le visiteur.
+l’indexation. Benchpress la génère avec le reste du site, en dev comme en CI.
 
 
 ## Papier blanc, impression et vitesse

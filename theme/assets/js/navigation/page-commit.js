@@ -1,4 +1,4 @@
-export function commitPageNavigation(nextDocument, target, { pop, replace, librarySwap, filterFocus, filterScroll }) {
+export function commitPageNavigation(nextDocument, target, { pop, replace, librarySwap, filterFocus }) {
   const currentNavigation = document.querySelector("#main-navigation");
   const nextNavigation = nextDocument.querySelector("#main-navigation");
   if (currentNavigation && nextNavigation) currentNavigation.replaceWith(nextNavigation);
@@ -14,13 +14,8 @@ export function commitPageNavigation(nextDocument, target, { pop, replace, libra
   main.focus({ preventScroll: true });
   document.dispatchEvent(new CustomEvent("site:navigation"));
 
-  if (filterFocus) {
-    const filters = document.querySelector(".article-list-filters");
-    if (filters) filters.scrollLeft = filterScroll;
-    [...document.querySelectorAll(".article-filter-chip")]
-      .find(link => link.getAttribute("href") === filterFocus)
-      ?.focus({ preventScroll: true });
-  }
+  // The theme menu comes back closed: keep the keyboard on its toggle, which now names the theme.
+  if (filterFocus) document.querySelector(".article-filter-toggle")?.focus({ preventScroll: true });
 
   return location.href;
 }

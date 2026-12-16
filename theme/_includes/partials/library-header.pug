@@ -4,11 +4,15 @@ header.page-intro
   p.page-description Des notes sur les systèmes, les idées et les détails qui méritent d’être compris.
   p.journal-counter #{articles.length} notes · #{activeTag || "Tous les thèmes"}
   if collections.articlesTags.length
-    nav.article-list-filters(aria-label="Filtrer les articles par thème")
-      span.article-list-filter-label Thèmes
-      a.article-filter-chip.article-filter-chip--all(aria-current=!activeTag ? "page" : null href=withBasePath(journalPath)) Tous les articles
-      each tag in collections.articlesTags
-        a.article-filter-chip(aria-current=activeTag === tag.name ? "page" : null href=withBasePath(tag.url))= tag.name
+    //- Themes fold behind one toggle that names the current theme.
+    details.article-filter-menu
+      summary.article-filter-chip.article-filter-toggle
+        span.article-list-filter-label Thèmes :
+        span.article-filter-current= activeTag || "Tous"
+      nav.article-list-filters(aria-label="Filtrer les articles par thème")
+        a.article-filter-chip.article-filter-chip--all(aria-current=!activeTag ? "page" : null href=withBasePath(journalPath)) Tous les articles
+        each tag in collections.articlesTags
+          a.article-filter-chip(aria-current=activeTag === tag.name ? "page" : null href=withBasePath(tag.url))= tag.name
 
   .library-controls
     label.library-search

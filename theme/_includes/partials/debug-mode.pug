@@ -1,0 +1,2 @@
+//- Debug-only tools: `debug: true` in config/main.yml, SITE_MODE=development or SITE_DEBUG=true.
+- const debugMode = (locals.main && locals.main.debug === true) || process.env.SITE_MODE === "development" || process.env.SITE_DEBUG === "true"

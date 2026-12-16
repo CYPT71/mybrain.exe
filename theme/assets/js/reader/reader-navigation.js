@@ -9,7 +9,9 @@ export function readerNavigationIsAvailable(event, readerPages) {
   const bounds = readerPages.getBoundingClientRect();
   if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return false;
   const target = event.target instanceof Element ? event.target : undefined;
-  if (target?.closest("button, input, textarea, select, summary, [contenteditable='true'], [role='button'], [role='slider']")) return false;
+  if (target?.closest("input, textarea, select, [contenteditable='true'], [role='slider']")) return false;
+  // Arrows mean nothing to a button: only Space must keep activating the focused control.
+  if (event.key === " " && target?.closest("button, summary, [role='button']")) return false;
   if (target?.closest(".reader-page-content table, .mermaid-diagram, pre")) return false;
   if (target?.closest("a[href]") && !readerPages.contains(target)) return false;
   return window.getSelection()?.isCollapsed !== false;

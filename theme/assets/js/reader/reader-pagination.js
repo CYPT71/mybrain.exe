@@ -1,6 +1,6 @@
 import { ensurePaginatedReading } from "@/reader/pagination/readability.js";
 import { getReaderUnits, createPaginationBlocks } from "@/reader/pagination/blocks.js";
-import { createReaderPages, createReaderSpreads } from "@/reader/pagination/pages.js";
+import { createReaderPages, createReaderSpreads, readerPageHeight } from "@/reader/pagination/pages.js";
 import { createPaginationAnchors } from "@/reader/pagination/anchors.js";
 export function createReaderPagination({ getArticle, getContent, resetTurn, onWheel, onChange, isClosing }) {
   const readerSourceIndices = new WeakMap();
@@ -33,9 +33,7 @@ export function createReaderPagination({ getArticle, getContent, resetTurn, onWh
     const sourceNodes = originalPageNodes.get(content) || [...content.childNodes];
     originalPageNodes.set(content, sourceNodes);
     const anchor = capturePaginationAnchor(content, sourceNodes);
-    const pageHeight = getArticle()?.classList.contains("is-reader-expanded")
-      ? Math.max(100, Math.min(760, window.innerHeight - 110))
-      : Math.max(100, Math.min(780, content.clientHeight - 2 || window.innerHeight - 200));
+    const pageHeight = readerPageHeight(getArticle(), content.clientHeight - 2 || window.innerHeight - 200);
     const pages = createReaderPages(content, pageHeight, onWheel);
 
     let currentPage;

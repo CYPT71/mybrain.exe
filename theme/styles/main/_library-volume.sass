@@ -222,15 +222,43 @@
   color: #ffe8ad
   font-weight: 700
 
-.lib-chip--color::before
-  content: ''
-  display: block
+// Color filters are round paper stickers stuck slightly askew.
+.library-chips-row[data-library-color-chips]
+  gap: 10px
+  padding-block: 4px
+
+.lib-sticker
   flex: 0 0 auto
-  width: 9px
-  height: 9px
+  width: 24px
+  height: 24px
+  padding: 0
+  border: 2px solid #f6ead2
   border-radius: 50%
-  background: var(--chip-color, #78412e)
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18)
+  background: var(--sticker-color, #78412e)
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45), inset 0 -2px 3px rgba(0, 0, 0, 0.25), inset 0 2px 2px rgba(255, 255, 255, 0.25)
+  cursor: pointer
+  transform: rotate(var(--sticker-tilt, 0deg))
+  transition: transform 120ms, box-shadow 120ms
+
+.lib-sticker:hover
+  transform: rotate(var(--sticker-tilt, 0deg)) scale(1.12)
+
+.lib-sticker[aria-pressed="true"]
+  transform: rotate(0deg) scale(1.2)
+  box-shadow: 0 0 0 2px #ffe8ad, 0 3px 6px rgba(0, 0, 0, 0.5)
+
+.lib-sticker:focus-visible
+  outline: 2px solid #ffe8ad
+  outline-offset: 4px
+
+@media (pointer: coarse)
+  .lib-sticker
+    width: 40px
+    height: 40px
+
+@media (prefers-reduced-motion: reduce)
+  .lib-sticker
+    transition: none
 
 @media (max-width: 600px)
   .post-grid.bookcase[data-paginated]
@@ -297,3 +325,17 @@ body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-rev
 .bookcase[data-paginated] .book-spine :is(.book-spine-link, .book-spine-title, .book-spine-author, .book-spine-date)
   color: var(--book-ink, #ffe8ad)
   text-shadow: none
+
+// The side face renders edge-on as a line across the title; the spine reads better without it.
+.post-grid.bookcase[data-paginated] .book-spine::before
+  display: none
+
+// On short screens the page scrolls rather than squeezing the shelf until titles break.
+@media (max-height: 760px)
+  body:has(.bookcase)
+    height: auto
+    min-height: 100dvh
+    overflow: visible
+  .library-stage > .post-grid.bookcase[data-paginated]
+    flex: 0 0 auto
+    min-height: 320px

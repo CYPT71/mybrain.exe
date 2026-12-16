@@ -9,7 +9,8 @@ include book-author.pug
 - const slugPrefix = (article.fileSlug || '').split('-')[0]
 - const rawFolderKey = (article.data.tags && article.data.tags.length && article.data.tags[0]) || slugPrefix || articleTitle
 include book-color.pug
-article.post-card.book-spine(role="listitem" data-book-color=bookColor data-color-label=colorName style=`--book-order: ${index};--book-cover: ${bookCoverColor};--book-ink: ${coverInk};--book-edge: ${coverEdge}`)
+//- Filters use the color the reader sees, chosen or automatic.
+article.post-card.book-spine(role="listitem" data-book-color=bookCoverColor data-color-label=bookColorLabel(bookCoverColor) style=`--book-order: ${index};--book-cover: ${bookCoverColor};--book-ink: ${coverInk};--book-edge: ${coverEdge}`)
   a.book-spine-link(href=articleHref target=externalTarget rel=externalTarget ? "noopener noreferrer" : null aria-label=`Ouvrir ${articleTitle}, par ${articleAuthor}`)
     span.book-spine-cap(aria-hidden="true")
     span.book-spine-title= articleTitle
