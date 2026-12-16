@@ -101,7 +101,7 @@ function jpegExifOrientation(content) {
 }
 
 export function responsiveImagePath(relativePath, width) {
-  return relativePath.replace(/\.(?:jpe?g|png)$/i, `-${width}w.webp`);
+  return relativePath.replace(/\.(?:jpe?g|png|webp)$/i, `-${width}w.webp`);
 }
 
 export function imageCachePaths(image) {

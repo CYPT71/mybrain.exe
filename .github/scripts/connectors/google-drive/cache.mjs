@@ -2,7 +2,7 @@
 import { lstat, mkdir, rm } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import path from "node:path";
-import { configList, connectorConfig, yamlBlock } from "../core/config.mjs";
+import { configList, connectorConfig, yamlBlock } from "./config.mjs";
 
 const googleDriveCacheDirectory = path.resolve(".cache/google-drive");
 const fileCacheDirectory = path.join(googleDriveCacheDirectory, "files");

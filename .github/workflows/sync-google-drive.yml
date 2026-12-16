@@ -7,6 +7,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      allow-removal:
+        description: "Confirmer la disparition de livres de Drive (garde-fou de la sauvegarde)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -24,8 +29,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Install image encoder and shader validator
-        run: sudo apt-get update && sudo apt-get install --yes webp glslang-tools
+      - name: Install shader validator and PDF compressor
+        run: sudo apt-get update && sudo apt-get install --yes glslang-tools ghostscript
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -40,7 +45,7 @@ jobs:
         run: node .github/scripts/connectors/core/settings.mjs >> "$GITHUB_OUTPUT"
 
       - name: Check Google Drive credentials
-        if: steps.connectors.outputs.google_drive == 'true'
+        if: steps.connectors.outputs.google_drive == 'true' || steps.connectors.outputs.google_docs == 'true'
         env:
           GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_CONTENT_FOLDER_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
@@ -56,10 +61,12 @@ jobs:
         uses: AnimMouse/setup-rclone@v1
 
       - name: Restore Google Drive content cache
-        if: steps.connectors.outputs.google_drive == 'true'
+        if: steps.connectors.outputs.google_drive == 'true' || steps.connectors.outputs.google_docs == 'true'
         uses: actions/cache/restore@v4
         with:
-          path: .cache/google-drive
+          path: |
+            .cache/google-drive
+            .cache/google-docs
           key: google-drive-content-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             google-drive-content-${{ runner.os }}-${{ github.ref_name }}-
@@ -75,8 +82,10 @@ jobs:
         run: |
           node .github/scripts/connectors/google-drive/cache.mjs
 
-      - name: Synchronize Google Docs content
-        if: steps.connectors.outputs.google_drive == 'true'
+      # core/sync.mjs empties .cache/google-drive-build-content, then runs google-drive and
+      # google-docs as separate processes; each one adds only its own files.
+      - name: Synchronize Google Drive and Google Docs content
+        if: steps.connectors.outputs.google_drive == 'true' || steps.connectors.outputs.google_docs == 'true'
         env:
           GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_CONTENT_FOLDER_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
@@ -84,11 +93,29 @@ jobs:
         run: node .github/scripts/connectors/core/sync.mjs
 
       - name: Save Google Drive content cache
-        if: steps.connectors.outputs.google_drive == 'true'
+        if: steps.connectors.outputs.google_drive == 'true' || steps.connectors.outputs.google_docs == 'true'
         uses: actions/cache/save@v4
         with:
-          path: .cache/google-drive
+          path: |
+            .cache/google-drive
+            .cache/google-docs
           key: google-drive-content-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # Reads backup: in config/connectors/google-docs.yml. With markdown: git, commits the synced
+      # Markdown to its own branch and stops the run before publishing if too many books vanished.
+      - name: Back up the synced Markdown
+        if: steps.connectors.outputs.google_docs == 'true'
+        env:
+          BACKUP_ALLOW_REMOVAL: ${{ inputs.allow-removal == true }}
+        run: node .github/scripts/connectors/google-docs/backup.mjs
+
+      # Reads release: in config/connectors/google-drive.yml; does nothing while release.enabled is false,
+      # and creates no release when the content has not changed since the previous one.
+      - name: Publish a GitHub Release of the synced content
+        if: steps.connectors.outputs.google_drive == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/connectors/google-drive/release.mjs
 
       - name: Configure GitHub Pages
         id: pages
@@ -114,6 +141,12 @@ jobs:
           cache-from: type=gha,scope=benchpress-builder
           cache-to: type=gha,mode=max,scope=benchpress-builder
 
+      # Benchpress only compiles Sass and runs Eleventy. The theme's modules (@/ imports, three, mermaid,
+      # model-viewer…) are compiled first, in place of the sources of this checkout; Benchpress then copies
+      # theme/assets to _site/assets/theme with them.
+      - name: Compile static theme modules and npm dependencies
+        run: node .github/scripts/theme/static-modules.mjs
+
       - name: Generate static site
         run: |
           mkdir -p _site
@@ -125,9 +158,6 @@ jobs:
             --volume "$GITHUB_WORKSPACE/_site:/app/_site" \
             --env SITE_BASE_PATH="/${{ github.event.repository.name }}" \
             benchpress-pages-builder npm run build
-
-      - name: Compile static theme modules and npm dependencies
-        run: npm run build:static -- _site
 
       - name: Upload Pages artifact
         id: pages-artifact

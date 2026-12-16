@@ -1,4 +1,4 @@
-/** Authentification et requêtes Google Drive / Docs en lecture seule. */
+/** Authentification et requêtes Google Drive en lecture seule (copie propre au connecteur google-drive). */
 import { createSign } from "node:crypto";
 
 function base64url(value) {
@@ -7,7 +7,7 @@ function base64url(value) {
 
 async function googleAccessToken(
   serviceAccountJson,
-  scope = "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/documents.readonly",
+  scope = "https://www.googleapis.com/auth/drive.readonly",
 ) {
   /** @type {ServiceAccountCredentials} */
   const credentials = JSON.parse(serviceAccountJson);

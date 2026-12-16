@@ -2,9 +2,11 @@
  * Importe Google Drive et prépare les fichiers utilisés pour construire le site.
  *
  * 1. Lire la configuration et les anciens index de cache.
- * 2. Parcourir Drive et écrire les documents et leurs images.
- * 3. Déléguer l'export Google Docs à google-docs/sync.mjs via run(files, context).
- * 4. Nettoyer le cache et préparer .cache/google-drive-build-content/.
+ * 2. Parcourir Drive et copier les fichiers ordinaires (images, PDF…) dans content/.
+ *    Les Google Docs sont ignorés : le connecteur google-docs, autonome, les exporte.
+ * 3. Préparer les PDF déposés dans Drive, nettoyer le cache.
+ * 4. Copier ses propres fichiers et les dossiers rclone dans le dossier de build
+ *    (BUILD_CONTENT_DIRECTORY, vidé par core/sync.mjs avant les connecteurs).
  *
  * Ce script s'exécute depuis la racine du dépôt. Les accès Google nécessitent
  * GOOGLE_DRIVE_FOLDER_ID et GOOGLE_SERVICE_ACCOUNT_JSON. Le mode
@@ -15,15 +17,8 @@
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { connectToGoogleDrive } from "./google-api.mjs";
-import { configList, configValue, connectorConfig, yamlBlock } from "../core/config.mjs";
-import {
-  run as runGoogleDocs,
-  embeddedImagesDirectory,
-  embeddedImagesMetadataFile,
-  removeUnusedEmbeddedImages,
-} from "../google-docs/sync.mjs";
-import { googleDocsMimeType } from "../google-docs/modules.mjs";
-import { imageCachePaths } from "../google-docs/image-metadata.mjs";
+import { configList, connectorConfig, yamlBlock } from "./config.mjs";
+import { createPdfCache, pdfIndexFile, pdfSettings, savePdfCache } from "./pdf.mjs";
 
 /**
  * Drive metadata requested by listFolder; optional fields depend on file type.
@@ -40,34 +35,30 @@ import { imageCachePaths } from "../google-docs/image-metadata.mjs";
  * Cached exported source metadata stored in metadata.json, indexed by Drive ID.
  * The cached payload itself is stored in files/<relativePath>.
  * @typedef {Object} CachedDriveFile
- * @property {string} kind Cache discriminator: "Google Doc" for raw Markdown or "file" for bytes.
+ * @property {string} kind Cache discriminator: "file" (bytes).
  * @property {string} relativePath Output path used to locate the cached payload.
  * @property {string} [md5Checksum] Preferred binary-file freshness discriminator.
- * @property {string} [modifiedTime] Fallback freshness discriminator for Google Docs.
- */
-
-/**
- * Per-document record stored in embedded-images.json, indexed by Drive ID.
- * A hit requires matching version and modifiedTime and every image file present.
- * @typedef {Object} EmbeddedImageRecord
- * @property {number} version Image extraction and rendering contract version.
- * @property {string} [modifiedTime] Owning document modification timestamp.
- * @property {Array} images Original images and their generated variants.
+ * @property {string} [modifiedTime] Fallback freshness discriminator when no checksum exists.
  */
 
 const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim();
 const serviceAccountJson = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
 const replaceContent = process.env.GOOGLE_DRIVE_REPLACE_CONTENT === "true";
-const contentDirectory = path.resolve("content");
+const contentDirectory = path.resolve(process.env.CONTENT_DIRECTORY || "content");
 const googleDriveCacheDirectory = path.resolve(".cache/google-drive");
 const cacheDirectory = path.join(googleDriveCacheDirectory, "files");
 const folderCacheDirectory = path.join(googleDriveCacheDirectory, "folders");
 const fallbackCacheDirectory = path.join(googleDriveCacheDirectory, "content-fallback");
-const buildContentDirectory = path.resolve(".cache/google-drive-build-content");
-const metadataFile = path.resolve(".github/google-drive-content-metadata.json");
+const buildContentDirectory = path.resolve(process.env.BUILD_CONTENT_DIRECTORY || ".cache/google-drive-build-content");
 const cacheMetadataFile = path.join(googleDriveCacheDirectory, "metadata.json");
-const arrayFieldsFile = path.join(googleDriveCacheDirectory, "array-fields.json");
 const googleFolderMimeType = "application/vnd.google-apps.folder";
+// Exported by the google-docs connector; this one only skips them.
+const googleDocsMimeType = "application/vnd.google-apps.document";
+const pdfMimeType = "application/pdf";
+// PDF files placed in Drive, prepared (trimmed, compressed) after the walk.
+const pendingPdfs = [];
+// Paths this connector wrote in content/ during this run, copied to the build directory.
+const writtenPaths = [];
 if (!folderId || !serviceAccountJson) {
   throw new Error("GOOGLE_DRIVE_FOLDER_ID and GOOGLE_SERVICE_ACCOUNT_JSON are required.");
 }
@@ -93,9 +84,6 @@ async function readOptionalJson(file, fallback) {
 
 await mkdir(googleDriveCacheDirectory, { recursive: true });
 
-/** @type {Object<string, Object>} */
-const contentMetadata = await readOptionalJson(metadataFile, {});
-
 const googleConfig = await connectorConfig("google-drive");
 const flattenConfig = yamlBlock(googleConfig, "flatten");
 const cacheConfig = yamlBlock(googleConfig, "cache");
@@ -109,16 +97,10 @@ const cacheFolderPaths = configList(cacheConfig, "folders").map((folder) => {
 });
 const cachedFolders = new Set(cacheFolderPaths);
 const cacheAllFiles = true;
-const addFlattenFolderTags = configValue(flattenConfig, "tag-accordingly") === "true";
 /** @type {Object<string, CachedDriveFile>} */
 const previousCachedFiles = await readOptionalJson(cacheMetadataFile, {});
 /** @type {Object<string, CachedDriveFile>} */
 const nextCachedFiles = {};
-const learnedArrayFields = await readOptionalJson(arrayFieldsFile, []);
-if (!Array.isArray(learnedArrayFields) || learnedArrayFields.some((field) => typeof field !== "string")) {
-  throw new Error(`${arrayFieldsFile} must contain a JSON array of field names.`);
-}
-const arrayFields = new Set(learnedArrayFields);
 console.log(`Keeping ${excludedFlattenPaths.size} path(s) unflattened.`);
 console.log(`Caching all files: ${cacheAllFiles}; rclone folders: ${cachedFolders.size}.`);
 
@@ -207,13 +189,6 @@ async function copyMissingDirectory(source, destination) {
   }
 }
 
-/** Crée les tags à partir des sous-dossiers supprimés par l'aplatissement. */
-function flattenFolderTags(relativePath) {
-  const parts = relativePath.split(path.sep).join("/").split("/");
-  if (!addFlattenFolderTags || isFlattenExcluded(relativePath) || parts.length <= 2) return [];
-  return parts.slice(1, -1).map((_, index, folders) => folders.slice(0, index + 1).join("/"));
-}
-
 /** Résout un chemin dans content/ et refuse toute sortie de ce dossier. */
 function insideContent(relativePath) {
   const destination = path.resolve(contentDirectory, relativePath);
@@ -290,6 +265,8 @@ async function syncRegularFile(file, relativeDirectory, safeName, usedPaths) {
   );
   const content = await getCachedDriveContent(file, relativePath, "file", () => downloadFile(file.id));
   await writeContentFile(insideContent(relativePath), content);
+  writtenPaths.push(relativePath);
+  if (file.mimeType === pdfMimeType) pendingPdfs.push({ file, relativePath, content });
 }
 
 /** Classe l'entrée Drive pour choisir le traitement adapté à son type MIME. */
@@ -300,27 +277,27 @@ function driveEntryKind(file) {
 }
 
 /** Entre dans un dossier Drive, sauf s'il est déjà géré séparément par rclone. */
-async function visitDriveFolder({ file, relativeDirectory, safeName, usedPaths, sourceDirectory, pendingDocs }) {
+async function visitDriveFolder({ file, relativeDirectory, safeName, usedPaths, sourceDirectory }) {
   const folderPath = path.join(relativeDirectory, safeName).split(path.sep).join("/");
   const sourceFolderPath = path.posix.join(sourceDirectory, file.name);
   if (cachedFolders.has(sourceFolderPath)) {
     console.log(`Skipping content sync for rclone-cached folder ${folderPath}`);
     return;
   }
-  await syncFolder(file.id, folderPath, usedPaths, sourceFolderPath, pendingDocs);
+  await syncFolder(file.id, folderPath, usedPaths, sourceFolderPath);
 }
 
 /** Parcourt les enfants du dossier dans l'ordre, puis traite chaque fichier ou sous-dossier.
- *  Les Google Docs sont accumulés dans pendingDocs pour traitement différé via run(). */
-async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceDirectory = "", pendingDocs) {
+ *  Les Google Docs sont laissés au connecteur google-docs. */
+async function syncFolder(currentFolderId, relativeDirectory, usedPaths, sourceDirectory = "") {
   for (const file of await listFolder(currentFolderId)) {
     const kind = driveEntryKind(file);
     const isRegularFile = kind === "file";
     const safeName = safeSegment(file.name, file.id, isRegularFile);
     if (kind === "document") {
-      pendingDocs.push({ file, relativeDirectory, safeName, usedPaths });
+      continue;
     } else if (kind === "folder") {
-      await visitDriveFolder({ file, relativeDirectory, safeName, usedPaths, sourceDirectory, pendingDocs });
+      await visitDriveFolder({ file, relativeDirectory, safeName, usedPaths, sourceDirectory });
     } else if (kind === "workspace") {
       console.warn(`Skipped unsupported Google Workspace file: ${file.name} (${file.mimeType})`);
     } else {
@@ -362,21 +339,17 @@ async function saveFileCache() {
   await writeFile(cacheMetadataFile, JSON.stringify(nextCachedFiles, null, 2));
 }
 
-/** Nettoie les images inutilisées puis enregistre leur index. */
-async function saveImageCache(nextEmbeddedImages) {
-  await mkdir(embeddedImagesDirectory, { recursive: true });
-  await removeUnusedEmbeddedImages(
-    embeddedImagesDirectory,
-    new Set(Object.values(nextEmbeddedImages).flatMap(({ images = [] }) => images.flatMap(imageCachePaths))),
-  );
-  await writeFile(embeddedImagesMetadataFile, JSON.stringify(nextEmbeddedImages, null, 2));
-}
-
-/** Assemble les documents, les dossiers rclone et les images pour le build. */
+/** Dépose dans le build ses propres fichiers et les dossiers rclone ; ne vide pas le dossier. */
 async function prepareBuildContent() {
-  await rm(buildContentDirectory, { recursive: true, force: true });
   await mkdir(buildContentDirectory, { recursive: true });
-  await cp(contentDirectory, buildContentDirectory, { recursive: true });
+  for (const relativePath of writtenPaths) {
+    const destination = path.resolve(buildContentDirectory, relativePath);
+    if (!destination.startsWith(`${buildContentDirectory}${path.sep}`)) {
+      throw new Error(`Unsafe Google Drive build path: ${relativePath}`);
+    }
+    await mkdir(path.dirname(destination), { recursive: true });
+    await cp(insideContent(relativePath), destination);
+  }
   for (const folder of cacheFolderPaths) {
     const source = path.resolve(folderCacheDirectory, ...folder.split("/"));
     const destinationPath = folder.split("/").map((segment) => safeSegment(segment)).join(path.sep);
@@ -394,10 +367,6 @@ async function prepareBuildContent() {
       if (error.code !== "ENOENT") throw error;
     }
   }
-  // Embedded image paths already begin with "images/" so that Markdown can use
-  // /assets/images/… after the normal content mapping.  Copying into the build
-  // root avoids accidentally producing content/images/images/… .
-  await copyCachedDirectory(embeddedImagesDirectory, buildContentDirectory);
   await rm(fallbackCacheDirectory, { recursive: true, force: true });
 }
 
@@ -406,23 +375,17 @@ async function main() {
   await prepareContentDirectory();
   await mkdir(contentDirectory, { recursive: true });
 
-  const pendingDocs = [];
-  await syncFolder(folderId, "", new Set(), "", pendingDocs);
+  await syncFolder(folderId, "", new Set(), "");
 
-  const { nextEmbeddedImages } = await runGoogleDocs(pendingDocs, {
-    driveRequest,
-    writeContentFile,
-    insideContent,
-    getCachedDriveContent,
-    flattenPath,
-    flattenFolderTags,
-    unusedPath,
-    contentMetadata,
-    arrayFields,
-  });
+  const pdf = await pdfSettings(googleConfig);
+  const pdfCache = createPdfCache(await readOptionalJson(pdfIndexFile, {}));
+  for (const { file, relativePath, content } of pendingPdfs) {
+    const name = relativePath.replace(/\.pdf$/i, "").split(/[\\/]/).join("-");
+    await pdfCache.prepare(file, name, () => content, pdf);
+  }
+  await savePdfCache(pdfCache);
 
   await saveFileCache();
-  await saveImageCache(nextEmbeddedImages);
   await prepareBuildContent();
   console.log("Google Drive content synchronization complete.");
 }
