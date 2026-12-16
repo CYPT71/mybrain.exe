@@ -1,5 +1,5 @@
-import { readNotes, saveNote, deleteNote, mergeNotes, onNotesChange } from "@/notes/notes-store.js";
-import { bookContent, anchorOf, paint, noteAt, boxOf, highlightsSupported } from "@/notes/notes-highlights.js";
+import { readNotes, readAllRecords, saveNote, deleteNote, mergeNotes, onNotesChange } from "@/notes/notes-store.js";
+import { bookContent, anchorOf, paint, noteAt, boxOf, rangeOf, highlightsSupported } from "@/notes/notes-highlights.js";
 
 const drawer = document.getElementById("notes-drawer");
 if (drawer) {
@@ -12,6 +12,8 @@ if (drawer) {
   const dateFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
   const fullFailure = "Impossible d'enregistrer : le stockage du navigateur est plein ou bloqué.";
   let draft = {};
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const LANDING = "mybrain:note-landing";
 
   function el(tag, props = {}, ...children) {
     const node = Object.assign(document.createElement(tag), props);
@@ -19,13 +21,20 @@ if (drawer) {
     return node;
   }
   const status = (text) => { statusBox.textContent = text; };
-  // Each note keeps the same slight tilt, as if it had been stuck by hand.
-  const tilt = (id) => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0; return ((Math.abs(h) % 5) - 2) * 0.6; };
+  // Each note keeps the same tilt and sticky-note colour, as if it had been stuck by hand.
+  const hash = (id) => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+  const tilt = (id) => ((hash(id) % 5) - 2) * 0.6;
 
   function currentArticle() {
     const article = document.querySelector(".article-page");
     if (!article) return null;
-    return { url: location.pathname, title: article.querySelector("h1")?.textContent.trim() || document.title };
+    // Colour and author let a note bring its own book back, even from another page.
+    return {
+      url: location.pathname,
+      title: article.dataset.bookTitle || article.querySelector("h1")?.textContent.trim() || document.title,
+      author: article.dataset.bookAuthor || "",
+      color: getComputedStyle(article).getPropertyValue("--book-cover").trim(),
+    };
   }
 
   // Pages keep document order, so the chapter is the last heading before the selection.
@@ -53,7 +62,8 @@ if (drawer) {
         el("button", { type: "button", className: "note-action", textContent: "Modifier", onclick: () => edit(node, note) }),
         el("button", { type: "button", className: "note-action", textContent: "Supprimer", onclick: () => remove(note) })));
     node.style.setProperty("--note-tilt", `${tilt(note.id)}deg`);
-    node.querySelector(".note-jump").dataset.noteQuote = note.quote || "";
+    node.dataset.tone = String(hash(note.id) % 6);
+    node.dataset.noteId = note.id;
     return node;
   }
 
@@ -125,13 +135,110 @@ if (drawer) {
     if (event.target === drawer || event.target.closest("[data-notes-close]")) return drawer.close();
     const link = event.target.closest(".note-jump, .notes-group-title a");
     if (!link) return;
-    drawer.close();
-    // Same book: ask the reader to turn to the passage instead of reloading the page.
-    if (link.pathname === location.pathname && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
-      event.preventDefault();
-      window.dispatchEvent(new CustomEvent("mybrain:reader-jump", { detail: { hash: link.hash, quote: link.dataset.noteQuote } }));
-    }
+    const id = link.closest(".note-card")?.dataset.noteId;
+    if (!id || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return drawer.close();
+    event.preventDefault();
+    openNote(link, id).catch((error) => {
+      console.warn("Ouverture animée indisponible.", error);
+      drawer.close();
+      location.assign(link.href);
+    });
   });
+
+  // The reader turns to the passage; the promise settles once it is on screen (or after a grace delay).
+  function jumpTo(note, hash, instant) {
+    return new Promise((done) => {
+      const timer = setTimeout(done, 2500);
+      const onArrive = () => { clearTimeout(timer); done(); };
+      window.dispatchEvent(new CustomEvent("mybrain:reader-jump", { detail: { hash, quote: note.quote, instant, onArrive } }));
+    });
+  }
+
+  // From the notebook: the book leaves the sticky note, swings across the desk and opens on the passage.
+  async function openNote(link, id) {
+    const note = (await readNotes()).find((n) => n.id === id);
+    if (!note) { drawer.close(); return location.assign(link.href); }
+    if (link.pathname === location.pathname) {
+      drawer.close();
+      await jumpTo(note, link.hash, motion.matches);
+      return land(note.id);
+    }
+    if (motion.matches || !window.siteNavigate) {
+      sessionStorage.setItem(LANDING, JSON.stringify({ id: note.id, url: link.pathname, hash: link.hash }));
+      drawer.close();
+      return window.siteNavigate ? window.siteNavigate(link.pathname) : location.assign(link.href);
+    }
+    const postIt = link.closest(".note-card");
+    postIt.style.setProperty("--book-cover", /^#[0-9a-f]{6}$/i.test(note.color || "") ? note.color : "#78412e");
+    Object.assign(postIt.dataset, { bookTitle: note.title || "", bookAuthor: note.author || "" });
+    const { createBookJourney } = await import(new URL("../books/book-journey.js", import.meta.url).href);
+    const journey = createBookJourney(postIt, {
+      navigate: () => window.siteNavigate(link.pathname, { viewTransition: false }),
+      reducedMotion: motion,
+      camera: "note",
+      beforeReveal: () => jumpTo(note, link.hash, true),
+    });
+    drawer.close(); // after the journey has measured the sticky note
+    await journey.run();
+    if (location.pathname === link.pathname) await land(note.id);
+  }
+
+  // Landing: the camera leans in on the passage, a highlighter stroke sweeps each line, then the card opens.
+  // Only transform and opacity move, so the compositor (GPU) does the work.
+  async function land(id) {
+    await repaint();
+    const range = rangeOf(id);
+    if (!range) return;
+    const visible = () => [...range.getClientRects()].filter((r) => r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth);
+    if (!visible().length) range.startContainer.parentElement?.scrollIntoView({ block: "center" });
+    const rects = visible();
+    const stage = document.querySelector(".reader-pages:not([hidden])") || bookContent();
+    if (!motion.matches && rects.length && stage) {
+      const area = stage.getBoundingClientRect();
+      if (getComputedStyle(stage).position === "static") stage.style.position = "relative";
+      const middle = rects[Math.floor(rects.length / 2)];
+      stage.style.transformOrigin = `${middle.left + middle.width / 2 - area.left}px ${middle.top + middle.height / 2 - area.top}px`;
+      stage.style.willChange = "transform";
+      const sweeps = rects.map((box, i) => {
+        const mark = el("span", { className: "note-sweep" });
+        mark.setAttribute("aria-hidden", "true");
+        Object.assign(mark.style, { left: `${box.left - area.left}px`, top: `${box.top - area.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+        stage.append(mark);
+        mark.animate([{ transform: "scaleX(0)", opacity: 1 }, { transform: "scaleX(1)", opacity: 1 }],
+          { duration: 260, delay: 420 + i * 110, easing: "ease-out", fill: "both" });
+        return mark;
+      });
+      const zoom = stage.animate([
+        { transform: "scale(1)" },
+        { transform: "scale(1.14)", offset: 0.4 },
+        { transform: "scale(1.14)", offset: 0.7 },
+        { transform: "scale(1)" },
+      ], { duration: 1500 + rects.length * 110, easing: "cubic-bezier(.3,.7,.2,1)" });
+      await zoom.finished.catch(() => {});
+      await Promise.all(sweeps.map((mark) => mark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" }).finished.catch(() => {})));
+      sweeps.forEach((mark) => mark.remove());
+      stage.style.removeProperty("transform-origin");
+      stage.style.removeProperty("will-change");
+    }
+    const note = (await readNotes()).find((n) => n.id === id);
+    if (note) showPop(note, boxOf(id) || rects.at(-1) || range.getBoundingClientRect());
+  }
+
+  // A landing left pending by a plain navigation (reduced motion, or a full page load) plays once the reader is ready.
+  async function resumeLanding() {
+    let pending;
+    try { pending = JSON.parse(sessionStorage.getItem(LANDING) || "null"); } catch { /* ignore */ }
+    if (!pending || pending.url !== location.pathname) return;
+    sessionStorage.removeItem(LANDING);
+    const deadline = performance.now() + 2500;
+    while (!document.querySelector(".reader-spread, .article-content[data-reader-continuous]") && performance.now() < deadline) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    const note = (await readNotes()).find((n) => n.id === pending.id);
+    if (!note) return;
+    await jumpTo(note, pending.hash, true);
+    land(note.id);
+  }
 
   drawer.querySelector("[data-notes-export]").addEventListener("click", async () => {
     const blob = new Blob([JSON.stringify(await readNotes(), null, 2)], { type: "application/json" });
@@ -218,7 +325,7 @@ if (drawer) {
     const range = selection?.rangeCount && !selection.isCollapsed ? selection.getRangeAt(0) : null;
     if (!range || !bookContent()?.contains(range.commonAncestorContainer)) return;
     const anchor = anchorOf(range);
-    if (!anchor || anchor.quote.length < 2) return;
+    if (!anchor) return;
     // Still adjusting a fresh, empty highlight: move it rather than stacking a second one.
     const base = popNote && !popInput.value.trim() ? popNote : { ...currentArticle() };
     try {
@@ -258,7 +365,48 @@ if (drawer) {
 
   onNotesChange(() => { drawer.open ? render() : updateCount(); repaint(); });
   document.addEventListener("site:before-navigation", () => { if (!pop.hidden) closePop(); });
-  document.addEventListener("site:navigation", () => { updateCount(); watchBook(); });
+  document.addEventListener("site:navigation", () => { updateCount(); watchBook(); resumeLanding(); });
+  // Pairing another device (QR code, like a passkey): loaded only when asked for.
+  const syncBox = drawer.querySelector("[data-notes-sync]");
+  const qrBox = drawer.querySelector("[data-notes-qr]");
+  const store = { readAllRecords, mergeNotes, onNotesChange };
+  const loadSync = () => import(new URL("./notes-sync.js", import.meta.url).href);
+  let sync = null;
+  const syncText = {
+    waiting: () => "En attente de l'autre appareil…",
+    connecting: () => "Connexion au carnet de l'autre appareil…",
+    linked: (n) => `Appareils reliés${n ? ` · ${n} note(s) reçue(s)` : ""}. Les notes se suivent tant que les deux pages restent ouvertes.`,
+    expired: () => "Le code a expiré : relancez « Relier un appareil ».",
+    closed: () => "Liaison coupée.",
+    error: () => "Liaison impossible : réseau ou relais indisponible.",
+  };
+  function report({ state, added }) {
+    syncBox.dataset.state = state;
+    status(syncText[state](added));
+    if (state === "linked") qrBox.replaceChildren();
+    if (["expired", "closed", "error"].includes(state)) { sync = null; syncBox.hidden = true; }
+  }
+  drawer.querySelector("[data-notes-sync-start]").addEventListener("click", async () => {
+    sync?.stop();
+    qrBox.replaceChildren();
+    syncBox.hidden = false;
+    status("Préparation du code…");
+    try { sync = (await loadSync()).hostPairing({ store, report, show: (svg) => { qrBox.innerHTML = svg; } }); }
+    catch { report({ state: "error" }); }
+  });
+  drawer.querySelector("[data-notes-sync-stop]").addEventListener("click", () => { sync?.stop(); report({ state: "closed" }); });
+  // Arriving from a scanned code (or the link pasted into an open tab): open the notebook and connect at once.
+  function joinFromAddress() {
+    if (!location.hash.startsWith("#notes-sync=")) return;
+    sync?.stop();
+    open();
+    syncBox.hidden = false;
+    loadSync().then((module) => { sync = module.joinPairing({ store, report }); }).catch(() => report({ state: "error" }));
+  }
+  window.addEventListener("hashchange", joinFromAddress);
+  joinFromAddress();
+
   updateCount();
   watchBook();
+  resumeLanding();
 }

@@ -264,6 +264,7 @@ main,
 img {
   display: block;
   max-width: 100%;
+  height: auto;
 }
 
 a {
@@ -1360,6 +1361,19 @@ body.is-code-reader-open {
   font-size: 16px;
 }
 
+#main-content > .page-intro .eyebrow {
+  color: rgba(255, 231, 192, 0.8);
+}
+
+#main-content > .page-intro h1 {
+  color: #fff1d8;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+#main-content > .page-intro .page-description {
+  color: rgba(255, 238, 212, 0.86);
+}
+
 .journal-counter {
   margin: 18px 0 0;
   color: #8a7450;
@@ -1392,7 +1406,7 @@ body.is-code-reader-open {
 
 .article-filter-chip {
   display: inline-flex;
-  min-height: 28px;
+  min-height: 32px;
   align-items: center;
   padding: 5px 11px;
   border: 1px solid var(--line);
@@ -1904,12 +1918,12 @@ body.is-code-reader-open {
   margin-top: 18px;
   background: linear-gradient(90deg, rgba(24, 10, 4, 0.38), rgba(104, 49, 22, 0.28), rgba(24, 10, 4, 0.38));
   box-shadow: inset 0 1px rgba(255, 219, 166, 0.08);
-  opacity: 0.34;
+  opacity: 0.72;
   transition: opacity 260ms ease;
 }
 
 .site-footer:hover, .site-footer:focus-within {
-  opacity: 0.88;
+  opacity: 1;
 }
 
 .footer-inner {
@@ -1923,8 +1937,8 @@ body.is-code-reader-open {
 .footer-inner p,
 .footer-note {
   margin: 0;
-  color: rgba(255, 243, 223, 0.5);
-  font-size: 10px;
+  color: rgba(255, 243, 223, 0.72);
+  font-size: 11px;
 }
 
 .site-footer .brand,
@@ -1934,7 +1948,6 @@ body.is-code-reader-open {
 
 .site-footer .footer-note {
   margin-left: auto;
-  opacity: 0.7;
 }
 
 @media (min-width: 1280px) {
@@ -2636,6 +2649,63 @@ html.is-paged-reader {
   pointer-events: none;
 }
 
+.reader-page--flyleaf {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.reader-flyleaf {
+  display: flex;
+  width: min(100%, 300px);
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 34px 26px 30px;
+  border: 1px solid color-mix(in srgb, var(--book-cover, #6b3b22) 45%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--book-cover, #6b3b22) 22%, transparent);
+  outline-offset: 5px;
+  color: color-mix(in srgb, var(--book-cover, #6b3b22) 70%, #2b1d12);
+  font-family: var(--serif);
+}
+.reader-flyleaf p {
+  margin: 0;
+}
+
+.reader-flyleaf-exlibris {
+  font-size: 11px;
+  font-variant: small-caps;
+  letter-spacing: 0.3em;
+  text-transform: lowercase;
+}
+
+.reader-flyleaf-owner {
+  font-family: var(--ink-script);
+  font-size: 30px;
+  line-height: 1.1;
+}
+
+.reader-flyleaf-rule {
+  width: 64px;
+  height: 1px;
+  margin: 6px 0;
+  background: currentColor;
+  opacity: 0.5;
+}
+
+.reader-flyleaf-title {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.reader-flyleaf-themes,
+.reader-flyleaf-byline {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  opacity: 0.8;
+}
+
 /* `cover-picture` belongs to the book itself: the first right-hand leaf is
  * * its cover, not an image sitting above the reader. */
 .reader-page--cover {
@@ -3180,7 +3250,7 @@ body.is-focus-reading .article-page:not(.is-discarded)::before {
     position: absolute;
     z-index: -1;
     inset: 0;
-    background: linear-gradient(112deg, transparent 0 19%, rgba(255, 218, 151, 0.08) 30%, transparent 47%), radial-gradient(ellipse at 14% 5%, rgba(255, 235, 192, 0.15), transparent 32rem), radial-gradient(ellipse at 88% 88%, rgba(123, 46, 16, 0.24), transparent 42rem);
+    background: linear-gradient(112deg, transparent 0 19%, rgba(255, 218, 151, calc(0.03 + var(--room-daylight, 0.6) * 0.08)) 30%, transparent 47%), radial-gradient(ellipse at var(--room-light-x, 14%) var(--room-light-y, 5%), rgba(255, 235, 192, calc(0.04 + var(--room-daylight, 0.6) * 0.16)), transparent 32rem), radial-gradient(ellipse at 88% 80%, rgba(255, 160, 80, calc(var(--room-lamp, 0) * 0.16)), transparent 30rem), radial-gradient(ellipse at 88% 88%, rgba(123, 46, 16, 0.24), transparent 42rem);
     content: "";
     opacity: 0.9;
     pointer-events: none;
@@ -3612,6 +3682,9 @@ body.is-reader-fullscreen .site-footer {
   }
 }
 .reader-return {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
   padding: 5px 8px;
   color: inherit;
   font-size: 10px;
@@ -3626,7 +3699,7 @@ body.is-reader-fullscreen .site-footer {
 }
 
 .reader-page-button {
-  min-width: 30px;
+  min-width: 32px;
   padding-inline: 7px;
   font-size: 15px;
 }
@@ -4668,6 +4741,10 @@ body:has(.bookcase) #main-content {
   cursor: default;
 }
 
+.library-pagination button[hidden] {
+  display: none;
+}
+
 @media (max-height: 650px) {
   .archive-page:has(.bookcase) .page-description,
   .archive-page:has(.bookcase) .eyebrow {
@@ -5706,6 +5783,7 @@ body.reading-ready .reader-pages [data-room-reveal] {
 .bookcase[data-paginated] .book-spine-title {
   flex: 1 1 0;
   max-height: none;
+  opacity: 0.8;
   font-size: clamp(16px, 1.3vw, 20px);
   line-height: 1.12;
   text-shadow: 0 1px 1px #241008;
@@ -5864,6 +5942,7 @@ body.reading-ready .reader-pages [data-room-reveal] {
 
 .lib-chip {
   display: inline-flex;
+  min-height: 32px;
   align-items: center;
   gap: 5px;
   padding: 3px 10px;
@@ -5897,8 +5976,8 @@ body.reading-ready .reader-pages [data-room-reveal] {
 
 .lib-sticker {
   flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 2px solid #f6ead2;
   border-radius: 50%;
@@ -6002,9 +6081,20 @@ body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-rev
   transform: rotateY(-12deg);
   opacity: 1;
   filter: none;
-  transition: box-shadow 100ms ease;
+  transition: transform 320ms cubic-bezier(0.2, 0.7, 0.3, 1), box-shadow 100ms ease;
 }
 
+.post-grid.bookcase[data-paginated] .book-spine:is(:hover, :focus-within, .is-selected),
+body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-reveal]:is(:hover, :focus-within, .is-selected) {
+  transform: rotateY(-4deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .post-grid.bookcase[data-paginated] .book-spine,
+  body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-reveal] {
+    transition: none;
+  }
+}
 .bookcase[data-paginated] .book-spine :is(.book-spine-link, .book-spine-title, .book-spine-author, .book-spine-date) {
   color: var(--book-ink, #ffe8ad);
   text-shadow: none;
@@ -6025,6 +6115,58 @@ body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-rev
     min-height: 320px;
   }
 }
+.bookcase[data-paginated] .book-spine-link {
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 238, 200, calc(0.04 + var(--room-daylight, 0.6) * 0.1)), transparent 34%), linear-gradient(90deg, transparent 52%, rgba(255, 168, 86, calc(var(--room-lamp, 0) * 0.16))), var(--leather-grain, none);
+  background-size: auto, auto, 96px 96px;
+}
+
+.post-grid.bookcase[data-paginated].is-glb-shelf {
+  position: relative;
+  perspective: var(--library-perspective, 1200px);
+  perspective-origin: var(--library-eye, 50% 10%);
+  background: linear-gradient(0deg, #2a1508 0 2px, #6b4022 2px 4px, #39200f 4px var(--library-lip-height), #1a0c05 0);
+}
+
+.post-grid.bookcase[data-paginated].is-glb-shelf::before,
+.post-grid.bookcase[data-paginated].is-glb-shelf::after,
+.post-grid.bookcase[data-paginated].is-glb-shelf .book-spine::after {
+  display: none;
+}
+
+.library-shelf-webgl {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.post-grid.bookcase[data-paginated].is-glb-shelf .book-spine,
+.post-grid.bookcase[data-paginated].is-glb-shelf .book-spine:hover,
+.post-grid.bookcase[data-paginated].is-glb-shelf .book-spine:focus-within,
+.post-grid.bookcase[data-paginated].is-glb-shelf .book-spine.is-selected,
+body.reading-ready .post-grid.bookcase[data-paginated].is-glb-shelf .book-spine[data-room-reveal],
+body.reading-ready .post-grid.bookcase[data-paginated].is-glb-shelf .book-spine[data-room-reveal]:is(.is-in-view, .is-selected, :hover, :focus-within) {
+  transform: translateZ(0);
+  border-radius: 2px;
+  box-shadow: inset 2px 0 2px rgba(255, 229, 178, 0.1215686275), inset -2px 0 3px rgba(0, 0, 0, 0.2666666667);
+  transition: transform 260ms cubic-bezier(0.2, 0.7, 0.3, 1), opacity 100ms ease;
+}
+
+.post-grid.bookcase[data-paginated].is-glb-shelf .book-spine:is(:hover, :focus-within, .is-selected),
+body.reading-ready .post-grid.bookcase[data-paginated].is-glb-shelf .book-spine[data-room-reveal]:is(:hover, :focus-within, .is-selected) {
+  transform: translateZ(24px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .post-grid.bookcase[data-paginated].is-glb-shelf .book-spine,
+  body.reading-ready .post-grid.bookcase[data-paginated].is-glb-shelf .book-spine[data-room-reveal] {
+    transition: none;
+  }
+}
 .book-journey {
   position: fixed;
   inset: 0;
@@ -6040,7 +6182,7 @@ body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-rev
   width: 100%;
   height: 100%;
   pointer-events: none;
-  transform: rotateX(var(--cam-x, 0deg)) rotateY(var(--cam-y, 0deg));
+  transform: rotateX(var(--cam-x, 0deg)) rotateY(var(--cam-y, 0deg)) translateZ(var(--cam-z, 0px));
 }
 
 /* Linger on the cover while the destination loads — a gentle camera breathe. */
@@ -6071,6 +6213,7 @@ body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-rev
   z-index: 9999;
   pointer-events: none;
   overflow: hidden;
+  perspective: 1800px;
 }
 
 .article-page.is-reader-opening,
@@ -6098,6 +6241,10 @@ body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-rev
 .navigation-error button {
   min-height: 44px;
   margin-right: 0.5rem;
+}
+
+.article-page .reader-pages.is-camera-turn {
+  transform: perspective(2200px) rotateY(var(--reader-lean, 0deg));
 }
 
 body:has(.article-page.is-reader-continuous) {
@@ -6205,13 +6352,6 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
   }
 }
 @media (max-width: 699px) {
-  #main-content > .page-intro .eyebrow {
-    color: rgba(255, 231, 192, 0.8);
-  }
-  #main-content > .page-intro h1 {
-    color: #fff1d8;
-    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
-  }
   .footer-note,
   .eyebrow,
   .article-tags-label,
@@ -6339,9 +6479,6 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
   .article-page:not(.is-reader-expanded) .reader-return {
     display: none;
   }
-  .article-page:not(.is-reader-expanded) .reader-close-book > .reader-close-book-label {
-    display: none;
-  }
   .article-page.is-reader-continuous .reader-page-controls {
     display: none;
   }
@@ -6388,6 +6525,14 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
   src: url("../fonts/caveat-latin-400-normal.woff2") format("woff2");
   font-display: swap;
 }
+:root {
+  --highlight-mybrain-note: rgba(243, 214, 96, 0.62);
+}
+
+::highlight(mybrain-note) {
+  background-color: rgba(243, 214, 96, 0.62);
+}
+
 .site-nav .notes-toggle {
   padding: 8px 10px;
   border: 0;
@@ -6407,9 +6552,10 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
   margin-left: 6px;
   padding: 0 7px;
   border-radius: 999px;
-  background: #24408e;
-  color: #fff;
+  background: #dba65e;
+  color: var(--desk-dark);
   font-size: 12px;
+  font-weight: 700;
   line-height: 20px;
 }
 .notes-count[hidden] {
@@ -6436,10 +6582,13 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 24px 24px 32px;
-  background: #f7f0de;
-  color: #2b2118;
-  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.35);
+  padding: 26px 24px 32px 46px;
+  border-left: 12px solid var(--desk-walnut);
+  background: linear-gradient(90deg, transparent 0 31px, rgba(155, 76, 58, 0.17) 31px 32px, transparent 32px), repeating-linear-gradient(0deg, transparent 0 29px, rgba(73, 56, 24, 0.09) 29px 30px), var(--surface);
+  background-attachment: local;
+  color: var(--ink);
+  font-family: var(--sans);
+  box-shadow: -14px 0 40px var(--paper-shadow), inset 6px 0 8px rgba(36, 17, 9, 0.18);
 }
 
 .notes-head {
@@ -6449,8 +6598,9 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
 }
 .notes-head h2 {
   margin: 0;
-  font: 38px/1.1 "Caveat", "Bradley Hand", "Segoe Print", cursive;
-  color: #24408e;
+  font: 500 40px/1.1 var(--ink-script);
+  color: var(--ink);
+  text-shadow: 0.015em 0.02em rgba(61, 23, 5, 0.18);
 }
 
 .notes-close {
@@ -6459,25 +6609,26 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
   border: 0;
   background: none;
   font-size: 28px;
-  color: #3b2414;
+  color: var(--desk-walnut);
   cursor: pointer;
 }
 
-.notes-context, .notes-foot p, .notes-status {
+.notes-context, .notes-foot p, .notes-status, .notes-empty {
+  font-family: var(--sans);
   font-size: 14px;
-  color: #6b5844;
+  color: var(--muted);
 }
 
 .notes-input {
   box-sizing: border-box;
   width: 100%;
-  padding: 0 12px;
-  border: 1px solid #d8c9a6;
-  border-radius: 4px;
-  background: #fffdf4 repeating-linear-gradient(transparent 0 29px, rgba(36, 64, 142, 0.16) 29px 30px);
+  padding: 0 12px 0 40px;
+  border: 1px solid rgba(130, 103, 45, 0.34);
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent 0 31px, rgba(155, 76, 58, 0.17) 31px 32px, transparent 32px), repeating-linear-gradient(0deg, transparent 0 29px, rgba(73, 56, 24, 0.09) 29px 30px), #fffdf6;
   background-attachment: local;
   font: 24px/30px "Caveat", "Bradley Hand", "Segoe Print", cursive;
-  color: #24408e;
+  color: #3a2a1c;
   resize: vertical;
 }
 
@@ -6492,59 +6643,114 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid #8a6a3c;
-  border-radius: 3px;
-  background: #3b2414;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--desk-walnut);
   color: #fff3da;
-  font: 600 14px/1 system-ui, sans-serif;
+  font: 600 14px/1 var(--sans);
+  box-shadow: 0 2px 0 var(--desk-dark);
   cursor: pointer;
 }
 .notes-button--ghost {
   background: transparent;
-  color: #3b2414;
+  color: var(--desk-walnut);
+  box-shadow: inset 0 0 0 1px rgba(87, 43, 22, 0.4);
 }
 .notes-button:focus-visible, .notes-button:focus-within {
-  outline: 2px solid #24408e;
+  outline: 2px solid var(--desk-walnut);
   outline-offset: 3px;
 }
 
 .notes-group-title {
   margin: 28px 0 0;
-  font-size: 15px;
+  font: 600 12px/1.3 var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 .notes-group-title a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: #3b2414;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.note-card, .note-pop {
+  --note-paper: #f3e39a;
+  --note-edge: #d7c36e;
+  --tape-tone: rgba(190, 156, 79, .54);
+  border: 1px solid rgba(130, 103, 45, 0.34);
+  border-radius: 2px 3px 4px 2px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.22), transparent 44%), var(--note-paper);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.72), 0 2px 2px rgba(33, 16, 5, 0.16), 0 13px 22px rgba(33, 16, 5, 0.25);
+}
+.note-card::before, .note-pop::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 92px;
+  height: 23px;
+  clip-path: polygon(2% 0, 98% 2%, 100% 92%, 94% 100%, 7% 96%, 0 88%);
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0.38), transparent 35% 72%, rgba(101, 69, 24, 0.08)), var(--tape-tone);
+  transform: translateX(-50%) rotate(-2deg);
+}
+.note-card::after, .note-pop::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 26px;
+  height: 26px;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  background: linear-gradient(135deg, transparent 47%, rgba(89, 61, 23, 0.18) 49%, var(--note-edge) 52%, var(--note-paper) 78%);
+  pointer-events: none;
+}
+
+.note-card[data-tone="1"] {
+  --note-paper: #d9e7b6;
+  --note-edge: #b6ca8c;
+  --tape-tone: rgba(143, 164, 103, .48);
+}
+
+.note-card[data-tone="2"] {
+  --note-paper: #f2d8a6;
+  --note-edge: #d9b976;
+  --tape-tone: rgba(190, 139, 82, .48);
+}
+
+.note-card[data-tone="3"] {
+  --note-paper: #d8e6e3;
+  --note-edge: #adc8c3;
+  --tape-tone: rgba(116, 155, 150, .45);
+}
+
+.note-card[data-tone="4"] {
+  --note-paper: #f0d7ca;
+  --note-edge: #d9b8a7;
+  --tape-tone: rgba(179, 126, 104, .45);
+}
+
+.note-card[data-tone="5"] {
+  --note-paper: #e8dfb8;
+  --note-edge: #cfc28c;
+  --tape-tone: rgba(166, 149, 91, .48);
 }
 
 .note-card {
   position: relative;
   margin: 22px 4px;
   padding: 18px 18px 10px;
-  background: #fffdf4 repeating-linear-gradient(transparent 0 29px, rgba(36, 64, 142, 0.16) 29px 30px);
   line-height: 30px;
   transform: rotate(var(--note-tilt, 0deg));
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.05), 0 8px 18px rgba(60, 30, 10, 0.18);
-}
-.note-card::before {
-  content: "";
-  position: absolute;
-  top: -10px;
-  left: 50%;
-  width: 84px;
-  height: 22px;
-  background: rgba(255, 236, 170, 0.75);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-  transform: translateX(-50%) rotate(-2deg);
 }
 
 .note-quote {
   margin: 0 0 6px;
   padding-left: 10px;
-  border-left: 2px solid rgba(36, 64, 142, 0.35);
+  border-left: 2px solid rgba(155, 76, 58, 0.45);
+  font-family: var(--sans);
   font-size: 15px;
   font-style: italic;
   line-height: 1.5;
@@ -6554,7 +6760,7 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
 .note-text {
   margin: 0;
   font: 24px/30px "Caveat", "Bradley Hand", "Segoe Print", cursive;
-  color: #24408e;
+  color: #3a2a1c;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -6564,15 +6770,16 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
   flex-wrap: wrap;
   align-items: center;
   gap: 0 12px;
+  font-family: var(--sans);
   font-size: 13px;
-  color: #6b5844;
+  color: var(--desk-walnut);
 }
 
 .note-action, .note-jump {
   min-height: 44px;
   border: 0;
   background: none;
-  color: #3b2414;
+  color: var(--desk-walnut);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
@@ -6583,32 +6790,16 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
   align-items: center;
 }
 
-::highlight(mybrain-note) {
-  background-color: rgba(255, 213, 79, 0.55);
-}
-
 .note-pop {
   position: fixed;
   z-index: 70;
   box-sizing: border-box;
   width: min(300px, 100vw - 16px);
-  padding: 14px 14px 6px;
-  background: #fffdf4 repeating-linear-gradient(transparent 0 29px, rgba(36, 64, 142, 0.16) 29px 30px);
-  box-shadow: 0 10px 24px rgba(40, 20, 5, 0.3);
+  padding: 16px 14px 6px;
   transform: rotate(-0.6deg);
 }
 .note-pop[hidden] {
   display: none;
-}
-.note-pop::before {
-  content: "";
-  position: absolute;
-  top: -10px;
-  left: 50%;
-  width: 84px;
-  height: 22px;
-  background: rgba(255, 236, 170, 0.75);
-  transform: translateX(-50%) rotate(-2deg);
 }
 
 .note-pop-input {
@@ -6617,11 +6808,12 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
   border: 0;
   background: transparent;
   font: 22px/30px "Caveat", "Bradley Hand", "Segoe Print", cursive;
-  color: #24408e;
+  color: #3a2a1c;
   resize: none;
 }
 .note-pop-input:focus-visible {
-  outline: 2px dashed rgba(36, 64, 142, 0.4);
+  outline: 0;
+  box-shadow: inset 0 -2px 0 rgba(87, 43, 22, 0.35);
 }
 
 .note-pop-actions {
@@ -6634,17 +6826,60 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
   padding: 0 10px;
   border: 0;
   background: none;
-  color: #3b2414;
-  font: 600 14px/1 system-ui, sans-serif;
+  color: var(--desk-walnut);
+  font: 600 14px/1 var(--sans);
   text-decoration: underline;
   cursor: pointer;
 }
 
 @media (max-width: 699px) {
   .notes-paper {
-    padding: 18px 16px 28px;
+    padding: 18px 16px 28px 38px;
+    border-left-width: 8px;
   }
 }
+.note-sweep {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  transform-origin: left center;
+  border-radius: 3px 7px 4px 8px;
+  background: linear-gradient(100deg, rgba(243, 214, 96, 0), rgba(243, 214, 96, 0.9) 10%, rgba(236, 196, 64, 0.9) 90%, rgba(243, 214, 96, 0));
+  mix-blend-mode: multiply;
+  will-change: transform, opacity;
+}
+
+.notes-sync {
+  margin: 1rem 0;
+  text-align: center;
+}
+
+.notes-qr {
+  width: min(220px, 70vw);
+  margin: 0 auto 0.8rem;
+  padding: 0.6rem;
+  background: #fff;
+  box-shadow: var(--paper-shadow);
+  rotate: -1.2deg;
+}
+.notes-qr:empty {
+  display: none;
+}
+.notes-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.notes-sync[data-state=linked] :is(.notes-qr, .notes-sync-hint) {
+  display: none;
+}
+
+.notes-sync-hint {
+  font: 22px/28px "Caveat", "Bradley Hand", "Segoe Print", cursive;
+  color: #3a2a1c;
+}
+
 .featured-story {
   display: grid;
   min-height: 390px;
@@ -6846,6 +7081,133 @@ body.reading-ready .article-page.is-reader-continuous [data-room-reveal] {
   }
   .section-heading > .text-link {
     margin-top: 24px;
+  }
+}
+.model-stage {
+  position: relative;
+  width: 100%;
+  margin: clamp(24px, 5vw, 44px) 0;
+  border: 1px solid rgba(92, 70, 40, 0.22);
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 30%, #fffdf6, #f3ecdc 72%);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.9), 0 12px 28px rgba(48, 24, 10, 0.14);
+  overflow: hidden;
+}
+
+.model-stage-viewer {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4/3;
+  max-height: 70vh;
+  background: transparent;
+  --poster-color: transparent;
+  --progress-bar-color: #b4893a;
+}
+
+.model-hotspot {
+  position: relative;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.model-hotspot:not([data-visible]) {
+  opacity: 0.35;
+}
+.model-hotspot::before {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f6dfa0, #b4893a 55%, #6d4f1c);
+  box-shadow: 0 2px 3px rgba(40, 24, 8, 0.45);
+  content: "";
+  transition: transform 160ms ease;
+}
+.model-hotspot:hover::before, .model-hotspot:focus-visible::before, .model-hotspot.is-open::before {
+  transform: scale(1.25);
+}
+.model-hotspot:focus-visible {
+  outline: 2px solid var(--desk-walnut, #4b2e1f);
+  outline-offset: -8px;
+  border-radius: 50%;
+}
+
+.model-hotspot-tag {
+  position: absolute;
+  bottom: calc(100% - 6px);
+  left: 50%;
+  padding: 2px 12px 4px;
+  border-radius: 3px;
+  background: #fffaf0;
+  box-shadow: 0 3px 10px rgba(40, 24, 8, 0.22);
+  color: #3a2a1c;
+  font: 22px/26px "Caveat", "Bradley Hand", "Segoe Print", cursive;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px) rotate(-1.5deg);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.model-hotspot:hover .model-hotspot-tag,
+.model-hotspot:focus-visible .model-hotspot-tag,
+.model-hotspot.is-open .model-hotspot-tag {
+  opacity: 1;
+  transform: translate(-50%, 0) rotate(-1.5deg);
+}
+
+.model-stage-actions {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.model-stage-toggle {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--desk-walnut, #4b2e1f);
+  box-shadow: 0 4px 12px rgba(40, 24, 8, 0.3);
+  color: #fff8ea;
+  font: 600 14px/1 var(--sans, system-ui);
+  cursor: pointer;
+}
+.model-stage-toggle:focus-visible {
+  outline: 2px solid #b4893a;
+  outline-offset: 3px;
+}
+
+.model-stage-caption {
+  position: absolute;
+  right: 0;
+  bottom: 8px;
+  left: 0;
+  padding: 0 16px;
+  pointer-events: none;
+  color: #6b5a44;
+  font: 22px/26px "Caveat", "Bradley Hand", "Segoe Print", cursive;
+  text-align: center;
+}
+
+.article-page .model-stage {
+  margin: 14px 0;
+  break-inside: avoid;
+}
+
+.article-page .model-stage-viewer {
+  max-height: 46vh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .model-hotspot::before,
+  .model-hotspot-tag {
+    transition: none;
   }
 }
 .photo-gallery {

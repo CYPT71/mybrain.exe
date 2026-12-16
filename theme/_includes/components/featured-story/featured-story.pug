@@ -9,7 +9,7 @@ if featured
   section.featured-story.shell(aria-labelledby="featured-title")
     .featured-image
       if featuredImage
-        img(src=withBasePath(featuredImage) alt=featuredTitle)
+        img(src=withBasePath(featuredImage) alt=featuredTitle)&attributes(coverAttributes(featured.data, "(max-width: 700px) 100vw, 50vw"))
       else
         .image-placeholder
     .featured-copy

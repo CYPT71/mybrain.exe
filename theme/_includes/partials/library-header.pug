@@ -1,18 +1,19 @@
 header.page-intro
-  p.eyebrow Le carnet
+  p.eyebrow Le journal
   h1 Des idées à garder.
-  p.page-description Des notes sur les systèmes, les idées et les détails qui méritent d’être compris.
-  p.journal-counter #{articles.length} notes · #{activeTag || "Tous les thèmes"}
+  p.page-description Des livres sur les systèmes, les idées et les détails qui méritent d’être compris.
+  //- "Journal" and "livres" for the shelf; "carnet" and "notes" belong to the reader's annotations.
+  p.journal-counter #{articles.length} livre#{articles.length === 1 ? "" : "s"} · #{tagLabel(activeTag) || "Tous les thèmes"}
   if collections.articlesTags.length
     //- Themes fold behind one toggle that names the current theme.
     details.article-filter-menu
       summary.article-filter-chip.article-filter-toggle
         span.article-list-filter-label Thèmes :
-        span.article-filter-current= activeTag || "Tous"
-      nav.article-list-filters(aria-label="Filtrer les articles par thème")
-        a.article-filter-chip.article-filter-chip--all(aria-current=!activeTag ? "page" : null href=withBasePath(journalPath)) Tous les articles
+        span.article-filter-current= tagLabel(activeTag) || "Tous"
+      nav.article-list-filters(aria-label="Filtrer les livres par thème")
+        a.article-filter-chip.article-filter-chip--all(aria-current=!activeTag ? "page" : null href=withBasePath(journalPath)) Tous les livres
         each tag in collections.articlesTags
-          a.article-filter-chip(aria-current=activeTag === tag.name ? "page" : null href=withBasePath(tag.url))= tag.name
+          a.article-filter-chip(aria-current=activeTag === tag.name ? "page" : null href=withBasePath(tag.url))= tagLabel(tag.name)
 
   .library-controls
     label.library-search
@@ -23,3 +24,5 @@ header.page-intro
       .library-chips-row.library-chips-sort(data-library-sort-chips aria-label="Classer les livres" role="group")
         button.lib-chip(type="button" data-sort="date" aria-pressed="true") Récents
         button.lib-chip(type="button" data-sort="color" aria-pressed="false") Par couleur
+        //- library/library-random.js: one of the books on screen comes forward, then opens.
+        button.lib-chip.lib-chip--random(type="button" data-library-random) Un livre au hasard

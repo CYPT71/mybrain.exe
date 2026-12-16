@@ -2,6 +2,7 @@ import { findTurnTarget } from "@/reader/turn-target.js";
 import { createTurnLeaf, createTurnStack } from "@/reader/turn-leaf.js";
 import { settleWithin, pageFontsReady } from "@/shared/async-deadline.js";
 import { animationTiming } from "@/shared/animation-timing.js";
+import { leanAt } from "@/scene/camera-shots.js";
 import { createPageCurlRenderer, getPageTurnParameters, preparePageTurn } from "@/reader/reader-page-curl-webgl.js";
 
 export function createReaderTurn({ getContent, state, onChange, getPageParameters = () => ({}) }) {
@@ -82,9 +83,12 @@ export function createReaderTurn({ getContent, state, onChange, getPageParameter
     });
 
     let curlFrame;
+    // Camera: the spread leans toward the turning leaf (transform only, flat again at the end).
+    readerPages.classList.add("is-camera-turn");
     const animateCurl = (now) => {
       const progress = Math.min(1, (now - startedAt) / duration);
       if (progress >= 1) { finishTurn(); return; }
+      readerPages.style.setProperty("--reader-lean", `${leanAt(progress, turnsForward).toFixed(3)}deg`);
       curlRenderer?.render(progress, now - startedAt);
       curlFrame = window.requestAnimationFrame(animateCurl);
     };
@@ -98,6 +102,8 @@ export function createReaderTurn({ getContent, state, onChange, getPageParameter
       if (landingPage) landingPage.style.visibility = "";
       window.clearTimeout(pageTurnTimer);
       window.cancelAnimationFrame(curlFrame);
+      readerPages.classList.remove("is-camera-turn");
+      readerPages.style.removeProperty("--reader-lean");
       curlRenderer?.destroy();
       leaf.remove();
       stack.forEach(sheet => sheet.remove());

@@ -1,15 +1,20 @@
 extends ../base.pug
 
 block content
-  - const isPageHomeLayout = page && page.fileSlug === "index"
+  - const isPageHomeLayout = Boolean(page && page.url === "/")
   - const isPageContactLayout = page && page.fileSlug === "contact"
   if isPageContactLayout
     section.page-intro.shell
       p.eyebrow Contact
       h1 Me contacter
       p.page-description Une remarque, une correction ou une idée de sujet ?
+    //- The words come from the "contact" Google Doc; the button opens the public tracker.
     section.page-content.shell--narrow.prose.contact-panel
-     
+      != content
+      a.contact-action(href="https://github.com/CYPT71/mybrain.exe/issues/new" target="_blank" rel="noopener noreferrer")
+        span Écrire
+        span(aria-hidden="true") ↗
+      p.contact-note Ce lien ouvre le suivi public du dépôt : les messages y sont visibles par tous, n’y partagez aucune information privée.
   else
     unless isPageHomeLayout
       section.page-intro.shell

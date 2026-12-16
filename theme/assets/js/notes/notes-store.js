@@ -88,5 +88,5 @@ export async function mergeNotes(list) {
 }
 
 
-export const onNotesChange = (fn) => listeners.add(fn);
+export const onNotesChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 channel?.addEventListener("message", () => listeners.forEach((fn) => fn()));

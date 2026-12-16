@@ -12,10 +12,16 @@ dialog#notes-drawer.notes-drawer(aria-labelledby="notes-title")
         button.notes-button(type="submit") Coller la note
     p.notes-status(data-notes-status role="status")
     p.notes-empty(data-notes-empty) Aucune note pour l'instant. Sélectionnez un passage dans un livre pour l'annoter.
+    section.notes-sync(data-notes-sync hidden aria-label="Relier un appareil")
+      figure.notes-qr(data-notes-qr)
+      p.notes-sync-hint Scannez ce code avec l'appareil photo de l'autre appareil. Il reste valable 5 minutes.
+      .notes-actions
+        button.notes-button.notes-button--ghost(type="button" data-notes-sync-stop) Couper
     div(data-notes-list)
     footer.notes-foot
-      p Vos notes restent dans ce navigateur. Exportez-les pour les garder.
+      p Vos notes restent dans ce navigateur. Reliez un autre appareil ou exportez-les pour les garder.
       .notes-actions
+        button.notes-button(type="button" data-notes-sync-start) Relier un appareil
         button.notes-button.notes-button--ghost(type="button" data-notes-export) Exporter
         label.notes-button.notes-button--ghost Importer
           input.sr-only(type="file" accept="application/json,.json" data-notes-import)

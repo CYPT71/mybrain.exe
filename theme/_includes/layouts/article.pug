@@ -50,13 +50,13 @@ block content
     else
       header.article-header.shell--narrow
         a.back-link(href=withBasePath(journalPath)) ← Retour au journal
-        p.eyebrow Le carnet
+        p.eyebrow Le journal
         h1= articleTitle
         if tagLinks.length
           nav.article-tags(aria-label="Thèmes de l’article")
             span.article-tags-label Thèmes
             each tag in tagLinks
-              a.tag-link(href=withBasePath(tag.url))= tag.name
+              a.tag-link(href=withBasePath(tag.url))= tagLabel(tag.name)
         .article-byline
           span= articleAuthor
           if published
@@ -93,10 +93,27 @@ block content
       - const coverPicture = locals["cover-picture"] || locals["cover-image"]
       - const googleDriveCoverMatch = typeof coverPicture === "string" ? coverPicture.match(/^https?:\/\/drive\.google\.com\/file\/d\/([^/?#]+)/i) : null
       - const coverSource = googleDriveCoverMatch ? `https://drive.google.com/thumbnail?id=${googleDriveCoverMatch[1]}&sz=w2000` : withBasePath(coverPicture)
+      //- The cover page fills a portrait page (about 89% of the screen height) with object-fit: cover:
+      //- a landscape picture needs height × ratio pixels to stay sharp, not just the page width.
+      - const coverRatio = Number(locals["cover-width"]) / Number(locals["cover-height"]) || 0
+      - const coverSizes = coverRatio > 0.67 ? `(max-width: 700px) 70vw, calc(89vh * ${coverRatio.toFixed(3)})` : "(max-width: 700px) 70vw, 540px"
+      //- Flyleaf: the left page facing the first one, filled by reader/pagination/pages.js on a spread.
+      template(data-reader-flyleaf)
+        .reader-flyleaf
+          p.reader-flyleaf-exlibris Ex-libris
+          p.reader-flyleaf-owner MyBrain
+          span.reader-flyleaf-rule(aria-hidden="true")
+          p.reader-flyleaf-title= articleTitle
+          if tagLinks.length
+            p.reader-flyleaf-themes= tagLinks.map((tag) => tagLabel(tag.name)).join(" · ")
+          p.reader-flyleaf-byline
+            = articleAuthor
+            if published
+              |  · #{published.toLocaleDateString("fr-FR", { year: "numeric", month: "long", day: "numeric" })}
       .article-content.shell--narrow.prose(data-reader-pages)
         if coverPicture
           figure.article-cover.reader-cover-page
-            img(src=coverSource alt=articleTitle)
+            img(src=coverSource alt=articleTitle fetchpriority="high")&attributes(googleDriveCoverMatch ? {} : coverAttributes(locals, coverSizes))
         != content
       if folderData.length
         section.course-playlist.shell--narrow(data-folder-playlist data-storage-key="fieldnotes:last-folder")

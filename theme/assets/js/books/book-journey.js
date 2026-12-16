@@ -3,14 +3,19 @@ import { createGlbPageContent } from "@/editorial/glb-page-content.js";
 import { createAnimatedProp, prepareAnimatedProp } from "@/scene/animated-prop-webgl.js";
 import { rememberBookCover, createCoverTexture, readBookColor } from "@/books/book-appearance.js";
 import { hexToRgb } from "@/books/book-identity.js";
+import { applyCamera, cameraAt, clearCamera } from "@/scene/camera-shots.js";
 export const prepareBookJourney = () => prepareAnimatedProp("book");
 
 // Owns only the travelling volume. Navigation and pagination keep their own
 // lifecycles; cancellation never leaves an invisible source or an overlay behind.
-export function createBookJourney(card, { navigate, reducedMotion }) {
+// camera: a shot of scene/camera-shots.js — "library" orbits the volume, "note" swings wider out of the notebook.
+// beforeReveal: runs once the reader exists, before its pages are photographed (to open elsewhere than page one).
+export function createBookJourney(card, { navigate, reducedMotion, camera = "library", beforeReveal }) {
   const origin = card.getBoundingClientRect();
-  const title = card.querySelector(".book-spine-title")?.textContent || "";
-  const author = card.querySelector(".book-spine-author")?.textContent || "";
+  const title = card.querySelector(".book-spine-title")?.textContent || card.dataset.bookTitle || "";
+  const author = card.querySelector(".book-spine-author")?.textContent || card.dataset.bookAuthor || "";
+  const shot = camera === "note" ? "note" : "library";
+  const film = (stage, progress) => applyCamera(overlay, cameraAt(shot, stage, progress));
   const overlay = document.createElement("div");
   overlay.className = "book-journey";
   overlay.setAttribute("aria-hidden", "true");
@@ -99,19 +104,21 @@ export function createBookJourney(card, { navigate, reducedMotion }) {
     const carried = { left: (innerWidth - width) / 2, top: (innerHeight - height) / 2, width, height };
     prop.render(0, source);
     card.style.visibility = "hidden";
-    await tween(animationTiming.pull, (progress) => prop.render(progress * .25, source));
+    await tween(animationTiming.pull, (progress) => {
+      film("pull", progress);
+      prop.render(progress * .25, source);
+    });
     if (cancelled) return;
     overlay.dataset.stage = "carry";
     await tween(animationTiming.carry, (progress) => {
       const eased = smoothstep(progress);
       overlay.style.backgroundColor = bookTint(eased);
-      overlay.style.setProperty("--cam-x", `${eased * 1.4}deg`);
-      overlay.style.setProperty("--cam-y", `${eased * -0.7}deg`);
+      film("carry", progress);
       prop.render(.25 + progress * .25, interpolate(source, carried, eased));
     });
     if (cancelled) return;
-    overlay.style.removeProperty("--cam-x");
-    overlay.style.removeProperty("--cam-y");
+    // While the reader loads, the CSS "load" breathing takes over from the carry's end pose.
+    clearCamera(overlay);
     overlay.dataset.stage = "load";
     navigating = true;
     navigationStarted = true;
@@ -129,6 +136,7 @@ export function createBookJourney(card, { navigate, reducedMotion }) {
       pages = document.querySelector(".reader-pages");
     } while (!pages && performance.now() < deadline);
     if (!pages) { await animate(overlay, [{ opacity: 1 }, { opacity: 0 }], animationTiming.fade); clean(); return; }
+    if (beforeReveal) await beforeReveal();
     await new Promise((resolve) => requestAnimationFrame(resolve));
     if (cancelled) return;
     const ratio = Math.min(2, devicePixelRatio || 1);
@@ -152,8 +160,7 @@ export function createBookJourney(card, { navigate, reducedMotion }) {
     overlay.dataset.stage = "place";
     await tween(animationTiming.place, (progress) => {
       const eased = smoothstep(progress);
-      overlay.style.setProperty("--cam-x", `${(1 - eased) * 1.4}deg`);
-      overlay.style.setProperty("--cam-y", `${(1 - eased) * -0.7}deg`);
+      film("place", progress);
       prop.render(.5 + progress * .25, interpolate(carried, destination, eased));
     });
     if (cancelled) return;
@@ -161,7 +168,7 @@ export function createBookJourney(card, { navigate, reducedMotion }) {
     await tween(animationTiming.open, (progress) => {
       const eased = smoothstep(progress);
       overlay.style.backgroundColor = bookTint(1 - eased);
-      overlay.style.setProperty("--cam-x", `${(1 - eased) * 0.5}deg`);
+      film("open", progress);
       prop.render(.75 + progress * .25, destination);
     });
     if (cancelled) return;

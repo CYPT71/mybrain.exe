@@ -19,7 +19,7 @@ block content
           article.post-card
             if coverPicture
               a.post-card-image(href=resourceUrl target=externalTarget rel=externalTarget ? "noopener noreferrer" : null tabindex="-1" aria-hidden="true")
-                img(src=withBasePath(coverPicture) alt="" loading="lazy")
+                img(src=withBasePath(coverPicture) alt="" loading="lazy")&attributes(coverAttributes(resource.data, "(max-width: 700px) 90vw, 360px"))
             .post-card-body
               if published
                 time.post-date(datetime=published.toISOString().slice(0, 10))= published.toLocaleDateString("fr-FR", { year: "numeric", month: "long", day: "numeric" })

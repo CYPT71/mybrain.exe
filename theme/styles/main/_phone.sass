@@ -19,14 +19,6 @@
     opacity: .88
 
 @media (max-width: 699px)
-  // Home: the page title sits on the wood, not on paper.
-  #main-content > .page-intro .eyebrow
-    color: rgba(255, 231, 192, 0.8)
-
-  #main-content > .page-intro h1
-    color: #fff1d8
-    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35)
-
   .footer-note,
   .eyebrow,
   .article-tags-label,
@@ -156,13 +148,10 @@
     padding-block: 11px
 
 // Phone reader toolbar: one short row. « Refermer » already returns to the journal, so the
-// « Journal » link goes, the close button keeps only its book icon (its aria-label still names it),
+// « Journal » link goes; the close button keeps its icon and its word, as on a computer,
 // and the page arrows leave while reading continuously, where they do nothing.
 @media (max-width: 699px), (pointer: coarse) and (max-height: 500px)
   .article-page:not(.is-reader-expanded) .reader-return
-    display: none
-
-  .article-page:not(.is-reader-expanded) .reader-close-book > .reader-close-book-label
     display: none
 
   .article-page.is-reader-continuous .reader-page-controls

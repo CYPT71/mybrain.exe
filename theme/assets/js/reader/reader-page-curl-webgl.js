@@ -4,6 +4,7 @@ import { loadPageAnimation } from "@/reader/glb-page-animation.js";
 import { createGlbPageContent } from "@/editorial/glb-page-content.js";
 import { webglPixelRatio } from "@/scene/webgl-budget.js";
 import { registerWebGlScene, renderWebGlScene, webGlContextLost, webGlContextRestored } from "@/scene/webgl-registry.js";
+import { warmWhere } from "@/shared/when-idle.js";
 let prepared;
 let preparation;
 let nextTurnId = 0;
@@ -18,7 +19,7 @@ export function preparePageTurn() {
   }).catch(() => { preparation = undefined; return null; });
   return preparation;
 }
-preparePageTurn();
+warmWhere(".article-page", preparePageTurn);
 
 export function getPageTurnParameters(overrides = {}) {
   return readGltfPageParameters(prepared?.asset.gltf, overrides);

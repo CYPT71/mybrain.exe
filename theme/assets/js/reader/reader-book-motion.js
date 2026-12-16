@@ -1,8 +1,10 @@
 import { animationTiming } from "@/shared/animation-timing.js";
 import { createAnimatedProp, prepareAnimatedProp } from "@/scene/animated-prop-webgl.js";
 import { createCoverTexture, readBookColor } from "@/books/book-appearance.js";
+import { warmWhere } from "@/shared/when-idle.js";
+import { applyCamera, cameraAt } from "@/scene/camera-shots.js";
 
-prepareAnimatedProp("book").catch(() => {});
+warmWhere(".article-page", () => prepareAnimatedProp("book").catch(() => {}));
 
 // The same authored cover hinge is played forwards for opening and backwards
 // for closing. Only its placement is retargeted to the actual reader bounds.
@@ -63,6 +65,8 @@ export async function animateReaderBook(article, { opening = true, signal, durat
     if (cancelled) return;
     if (!article.isConnected || signal?.aborted) { cleanup(); return; }
     const progress = Math.min(1, (now - started) / duration);
+    // The book rises toward the reader as it opens and sinks back as it closes; both meet the page at rest.
+    applyCamera(root, cameraAt("reader", opening ? "expand" : "collapse", progress));
     prop.render(.75 + (opening ? progress : 1 - progress) * .25, rect);
     pages.style.visibility = "hidden";
     if (progress >= 1) cleanup();

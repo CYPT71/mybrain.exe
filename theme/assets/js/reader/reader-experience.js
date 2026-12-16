@@ -283,12 +283,16 @@ document.addEventListener("click", (event) => {
 });
 
 // Notes ask the reader for their passage: the spread holding the quote, else its chapter.
+// onArrive fires once the passage is on screen, so the notebook can stage its landing.
 window.addEventListener("mybrain:reader-jump", ({ detail }) => {
-  const quote = detail.quote?.slice(0, 80);
+  const arrive = () => detail.onArrive?.();
+  const quote = (detail.quote || "").replace(/\s+/g, "").slice(0, 60);
   const spreads = [...(activeContent?.querySelectorAll(".reader-spread") ?? [])];
-  const index = quote ? spreads.findIndex((spread) => spread.textContent.replace(/\s+/g, " ").includes(quote)) : -1;
-  if (index >= 0) return turns.jump(index);
-  if (detail.hash) outline.jump(detail.hash);
+  const index = quote ? spreads.findIndex((spread) => spread.textContent.replace(/\s+/g, "").includes(quote)) : -1;
+  if (index >= 0 && spreads[index].classList.contains("is-active")) return arrive();
+  if (index >= 0) return turns.jump(index, { instant: detail.instant, onComplete: arrive });
+  if (detail.hash) outline.jump(detail.hash, { instant: detail.instant });
+  arrive();
 });
 
 document.addEventListener("site:before-navigation", () => {

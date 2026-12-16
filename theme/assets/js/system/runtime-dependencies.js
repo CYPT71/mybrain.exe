@@ -3,7 +3,8 @@ const modules = new Map();
 const loaders = {
   three: () => import("three"),
   mermaid: () => import("mermaid"),
-  highlight: () => import("highlight.js"),
+  highlight: () => import("highlight.js/lib/core"),
+  "model-viewer": () => import("@google/model-viewer"),
 };
 
 export function loadRuntimeDependency(name) {

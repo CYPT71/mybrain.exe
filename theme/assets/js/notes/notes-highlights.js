@@ -8,7 +8,10 @@ let painted = [];
 export const bookContent = () => document.querySelector(".article-page .article-content");
 const collapse = (text) => text.replace(/\s+/g, " ");
 
-// The book's text with runs of spaces collapsed, and for each kept character its DOM position.
+const strip = (text) => (text || "").replace(/\s+/g, "");
+
+// The book's text without whitespace, and for each character its DOM position.
+// Whitespace is left out: a selection and the DOM disagree on spaces between blocks.
 function textMap(root) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) => node.parentElement?.closest(".reader-page-footer, script, style") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
@@ -16,49 +19,63 @@ function textMap(root) {
   const nodes = [];
   const offsets = [];
   let text = "";
-  let space = true;
   while (walker.nextNode()) {
     const node = walker.currentNode;
     for (let i = 0; i < node.data.length; i++) {
-      const isSpace = /\s/.test(node.data[i]);
-      if (isSpace && space) continue;
-      text += isSpace ? " " : node.data[i];
+      if (/\s/.test(node.data[i])) continue;
+      text += node.data[i];
       nodes.push(node);
       offsets.push(i);
-      space = isSpace;
     }
   }
   return { text, nodes, offsets };
 }
 
-function indexOfPosition(map, node, offset) {
-  for (let k = 0; k < map.nodes.length; k++) if (map.nodes[k] === node && map.offsets[k] >= offset) return k;
-  return -1;
+// First mapped character at or after a boundary point, element boundaries included.
+function indexAt(map, container, offset) {
+  const point = document.createRange();
+  point.setStart(container, offset);
+  let lo = 0;
+  let hi = map.nodes.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (point.comparePoint(map.nodes[mid], map.offsets[mid]) < 0) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }
 
-// A note remembers its passage as quote + the text just before it, which survives any re-pagination.
+// A note remembers its passage by its exact text, the text just before it and its position,
+// which survives any re-pagination and tells repeated passages apart.
 export function anchorOf(range) {
-  const quote = collapse(range.toString()).trim();
   const root = bookContent();
-  if (!quote || !root) return null;
+  if (!root) return null;
   const map = textMap(root);
-  const start = range.startContainer.nodeType === Node.TEXT_NODE ? indexOfPosition(map, range.startContainer, range.startOffset) : -1;
-  const at = start >= 0 ? map.text.indexOf(quote, start) : -1;
-  return { quote: quote.slice(0, 400), prefix: at > 0 ? map.text.slice(Math.max(0, at - PREFIX), at) : "" };
+  const start = indexAt(map, range.startContainer, range.startOffset);
+  const end = indexAt(map, range.endContainer, range.endOffset);
+  if (end - start < 3) return null; // stray clicks are not notes
+  return {
+    quote: collapse(range.toString()).trim().slice(0, 400),
+    exact: map.text.slice(start, end),
+    prefix: map.text.slice(Math.max(0, start - PREFIX), start),
+    offset: start,
+  };
 }
 
 function locate(note, map) {
-  const quote = collapse(note.quote || "").trim();
-  if (!quote) return null;
-  let found = -1;
-  for (let at = map.text.indexOf(quote); at >= 0; at = map.text.indexOf(quote, at + 1)) {
-    if (found < 0) found = at;
-    if (note.prefix && map.text.slice(0, at).endsWith(note.prefix)) { found = at; break; }
+  const exact = note.exact || strip(note.quote);
+  if (!exact) return null;
+  const prefix = note.exact ? note.prefix : strip(note.prefix);
+  let best = -1;
+  let bestScore = Infinity;
+  for (let at = map.text.indexOf(exact); at >= 0; at = map.text.indexOf(exact, at + 1)) {
+    const score = (prefix && map.text.slice(0, at).endsWith(prefix) ? 0 : 1e9) + Math.abs(at - (note.offset ?? 0));
+    if (score < bestScore) { best = at; bestScore = score; }
   }
-  if (found < 0) return null;
-  const last = found + quote.length - 1;
+  if (best < 0) return null;
+  const last = best + exact.length - 1;
   const range = document.createRange();
-  range.setStart(map.nodes[found], map.offsets[found]);
+  range.setStart(map.nodes[best], map.offsets[best]);
   range.setEnd(map.nodes[last], map.offsets[last] + 1);
   return range;
 }
@@ -90,4 +107,8 @@ export function noteAt(x, y) {
 export function boxOf(id) {
   const rects = [...(painted.find((p) => p.id === id)?.range.getClientRects() ?? [])].filter((r) => r.width && r.bottom > 0 && r.top < innerHeight);
   return rects.at(-1) || null;
+}
+
+export function rangeOf(id) {
+  return painted.find((p) => p.id === id)?.range || null;
 }

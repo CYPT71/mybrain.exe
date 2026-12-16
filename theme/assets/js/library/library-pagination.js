@@ -100,14 +100,15 @@ import { readLibrarySession, saveLibrarySession } from "@/library/session.js";
       const filtered = ordered.filter((item) => searchText.get(item).includes(query) && (!state.color || item.dataset.bookColor === state.color));
       // Searching only changes visibility. Reorder volumes when classification
       // changes, rather than detaching the whole catalogue on every keystroke.
-      if (ordered.some((item, index) => shelf.children[index] !== item)) {
+      // Bindings only: the 3D shelf canvas (library/library-shelf-webgl.js) stays first.
+      const placed = [...shelf.children].filter((node) => node.classList.contains("book-spine"));
+      if (ordered.some((item, index) => placed[index] !== item)) {
         const focused = document.activeElement;
         shelf.append(...ordered);
         if (shelf.contains(focused)) focused.focus({ preventScroll: true });
       }
       shelf.style.setProperty("--cabinet-scale", 1);
       shelf.style.setProperty("--camera-x", "0deg");
-      shelf.style.setProperty("--camera-y", "0deg");
       shelf.style.setProperty("--library-book-width", 108);
       shelf.style.setProperty("--library-author-size", "13px");
       const style = getComputedStyle(shelf);
@@ -124,6 +125,8 @@ import { readLibrarySession, saveLibrarySession } from "@/library/session.js";
       items.forEach((item) => { const hidden = !visible.has(item); if (item.hidden !== hidden) item.hidden = hidden; });
       previous.disabled = state.page === 0;
       next.disabled = state.page >= pages - 1;
+      // One page only: no arrows to nowhere, the count stays.
+      previous.hidden = next.hidden = pages <= 1;
       output.textContent = `${state.page + 1} / ${pages} · ${filtered.length} livre${filtered.length === 1 ? "" : "s"}`;
     }
     // One animation per volume, cancelled before another page or filter is applied.

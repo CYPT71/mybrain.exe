@@ -8,6 +8,8 @@ function loadMermaid() {
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: "strict",
+          // dagre instead of mermaid 12's default ELK: same diagrams, 1.5 MB lighter.
+          layout: "dagre",
           theme: "base",
           themeVariables: {
             background: "#fffefa",

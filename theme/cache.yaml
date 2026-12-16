@@ -52,6 +52,7 @@ precache:
   - /assets/theme/js/engine/webgl/webgl-utils.js
   - /assets/theme/js/library/journal-navigation.js
   - /assets/theme/js/library/library-pagination.js
+  - /assets/theme/js/library/library-random.js
   - /assets/theme/js/library/post-card-envelope.js
   - /assets/theme/js/navigation/soft-navigation.js
   - /assets/theme/js/navigation/ui-transition.js

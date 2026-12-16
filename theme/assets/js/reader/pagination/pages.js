@@ -63,7 +63,14 @@ export function createReaderSpreads(container, pageElements, pageHeight) {
       page.classList.add("reader-page--right");
       spread.append(page);
     } else if (pageIndex === 0) {
-      spread.append(createBlankReaderPage("left", pageHeight), pageElements[pageIndex++]);
+      // The first left page is the flyleaf: an ex-libris with the book's title, themes, author and date.
+      const flyleaf = createBlankReaderPage("left", pageHeight);
+      const template = container.closest("article")?.querySelector("template[data-reader-flyleaf]");
+      if (template) {
+        flyleaf.classList.add("reader-page--flyleaf");
+        flyleaf.append(template.content.cloneNode(true));
+      }
+      spread.append(flyleaf, pageElements[pageIndex++]);
     } else {
       spread.append(pageElements[pageIndex++]);
       spread.append(pageIndex < pageElements.length ? pageElements[pageIndex++] : createBlankReaderPage("right", pageHeight));

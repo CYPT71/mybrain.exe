@@ -59,6 +59,7 @@
 .bookcase[data-paginated] .book-spine-title
   flex: 1 1 0
   max-height: none
+  opacity: .8
   font-size: clamp(16px, 1.3vw, 20px)
   line-height: 1.12
   text-shadow: 0 1px 1px #241008
@@ -199,6 +200,7 @@
 
 .lib-chip
   display: inline-flex
+  min-height: 32px
   align-items: center
   gap: 5px
   padding: 3px 10px
@@ -229,8 +231,8 @@
 
 .lib-sticker
   flex: 0 0 auto
-  width: 24px
-  height: 24px
+  width: 32px
+  height: 32px
   padding: 0
   border: 2px solid #f6ead2
   border-radius: 50%
@@ -310,6 +312,7 @@
 .post-grid.bookcase[data-paginated] .book-spine:hover,
 .post-grid.bookcase[data-paginated] .book-spine:focus-within,
 .post-grid.bookcase[data-paginated] .book-spine.is-selected
+  // Always turning around their foot.
   transform: rotateY(-12deg)
   transform-origin: bottom center
   box-shadow: inset 3px 0 3px #ffe5b22e, inset -3px 0 4px #0005, 0 2px 2px #100703c9, 5px 0 8px #0005
@@ -320,7 +323,17 @@ body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-rev
   transform: rotateY(-12deg)
   opacity: 1
   filter: none
-  transition: box-shadow 100ms ease
+  transition: transform 320ms cubic-bezier(.2, .7, .3, 1), box-shadow 100ms ease
+
+// The chosen volume turns its spine toward the reader.
+.post-grid.bookcase[data-paginated] .book-spine:is(:hover, :focus-within, .is-selected),
+body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-reveal]:is(:hover, :focus-within, .is-selected)
+  transform: rotateY(-4deg)
+
+@media (prefers-reduced-motion: reduce)
+  .post-grid.bookcase[data-paginated] .book-spine,
+  body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-reveal]
+    transition: none
 
 .bookcase[data-paginated] .book-spine :is(.book-spine-link, .book-spine-title, .book-spine-author, .book-spine-date)
   color: var(--book-ink, #ffe8ad)
@@ -339,3 +352,58 @@ body.reading-ready .post-grid.bookcase[data-paginated] .book-spine[data-room-rev
   .library-stage > .post-grid.bookcase[data-paginated]
     flex: 0 0 auto
     min-height: 320px
+
+// Leather (scene/leather-grain.js) and the room's light (scene/room-light.js) on each binding:
+// a top light that follows the daylight, a warm lamp glow from the right after dusk.
+.bookcase[data-paginated] .book-spine-link
+  border-radius: inherit
+  background: linear-gradient(180deg, rgba(255, 238, 200, calc(.04 + var(--room-daylight, .6) * .1)), transparent 34%), linear-gradient(90deg, transparent 52%, rgba(255, 168, 86, calc(var(--room-lamp, 0) * .16))), var(--leather-grain, none)
+  background-size: auto, auto, 96px 96px
+
+
+// 3D shelf (library/library-shelf-webgl.js, glsl/library/*.glb): WebGL draws the niche and one volume
+// per binding behind the HTML. The bindings stand straight, under the same camera: the script writes
+// --library-perspective and --library-eye on .library-stage, so one vanishing point serves both.
+// Without WebGL .is-glb-shelf is never set and the rules above apply unchanged.
+.post-grid.bookcase[data-paginated].is-glb-shelf
+  position: relative
+  perspective: var(--library-perspective, 1200px)
+  perspective-origin: var(--library-eye, 50% 10%)
+  // Below the floor only the front edge of the shelf shows.
+  background: linear-gradient(0deg, #2a1508 0 2px, #6b4022 2px 4px, #39200f 4px var(--library-lip-height), #1a0c05 0)
+
+.post-grid.bookcase[data-paginated].is-glb-shelf::before,
+.post-grid.bookcase[data-paginated].is-glb-shelf::after,
+.post-grid.bookcase[data-paginated].is-glb-shelf .book-spine::after
+  display: none
+
+.library-shelf-webgl
+  position: absolute
+  inset: 0
+  display: block
+  width: 100%
+  height: 100%
+  z-index: 0
+  pointer-events: none
+
+.post-grid.bookcase[data-paginated].is-glb-shelf .book-spine,
+.post-grid.bookcase[data-paginated].is-glb-shelf .book-spine:hover,
+.post-grid.bookcase[data-paginated].is-glb-shelf .book-spine:focus-within,
+.post-grid.bookcase[data-paginated].is-glb-shelf .book-spine.is-selected,
+body.reading-ready .post-grid.bookcase[data-paginated].is-glb-shelf .book-spine[data-room-reveal],
+body.reading-ready .post-grid.bookcase[data-paginated].is-glb-shelf .book-spine[data-room-reveal]:is(.is-in-view, .is-selected, :hover, :focus-within)
+  // The front of the volume: square corners, no drop shadow (the volume casts it).
+  transform: translateZ(0)
+  border-radius: 2px
+  box-shadow: inset 2px 0 2px #ffe5b21f, inset -2px 0 3px #0004
+  transition: transform 260ms cubic-bezier(.2, .7, .3, 1), opacity 100ms ease
+
+// The chosen volume slides out of the shelf toward the reader.
+.post-grid.bookcase[data-paginated].is-glb-shelf .book-spine:is(:hover, :focus-within, .is-selected),
+body.reading-ready .post-grid.bookcase[data-paginated].is-glb-shelf .book-spine[data-room-reveal]:is(:hover, :focus-within, .is-selected)
+  transform: translateZ(24px)
+
+@media (prefers-reduced-motion: reduce)
+  .post-grid.bookcase[data-paginated].is-glb-shelf .book-spine,
+  body.reading-ready .post-grid.bookcase[data-paginated].is-glb-shelf .book-spine[data-room-reveal]
+    transition: none

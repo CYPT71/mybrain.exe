@@ -3,13 +3,21 @@ include partials/debug-mode.pug
 doctype html
 - const basePath = (process.env.SITE_BASE_PATH || (site && site.basePath) || "").replace(/\/+$/, "")
 - const withBasePath = (url) => !url || !url.startsWith("/") ? url : `${basePath}${url}`
+//- Cover written by the connector: srcset of WebP variants and intrinsic size (no layout shift).
+- const withBasePathSrcset = (value) => typeof value === "string" && value.trim() ? value.split(",").map((source) => withBasePath(source.trim())).join(", ") : null
+- const coverAttributes = (data, sizes) => { const width = Number(data && data["cover-width"]); const height = Number(data && data["cover-height"]); const srcset = withBasePathSrcset(data && data["cover-srcset"]); return { srcset, sizes: srcset ? sizes : null, width: width > 0 ? width : null, height: height > 0 ? height : null, decoding: "async" }; }
 - const journalPath = `/${mappings.articles.listing.path.replace(/^\/+|\/+$/g, "")}/`
 - const currentPath = page && page.url ? page.url.replace(/\/+$/, "") || "/" : "/"
 - const pageSlug = page && page.fileSlug
-- const isHomePage = pageSlug === "index"
+//- Theme names as shown: a capital first letter ("gaming" → "Gaming"); URLs keep the tag as written.
+- const tagLabel = (name) => name ? `${String(name).charAt(0).toLocaleUpperCase("fr")}${String(name).slice(1)}` : name
+//- content/pages/index.md gets the folder name as fileSlug ("pages"): the home page is known by its URL.
+- const isHomePage = currentPath === "/"
 - const isContactPage = pageSlug === "contact"
 - const isJournalPage = Boolean(page && page.url && (page.url.startsWith("/r/") || page.url.startsWith(journalPath) || (typeof tagPage !== "undefined") || (typeof folderPage !== "undefined")))
-- const documentTitle = isHomePage ? "MyBrain — Explorer, comprendre, transmettre" : isContactPage ? "Contact | MyBrain" : title ? `${title} | Mybrain.exe` : "MyBrain"
+//- One pattern for every tab: "Title · MyBrain" (tag names start with a capital, as on the shelf).
+- const titleLabel = String(isContactPage ? "Contact" : title || (isJournalPage ? "Journal" : ""))
+- const documentTitle = isHomePage ? "MyBrain — Explorer, comprendre, transmettre" : titleLabel ? `${titleLabel.charAt(0).toUpperCase()}${titleLabel.slice(1)} · MyBrain` : "MyBrain"
 html(lang="fr")
   head
     meta(charset="utf-8")
@@ -32,13 +40,17 @@ html(lang="fr")
     script(type="module" src=withBasePath("/assets/theme/js/editorial/mermaid.js"))
     script(src=withBasePath("/assets/theme/js/editorial/mermaid-viewer.js") defer)
     script(type="module" src=withBasePath("/assets/theme/js/editorial/code-highlight.js"))
+    script(type="module" src=withBasePath("/assets/theme/js/editorial/model-viewer.js"))
     script(type="module" src=withBasePath("/assets/theme/js/scene/three-shader-card.js"))
     script(type="module" src=withBasePath("/assets/theme/js/editorial/external-link-shader.js"))
     script(type="module" src=withBasePath("/assets/theme/js/library/post-card-envelope.js"))
     script(type="module" src=withBasePath("/assets/theme/js/scene/living-room-shader.js"))
     script(src=withBasePath("/assets/theme/js/scene/room-light.js") defer)
+    script(src=withBasePath("/assets/theme/js/scene/leather-grain.js") defer)
     script(src=withBasePath("/assets/theme/js/scene/reading-space.js") defer)
     script(type="module" src=withBasePath("/assets/theme/js/library/library-pagination.js"))
+    script(type="module" src=withBasePath("/assets/theme/js/library/library-random.js"))
+    script(type="module" src=withBasePath("/assets/theme/js/library/library-shelf-webgl.js"))
     script(src=withBasePath("/assets/theme/js/library/journal-navigation.js") defer)
 
   body
@@ -102,6 +114,6 @@ html(lang="fr")
           span.brand-mark F
           span.brand-name MyBrain
         p Un petit carnet pour les grandes idées.
-        span.footer-note © #{new Date().getFullYear()} MyBrain · Le carnet
+        span.footer-note © #{new Date().getFullYear()} MyBrain · Le journal
 
     include partials/notes-drawer.pug

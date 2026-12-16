@@ -1,7 +1,8 @@
 import { createGlbPageContent } from "@/editorial/glb-page-content.js";
 import { animationTiming, smoothstep } from "@/shared/animation-timing.js";
 import { createAnimatedProp, prepareAnimatedProp } from "@/scene/animated-prop-webgl.js";
-prepareAnimatedProp("paper").catch(() => {});
+import { warmWhere } from "@/shared/when-idle.js";
+warmWhere("[data-paper-discard]", () => prepareAnimatedProp("paper").catch(() => {}));
 
 const paperBallDuration = animationTiming.discard;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");

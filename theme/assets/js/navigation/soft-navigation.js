@@ -28,7 +28,14 @@ import { commitPageNavigation } from "@/navigation/page-commit.js";
 
   async function navigate(url, { replace = false, pop = false, viewTransition = true } = {}) {
     const target = new URL(url, location.href);
-    if (target.origin !== location.origin || target.hash) return location.assign(target);
+    if (target.origin !== location.origin) return location.assign(target);
+    if (target.hash) {
+      if (!pop) return location.assign(target);
+      // Back/forward onto an anchor: same page on screen → the browser already scrolled; another page → load it.
+      const shown = new URL(committedURL);
+      if (shown.pathname + shown.search !== target.pathname + target.search) location.reload();
+      return;
+    }
     if (target.href === location.href && !pop) {
       pending?.abort();
       pending = undefined;
@@ -62,6 +69,9 @@ import { commitPageNavigation } from "@/navigation/page-commit.js";
       const { librarySwap, swap } = createPageSwap(currentMain, nextMain, controller.signal);
       if (viewTransition && !librarySwap && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches && !filterFocus) {
         const transition = document.startViewTransition(swap);
+        // An interrupted transition (viewport resized, newer navigation) rejects these: the page still swapped.
+        transition.ready.catch(() => {});
+        transition.finished.catch(() => {});
         await transition.updateCallbackDone;
       } else {
         swap();

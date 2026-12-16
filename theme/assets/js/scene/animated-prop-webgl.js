@@ -54,7 +54,7 @@ export function createAnimatedProp(root, { model = "book", color = "#78412e", co
       mesh = createMorphMesh(gl, program, asset);
       buffers = mesh.buffers;
       uniforms = Object.fromEntries(
-        ["uRect", "uTravel", "uShadow", "uDepth", "uCoverTexture", "uLeft", "uRight", "uCover"]
+        ["uRect", "uTravel", "uShadow", "uDepth", "uCoverTexture", "uLeft", "uRight", "uCover", "uLightDirection", "uLightColor"]
           .map((name) => [name, gl.getUniformLocation(program, name)])
       );
       textures = sources.map(texture);
@@ -89,6 +89,10 @@ export function createAnimatedProp(root, { model = "book", color = "#78412e", co
         gl.uniform2f(uniforms.uTravel, travel[0] / area.width * 2, -travel[1] / area.height * 2);
         gl.uniform1f(uniforms.uDepth, .55);
         gl.uniform3f(uniforms.uCover, ...hexToRgb(color));
+        // The room's light (scene/room-light.js), or the former fixed key light before it has run.
+        const light = window.mybrainRoomLight;
+        gl.uniform3f(uniforms.uLightDirection, ...(light?.direction || [-.4, .65, 1]));
+        gl.uniform3f(uniforms.uLightColor, ...(light?.color || [1, 1, 1]));
         textures.forEach((value, index) => {
           gl.activeTexture(gl.TEXTURE0 + index);
           gl.bindTexture(gl.TEXTURE_2D, value);

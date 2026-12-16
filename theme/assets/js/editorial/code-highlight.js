@@ -1,8 +1,23 @@
 import { loadRuntimeDependency } from "@/system/runtime-dependencies.js";
-let hljs = { highlightElement() {} };
-loadRuntimeDependency("highlight")
-  .then(module => { hljs = module.default; enhanceCodeBlocks(); })
-  .catch(error => console.warn("Coloration indisponible ; le code reste lisible.", error));
+// highlight.js core and each language load only for the code blocks a page actually has.
+const aliases = { sh: "bash", shell: "bash", zsh: "bash", console: "bash", js: "javascript", mjs: "javascript", ts: "typescript", yml: "yaml", py: "python", rb: "ruby", md: "markdown", html: "xml", svg: "xml", "c++": "cpp", cs: "csharp", golang: "go", rs: "rust", kt: "kotlin", ps1: "powershell", docker: "dockerfile" };
+let core;
+const languages = new Map();
+async function highlighter(language) {
+  core ??= loadRuntimeDependency("highlight").then((module) => module.default).catch((error) => { core = undefined; throw error; });
+  const hljs = await core;
+  const name = aliases[language] || language;
+  if (!/^[a-z0-9-]+$/.test(name)) return null;
+  if (!hljs.getLanguage(name)) {
+    if (!languages.has(name)) {
+      languages.set(name, import(new URL(`../../dependencies/highlight-languages/${name}.js`, import.meta.url).href)
+        .then((module) => hljs.registerLanguage(name, module.default))
+        .catch(() => null));
+    }
+    await languages.get(name);
+  }
+  return hljs.getLanguage(name) ? hljs : null;
+}
 
 let codeDialog;
 let lastTrigger;
@@ -52,7 +67,7 @@ function openCode(block, trigger) {
   clone.innerHTML = block.innerHTML;
   if (languageClass && !clone.querySelector(".hljs-keyword, .hljs-string, .hljs-comment")) {
     clone.textContent = block.textContent;
-    hljs.highlightElement(clone);
+    highlighter(languageClass.slice(9)).then((hljs) => { if (hljs && clone.isConnected) hljs.highlightElement(clone); }).catch(() => {});
   }
   const pre = document.createElement("pre");
   pre.className = "code-highlight";
@@ -97,8 +112,12 @@ function decorateCodeBlock(block) {
 
 function enhanceCodeBlocks() {
   document.querySelectorAll("pre > code").forEach((block) => {
-    if ([...block.classList].some((name) => name.startsWith("language-")) && !block.dataset.highlighted) hljs.highlightElement(block);
     decorateCodeBlock(block);
+    const language = [...block.classList].find((name) => name.startsWith("language-"))?.slice(9);
+    if (!language || block.dataset.highlighted) return;
+    highlighter(language)
+      .then((hljs) => { if (hljs && block.isConnected && !block.dataset.highlighted) hljs.highlightElement(block); })
+      .catch((error) => console.warn("Coloration indisponible ; le code reste lisible.", error));
   });
 }
 

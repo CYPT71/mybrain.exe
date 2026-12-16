@@ -236,6 +236,8 @@ main,
 img
   display: block
   max-width: 100%
+  // width/height attributes reserve the space; the rendered height follows the real width.
+  height: auto
 
 a
   color: inherit
@@ -1185,6 +1187,17 @@ body.is-code-reader-open
   color: #6b756a
   font-size: 16px
 
+// Pages whose title sits on the wood (home, contact, plain pages): light ink at every width.
+#main-content > .page-intro .eyebrow
+  color: rgba(255, 231, 192, 0.8)
+
+#main-content > .page-intro h1
+  color: #fff1d8
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35)
+
+#main-content > .page-intro .page-description
+  color: rgba(255, 238, 212, 0.86)
+
 .journal-counter
   margin: 18px 0 0
   color: #8a7450
@@ -1213,7 +1226,7 @@ body.is-code-reader-open
 
 .article-filter-chip
   display: inline-flex
-  min-height: 28px
+  min-height: 32px
   align-items: center
   padding: 5px 11px
   border: 1px solid var(--line)
@@ -1654,11 +1667,11 @@ body.is-code-reader-open
   margin-top: 18px
   background: linear-gradient(90deg, rgba(24, 10, 4, 0.38), rgba(104, 49, 22, 0.28), rgba(24, 10, 4, 0.38))
   box-shadow: inset 0 1px rgba(255, 219, 166, 0.08)
-  opacity: .34
+  opacity: .72
   transition: opacity 260ms ease
 
 .site-footer:hover, .site-footer:focus-within
-  opacity: .88
+  opacity: 1
 
 .footer-inner
   display: flex
@@ -1670,8 +1683,8 @@ body.is-code-reader-open
 .footer-inner p,
 .footer-note
   margin: 0
-  color: rgba(255, 243, 223, 0.5)
-  font-size: 10px
+  color: rgba(255, 243, 223, 0.72)
+  font-size: 11px
 
 .site-footer .brand,
 .site-footer .footer-inner p
@@ -1679,7 +1692,6 @@ body.is-code-reader-open
 
 .site-footer .footer-note
   margin-left: auto
-  opacity: .7
 
 @media (min-width: 1280px)
   .article-content.has-margin-footnotes,
@@ -2322,6 +2334,57 @@ html.is-paged-reader
 .reader-page--blank
   pointer-events: none
 
+// Flyleaf (reader/pagination/pages.js): an ex-libris facing the first page, in the book's colour.
+.reader-page--flyleaf
+  justify-content: center
+  align-items: center
+  text-align: center
+
+.reader-flyleaf
+  display: flex
+  width: min(100%, 300px)
+  flex-direction: column
+  align-items: center
+  gap: 10px
+  padding: 34px 26px 30px
+  border: 1px solid color-mix(in srgb, var(--book-cover, #6b3b22) 45%, transparent)
+  outline: 1px solid color-mix(in srgb, var(--book-cover, #6b3b22) 22%, transparent)
+  outline-offset: 5px
+  color: color-mix(in srgb, var(--book-cover, #6b3b22) 70%, #2b1d12)
+  font-family: var(--serif)
+
+  p
+    margin: 0
+
+.reader-flyleaf-exlibris
+  font-size: 11px
+  font-variant: small-caps
+  letter-spacing: .3em
+  text-transform: lowercase
+
+.reader-flyleaf-owner
+  font-family: var(--ink-script)
+  font-size: 30px
+  line-height: 1.1
+
+.reader-flyleaf-rule
+  width: 64px
+  height: 1px
+  margin: 6px 0
+  background: currentColor
+  opacity: .5
+
+.reader-flyleaf-title
+  font-size: 19px
+  font-weight: 600
+  line-height: 1.3
+
+.reader-flyleaf-themes,
+.reader-flyleaf-byline
+  font-size: 12px
+  letter-spacing: .04em
+  opacity: .8
+
 /* `cover-picture` belongs to the book itself: the first right-hand leaf is
  * its cover, not an image sitting above the reader.
 .reader-page--cover
@@ -2801,7 +2864,8 @@ body.is-focus-reading .article-page:not(.is-discarded)::before
     position: absolute
     z-index: -1
     inset: 0
-    background: linear-gradient(112deg, transparent 0 19%, rgba(255, 218, 151, 0.08) 30%, transparent 47%), radial-gradient(ellipse at 14% 5%, rgba(255, 235, 192, 0.15), transparent 32rem), radial-gradient(ellipse at 88% 88%, rgba(123, 46, 16, 0.24), transparent 42rem)
+    // Window light where the sun stands (--room-light-x/y), the desk lamp low on the right after dusk.
+    background: linear-gradient(112deg, transparent 0 19%, rgba(255, 218, 151, calc(.03 + var(--room-daylight, .6) * .08)) 30%, transparent 47%), radial-gradient(ellipse at var(--room-light-x, 14%) var(--room-light-y, 5%), rgba(255, 235, 192, calc(.04 + var(--room-daylight, .6) * .16)), transparent 32rem), radial-gradient(ellipse at 88% 80%, rgba(255, 160, 80, calc(var(--room-lamp, 0) * .16)), transparent 30rem), radial-gradient(ellipse at 88% 88%, rgba(123, 46, 16, 0.24), transparent 42rem)
     content: ""
     opacity: .9
     pointer-events: none
@@ -3200,6 +3264,9 @@ body.is-reader-fullscreen .site-footer
     transform: translateY(-4px)
 
 .reader-return
+  display: inline-flex
+  min-height: 32px
+  align-items: center
   padding: 5px 8px
   color: inherit
   font-size: 10px
@@ -3212,7 +3279,7 @@ body.is-reader-fullscreen .site-footer
   gap: 3px
 
 .reader-page-button
-  min-width: 30px
+  min-width: 32px
   padding-inline: 7px
   font-size: 15px
 
@@ -4169,6 +4236,9 @@ body:has(.bookcase) #main-content
 .library-pagination button:disabled
   opacity: .5
   cursor: default
+
+.library-pagination button[hidden]
+  display: none
 
 @media (max-height: 650px)
   .archive-page:has(.bookcase) .page-description,

@@ -1,5 +1,30 @@
 import { paintText } from "@/editorial/printed-text.js";
 import { webglBudget, pageTextureRatio } from "@/scene/webgl-budget.js";
+// Text highlights (CSS Custom Highlight API) live outside the DOM: draw them under the text,
+// so a highlighted passage keeps its colour while the leaf turns.
+function highlightBoxes(page, bounds) {
+  const boxes = [];
+  if (typeof CSS === "undefined" || !CSS.highlights) return boxes;
+  const root = getComputedStyle(document.documentElement);
+  const own = document.createRange();
+  own.selectNodeContents(page);
+  for (const [name, highlight] of CSS.highlights) {
+    const color = root.getPropertyValue(`--highlight-${name}`).trim();
+    if (!color) continue;
+    for (const range of highlight) {
+      if (!range.intersectsNode(page)) continue;
+      // Only the part on this leaf: a passage running over two pages must not leak onto a stacked neighbour.
+      const part = range.cloneRange();
+      if (part.compareBoundaryPoints(Range.START_TO_START, own) < 0) part.setStart(own.startContainer, own.startOffset);
+      if (part.compareBoundaryPoints(Range.END_TO_END, own) > 0) part.setEnd(own.endContainer, own.endOffset);
+      for (const box of part.getClientRects()) {
+        if (!box.width || box.bottom < bounds.top || box.top > bounds.bottom || box.right < bounds.left || box.left > bounds.right) continue;
+        boxes.push({ color, x: box.left - bounds.left, y: box.top - bounds.top, width: box.width, height: box.height });
+      }
+    }
+  }
+  return boxes;
+}
 // Keep the real DOM's line positions and font metrics on every moving leaf.
 // This also serves the travelling book; neither animation owns editorial text.
 function capturePageTexture(page, ratio = 1.25, faces = 1) {
@@ -34,7 +59,7 @@ function capturePageTexture(page, ratio = 1.25, faces = 1) {
     ctx.fillStyle = gutter;
     ctx.fillRect(0, 0, bounds.width, bounds.height);
     const illustrations = [];
-    for (const element of page.querySelectorAll("pre, blockquote, th, td, img, svg")) {
+    for (const element of page.querySelectorAll("pre, blockquote, th, td, img, svg, model-viewer, .model-stage-toggle")) {
       const box = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       if (box.bottom < bounds.top || box.top > bounds.bottom) continue;
@@ -58,6 +83,15 @@ function capturePageTexture(page, ratio = 1.25, faces = 1) {
           canvas.textureRevision++;
         }));
       }
+      // A 3D model draws in its own WebGL canvas: the leaf carries a still of its current view.
+      if (element.localName === "model-viewer" && element.loaded && typeof element.toDataURL === "function") {
+        const still = new Image();
+        still.src = element.toDataURL("image/png");
+        illustrations.push(still.decode().then(() => {
+          ctx.drawImage(still, x, y, box.width, box.height);
+          canvas.textureRevision++;
+        }));
+      }
       if (element instanceof HTMLImageElement && new URL(element.currentSrc || element.src, location.href).origin === location.origin) {
         const paint = () => {
           if (!element.naturalWidth) return;
@@ -67,6 +101,10 @@ function capturePageTexture(page, ratio = 1.25, faces = 1) {
         if (element.complete) paint();
         else illustrations.push(waitForImage(element).then(paint));
       }
+    }
+    for (const box of highlightBoxes(page, bounds)) {
+      ctx.fillStyle = box.color;
+      ctx.fillRect(box.x, box.y, box.width, box.height);
     }
     paintText(page, ctx, bounds, masked || contentHidden);
     canvas.ready = Promise.allSettled(illustrations).then((results) => {
@@ -153,9 +191,10 @@ export function pageTextureStats() {
 export function createPageTexture(page, ratio = 1.25, faces = 1) {
   const box = page.getBoundingClientRect();
   const style = getComputedStyle(page);
-  const media = [...page.querySelectorAll("img")].map((image) => [image.currentSrc, image.complete, image.naturalWidth, image.width, image.height]);
+  const media = [...page.querySelectorAll("img")].map((image) => [image.currentSrc, image.complete, image.naturalWidth, image.width, image.height])
+    .concat([...page.querySelectorAll("model-viewer")].map((viewer) => [viewer.loaded, String(viewer.getCameraOrbit?.() ?? ""), viewer.animationName, viewer.currentTime]));
   const fonts = document.fonts ? [...document.fonts].map((font) => [font.family, font.status, font.weight, font.style]) : [];
-  const signature = JSON.stringify([box.width, box.height, ratio, faces, fontRevision, document.fonts?.status, fonts, style.font, style.lineHeight, style.color, document.documentElement.className, document.body.className, media, page.innerHTML]);
+  const signature = JSON.stringify([box.width, box.height, ratio, faces, fontRevision, document.fonts?.status, fonts, style.font, style.lineHeight, style.color, document.documentElement.className, document.body.className, media, page.innerHTML, highlightBoxes(page, box).map((b) => [Math.round(b.x), Math.round(b.y), Math.round(b.width), b.color])]);
   let cached = captures.get(page);
   if (cached?.signature === signature) {
     hits++;

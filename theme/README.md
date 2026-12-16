@@ -54,6 +54,13 @@ et les mots coupés sur plusieurs lignes, avant de laisser place au DOM interact
 La couverture conserve titre et auteur pendant le transport. Le feuilletage
 utilise toujours le GLB animé `assets/glsl/reader/storybook-page.glb`.
 
+Les angles de caméra sont réunis dans `assets/js/scene/camera-shots.js` : pour
+chaque plan (`library`, `note`, `reader`), des poses d’inclinaison, de panoramique
+et de travelling réparties sur chaque étape. Ils ne touchent qu’à `transform` et
+reviennent à zéro avant la pose, si bien que le livre retombe exactement sur la
+page. Les téléphones en reçoivent 60 %. Pendant un tournage, la double page
+penche légèrement vers la feuille.
+
 Les mouvements réduits ouvrent directement l’article. Un redimensionnement
 termine le parcours sans bloquer la navigation ; une navigation concurrente
 retire le volume, les animations et le contexte décoratif. Le décor et les
@@ -106,6 +113,88 @@ y compris pendant le froissement. Le contenu éditorial reste un paramètre à
 l’exécution et n’exige pas de réexporter les modèles Blender à chaque article.
 Les libellés SVG sont capturés avant de masquer le DOM pour éviter leur disparition
 pendant le chargement des illustrations.
+
+## Modèle 3D dans un livre
+
+Le composant `model-viewer` affiche un GLB avec le `<model-viewer>` de Google :
+rotation à la souris ou au doigt, punaises dont l’étiquette paraît au survol, au
+focus clavier ou au toucher, et un bouton Désassembler ⇄ Assembler qui joue
+chaque animation une fois. Dans un Google Doc :
+
+```component
+name: model-viewer
+src: /assets/theme/glsl/models/mi-bois.glb
+alt: Assemblage à mi-bois de deux traverses, chêne et noyer
+caption: Assemblage à mi-bois
+animations:
+  disassemble: desassembler
+  assemble: assembler
+hotspots:
+  - position: "0 0 0"
+    normal: "0 1 0"
+    label: Entaille à mi-épaisseur
+```
+
+`src` et `poster` reçoivent le chemin de base du site. `animations` et `hotspots`
+sont facultatifs ; les positions sont en mètres, dans le repère du modèle.
+`editorial/model-viewer.js` ne télécharge model-viewer (≈ 150 Ko compressés, three
+partagé avec le reste du site) que lorsqu’un modèle approche de l’écran. Les
+mouvements réduits montrent directement la pose finale. Sur une page qui tourne,
+la feuille porte une image de la vue courante du modèle.
+
+`glsl/models/mi-bois.glb` (8 Ko) est généré par code, sans Blender :
+
+```sh
+node theme/_includes/components/model-viewer/mi-bois.mjs > theme/assets/glsl/models/mi-bois.glb
+```
+
+## Lumière de la pièce
+
+`assets/js/scene/room-light.js` est la seule source de lumière : selon l’heure
+(ou le curseur de test `[data-room-hour]`), il pose les variables `--room-*`
+(`daylight`, `lamp`, `light-x`, `light-y`, `warmth`) et `window.mybrainRoomLight`
+(direction et couleur). Le bureau, le livre 3D, les reliures et le lecteur agrandi
+les lisent tous : fenêtre le jour, lampe basse à droite le soir.
+
+Le noyer du bureau (`glsl/room/living-room-wood.frag.glsl`) est calculé une fois
+dans une texture, puis de nouveau seulement au redimensionnement ;
+`living-room.frag.glsl` n’ajoute à chaque image que les reflets, le vernis, le
+rayon de soleil et la poussière. Les plats du livre 3D ont un grain de cuir
+procédural ; les reliures reçoivent `--leather-grain`, un motif de 96 px fabriqué
+au chargement par `scene/leather-grain.js`. Les pages restent blanches.
+
+## Étagère en 3D
+
+`assets/js/library/library-shelf-webgl.js` dessine derrière les reliures HTML la
+niche (`glsl/library/bookcase.glb`) et un volume par livre visible
+(`glsl/library/book.glb`), avec `library-shelf.*.glsl`. Les deux modèles se
+régénèrent avec `node theme/_includes/partials/library-models.mjs theme/assets/glsl/library`.
+
+Un seul point de fuite : la caméra WebGL est placée comme la perspective CSS de
+l’étagère, que le script écrit sur `.library-stage` (`--library-perspective`,
+`--library-eye`). Les reliures restent du HTML droit (titre, lien, focus, lecteur
+d’écran) posé exactement sur la face avant de leur volume ; une reliure déplacée
+en `translateZ` par le CSS (survol, focus) est projetée comme son volume. Le point de fuite
+reste au centre de l’étagère : la souris ne le déplace pas.
+
+L’œil se place 220 px au-dessus du plus haut livre, au besoin au-dessus de
+l’étagère, pour voir la tête des volumes : les plats dépassent de 2 % le bloc de
+pages, que le shader peint en papier (grain doux, tranchefile, ombre des plats).
+
+Sans WebGL, shaders coupés ou contexte perdu, `.is-glb-shelf` n’est pas posé et
+l’étagère CSS d’origine s’affiche. La pagination ignore le canvas, premier enfant
+de l’étagère.
+
+Après le dernier livre visible, un serre-livres en laiton (`glsl/library/bookend.glb`,
+généré par le même script) se pose s’il reste de la place. Le bouton « Un livre au
+hasard » (`library/library-random.js`) fait avancer un des livres affichés puis
+l’ouvre avec le voyage habituel.
+
+## Page de garde
+
+Sur une double page, la page de gauche face à la première page n’est plus blanche :
+`reader/pagination/pages.js` y place l’ex-libris que `layouts/article.pug` prépare
+dans `template[data-reader-flyleaf]` (titre, thèmes, auteur, date), à la couleur du livre.
 
 ## Fermeture et page introuvable
 

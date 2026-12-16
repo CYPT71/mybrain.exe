@@ -12,7 +12,8 @@
   width: 100%
   height: 100%
   pointer-events: none
-  transform: rotateX(var(--cam-x, 0deg)) rotateY(var(--cam-y, 0deg))
+  // Camera shots (scene/camera-shots.js): tilt, pan and dolly, composited on the GPU.
+  transform: rotateX(var(--cam-x, 0deg)) rotateY(var(--cam-y, 0deg)) translateZ(var(--cam-z, 0px))
 
 /* Linger on the cover while the destination loads — a gentle camera breathe.
 .book-journey[data-stage="load"] .animated-prop-webgl
@@ -38,6 +39,7 @@
   z-index: 9999
   pointer-events: none
   overflow: hidden
+  perspective: 1800px
 
 .article-page.is-reader-opening,
 .article-page.is-reader-closing
@@ -64,3 +66,7 @@
   button
     min-height: 44px
     margin-right: .5rem
+
+// Page-turn camera (reader/reader-turn.js): only while a leaf turns, so the reader keeps no transform at rest.
+.article-page .reader-pages.is-camera-turn
+  transform: perspective(2200px) rotateY(var(--reader-lean, 0deg))

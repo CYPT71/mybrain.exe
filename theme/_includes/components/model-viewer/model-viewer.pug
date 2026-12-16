@@ -1,0 +1,46 @@
+//- 3D model (Google <model-viewer>): self-contained markup; editorial/model-viewer.js loads the
+//- element only when a model comes near the viewport. Hotspots show a tag on hover, focus or tap.
+if typeof src !== "string" || src.trim().length === 0
+  - throw new Error("The model-viewer component requires src (a .glb file).")
+
+//- Components render outside base.pug, so the site base path is applied here.
+- const basePath = (process.env.SITE_BASE_PATH || (typeof main === "object" && main && main["base-path"]) || "").replace(/\/+$/, "")
+- const withBase = (url) => typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? `${basePath}${url}` : url
+- const steps = animations && typeof animations === "object" ? animations : {}
+- const spots = Array.isArray(hotspots) ? hotspots.filter((spot) => spot && spot.position && spot.label) : []
+- const label = typeof alt === "string" && alt.trim() ? alt : typeof caption === "string" && caption.trim() ? caption : "Modèle 3D"
+
+figure.model-stage(data-model-stage)
+  model-viewer.model-stage-viewer(
+    src=withBase(src.trim())
+    alt=label
+    poster=withBase(poster)
+    camera-controls
+    camera-orbit="35deg 65deg auto"
+    touch-action="pan-y"
+    interaction-prompt="none"
+    shadow-intensity="0.8"
+    exposure="1.05"
+    loading="lazy"
+    reveal="auto"
+  )
+    each spot, index in spots
+      button.model-hotspot(
+        slot=`hotspot-${index}`
+        type="button"
+        data-position=spot.position
+        data-normal=spot.normal || "0 1 0"
+        aria-label=spot.label
+      )
+        span.model-hotspot-tag(aria-hidden="true")= spot.label
+  if steps.disassemble && steps.assemble
+    .model-stage-actions
+      button.model-stage-toggle(
+        type="button"
+        data-model-toggle
+        data-disassemble=steps.disassemble
+        data-assemble=steps.assemble
+        aria-pressed="false"
+      ) Désassembler
+  if typeof caption === "string" && caption.trim().length
+    figcaption.model-stage-caption= caption

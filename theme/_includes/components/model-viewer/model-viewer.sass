@@ -1,0 +1,126 @@
+// A 3D model laid on a sheet of drawing paper: brass pins mark the details, a walnut pill plays the joint.
+$model-hand: "Caveat", "Bradley Hand", "Segoe Print", cursive
+$model-brass: #b4893a
+$model-ink: #3a2a1c
+
+.model-stage
+  position: relative
+  width: 100%
+  margin: clamp(24px, 5vw, 44px) 0
+  border: 1px solid rgba(92, 70, 40, .22)
+  border-radius: 14px
+  background: radial-gradient(ellipse at 50% 30%, #fffdf6, #f3ecdc 72%)
+  box-shadow: inset 0 1px rgba(255, 255, 255, .9), 0 12px 28px rgba(48, 24, 10, .14)
+  overflow: hidden
+
+.model-stage-viewer
+  display: block
+  width: 100%
+  // <model-viewer> defaults to 150 px high; the ratio decides instead.
+  height: auto
+  aspect-ratio: 4 / 3
+  max-height: 70vh
+  background: transparent
+  --poster-color: transparent
+  --progress-bar-color: #{$model-brass}
+
+// A pin: small brass head, 44 px touch target.
+.model-hotspot
+  position: relative
+  display: grid
+  width: 44px
+  height: 44px
+  place-items: center
+  padding: 0
+  border: 0
+  background: none
+  cursor: pointer
+  // model-viewer marks pins hidden behind the model.
+  &:not([data-visible])
+    opacity: .35
+
+  &::before
+    width: 14px
+    height: 14px
+    border-radius: 50%
+    background: radial-gradient(circle at 35% 30%, #f6dfa0, $model-brass 55%, #6d4f1c)
+    box-shadow: 0 2px 3px rgba(40, 24, 8, .45)
+    content: ""
+    transition: transform 160ms ease
+
+  &:hover::before,
+  &:focus-visible::before,
+  &.is-open::before
+    transform: scale(1.25)
+
+  &:focus-visible
+    outline: 2px solid var(--desk-walnut, #4b2e1f)
+    outline-offset: -8px
+    border-radius: 50%
+
+.model-hotspot-tag
+  position: absolute
+  bottom: calc(100% - 6px)
+  left: 50%
+  padding: 2px 12px 4px
+  border-radius: 3px
+  background: #fffaf0
+  box-shadow: 0 3px 10px rgba(40, 24, 8, .22)
+  color: $model-ink
+  font: 22px/26px $model-hand
+  white-space: nowrap
+  pointer-events: none
+  opacity: 0
+  transform: translate(-50%, 4px) rotate(-1.5deg)
+  transition: opacity 160ms ease, transform 160ms ease
+
+.model-hotspot:hover .model-hotspot-tag,
+.model-hotspot:focus-visible .model-hotspot-tag,
+.model-hotspot.is-open .model-hotspot-tag
+  opacity: 1
+  transform: translate(-50%, 0) rotate(-1.5deg)
+
+.model-stage-actions
+  position: absolute
+  top: 12px
+  right: 12px
+
+.model-stage-toggle
+  min-height: 44px
+  padding: 0 20px
+  border: 0
+  border-radius: 999px
+  background: var(--desk-walnut, #4b2e1f)
+  box-shadow: 0 4px 12px rgba(40, 24, 8, .3)
+  color: #fff8ea
+  font: 600 14px/1 var(--sans, system-ui)
+  cursor: pointer
+
+  &:focus-visible
+    outline: 2px solid $model-brass
+    outline-offset: 3px
+
+// The caption lies on the stage itself, so a short reader page never cuts it off.
+.model-stage-caption
+  position: absolute
+  right: 0
+  bottom: 8px
+  left: 0
+  padding: 0 16px
+  pointer-events: none
+  color: #6b5a44
+  font: 22px/26px $model-hand
+  text-align: center
+
+// Inside a book, the model keeps to its page.
+.article-page .model-stage
+  margin: 14px 0
+  break-inside: avoid
+
+.article-page .model-stage-viewer
+  max-height: 46vh
+
+@media (prefers-reduced-motion: reduce)
+  .model-hotspot::before,
+  .model-hotspot-tag
+    transition: none
